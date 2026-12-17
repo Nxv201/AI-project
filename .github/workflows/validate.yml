@@ -1,10 +1,18 @@
 name: validate
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  pull_request:
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object format, which actions/checkout cannot fetch, so clone directly.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: git clone --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
       - run: bash scripts/validate.sh
       - run: bash -n install.sh hooks/pre-commit scripts/validate.sh
       - name: Install into a temp project
