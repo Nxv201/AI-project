@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,7 @@ fun GroupDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     GroupDetailScreen(
         uiState = uiState,
         onBack = onBack,
@@ -76,12 +78,12 @@ fun GroupDetailRoute(
         onAddExpense = { onAddExpense(viewModel.groupId) },
         onDelete = viewModel::onDelete,
         onShare = { state ->
-            val report = FundReportFormatter.format(context.resources, state, viewModel.reportDate())
+            val report = FundReportFormatter.format(resources, state, viewModel.reportDate())
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_SUBJECT, state.group.name)
                 .putExtra(Intent.EXTRA_TEXT, report)
-            context.startActivity(Intent.createChooser(send, context.getString(R.string.report_share)))
+            context.startActivity(Intent.createChooser(send, resources.getString(R.string.report_share)))
         }
     )
 }
