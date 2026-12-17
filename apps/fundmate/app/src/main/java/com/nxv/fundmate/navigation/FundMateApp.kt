@@ -1,0 +1,72 @@
+package com.nxv.fundmate.navigation
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.nxv.fundmate.R
+import kotlin.reflect.KClass
+
+private enum class TopLevelTab(
+    val route: Any,
+    val routeClass: KClass<*>,
+    @StringRes val label: Int,
+    val icon: ImageVector
+) {
+    PERSONAL(LedgerRoute, LedgerRoute::class, R.string.tab_personal, Icons.Outlined.AccountBalanceWallet),
+    GROUPS(GroupsRoute, GroupsRoute::class, R.string.tab_groups, Icons.Outlined.Groups)
+}
+
+/** App shell: bottom bar with the two top-level tabs, hidden on detail screens. */
+@Composable
+fun FundMateApp() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val currentTab = TopLevelTab.entries.firstOrNull { tab ->
+        destination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
+    }
+
+    Scaffold(
+        bottomBar = {
+            if (currentTab != null) {
+                NavigationBar {
+                    TopLevelTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(stringResource(tab.label)) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        // Screens have their own Scaffold; consume the insets handled here so they are not applied twice.
+        FundMateNavHost(navController, Modifier.padding(padding).consumeWindowInsets(padding))
+    }
+}

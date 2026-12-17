@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.nxv.fundmate.core.designsystem.FundMateTheme
-import com.nxv.fundmate.navigation.FundMateNavHost
+import com.nxv.fundmate.navigation.FundMateApp
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FundMateTheme {
-                FundMateNavHost()
+                FundMateApp()
             }
         }
     }

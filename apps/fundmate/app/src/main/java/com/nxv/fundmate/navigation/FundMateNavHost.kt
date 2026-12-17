@@ -1,23 +1,28 @@
 package com.nxv.fundmate.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import com.nxv.fundmate.feature.groups.GroupsPlaceholderScreen
+import com.nxv.fundmate.feature.ledger.AddTransactionRoute as AddTransactionScreenRoute
+import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
 
 @Composable
-fun FundMateNavHost(modifier: Modifier = Modifier) {
-    val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = HomeRoute, modifier = modifier) {
-        composable<HomeRoute> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("FundMate")
-            }
+fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+    NavHost(navController = navController, startDestination = LedgerRoute, modifier = modifier) {
+        composable<LedgerRoute> {
+            LedgerScreenRoute(onAddClick = { navController.navigate(AddTransactionRoute) })
+        }
+        composable<GroupsRoute> {
+            GroupsPlaceholderScreen()
+        }
+        composable<AddTransactionRoute> {
+            AddTransactionScreenRoute(
+                onBack = navController::popBackStack,
+                onSaved = navController::popBackStack
+            )
         }
     }
 }
