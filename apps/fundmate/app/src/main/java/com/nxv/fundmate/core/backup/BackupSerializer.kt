@@ -3,12 +3,15 @@ package com.nxv.fundmate.core.backup
 import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.ContributionEntity
+import com.nxv.fundmate.core.database.entity.DebtEntity
+import com.nxv.fundmate.core.database.entity.DebtPaymentEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.TransactionType
@@ -26,7 +29,9 @@ data class BackupData(
     val groupExpenses: List<GroupExpenseEntity> = emptyList(),
     val expenseShares: List<ExpenseShareEntity> = emptyList(),
     val guestPayments: List<GuestPaymentEntity> = emptyList(),
-    val budgets: List<BudgetEntity> = emptyList()
+    val budgets: List<BudgetEntity> = emptyList(),
+    val debts: List<DebtEntity> = emptyList(),
+    val debtPayments: List<DebtPaymentEntity> = emptyList()
 )
 
 /** The file is not a FundMate backup this version can read. Nothing was changed. */
@@ -34,14 +39,17 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
 
 /**
  * Backup file format: one JSON object with `app`, `formatVersion` and one array per table.
- * Version 1 (release 1) has no `budgets`; version 2 adds them. Both can be read.
+ * Version 1 (release 1) has no `budgets`; version 2 adds them; version 3 adds `debts` and
+ * `debtPayments`. All three can be read; missing tables come back empty.
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 2
+    const val FORMAT_VERSION = 3
     private const val FIRST_VERSION = 1
+    private const val BUDGETS_VERSION = 2
+    private const val DEBTS_VERSION = 3
     private const val INDENT = 2
 
     fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
@@ -57,6 +65,8 @@ object BackupSerializer {
         .put("expenseShares", data.expenseShares.toJson { it.toJson() })
         .put("guestPayments", data.guestPayments.toJson { it.toJson() })
         .put("budgets", data.budgets.toJson { it.toJson() })
+        .put("debts", data.debts.toJson { it.toJson() })
+        .put("debtPayments", data.debtPayments.toJson { it.toJson() })
         .toString(INDENT)
 
     fun decode(text: String): BackupData {
@@ -74,7 +84,9 @@ object BackupSerializer {
                 groupExpenses = root.list("groupExpenses") { it.toGroupExpense() },
                 expenseShares = root.list("expenseShares") { it.toExpenseShare() },
                 guestPayments = root.list("guestPayments") { it.toGuestPayment() },
-                budgets = if (version == FIRST_VERSION) emptyList() else root.list("budgets") { it.toBudget() }
+                budgets = root.listSince(version, BUDGETS_VERSION, "budgets") { it.toBudget() },
+                debts = root.listSince(version, DEBTS_VERSION, "debts") { it.toDebt() },
+                debtPayments = root.listSince(version, DEBTS_VERSION, "debtPayments") { it.toDebtPayment() }
             )
         } catch (e: JSONException) {
             invalid("Malformed backup: ${e.message}", e)
@@ -108,6 +120,10 @@ object BackupSerializer {
         return (0 until array.length()).map { map(array.getJSONObject(it)) }
     }
 
+    /** The table [key], which files older than [since] do not have. */
+    private fun <T> JSONObject.listSince(version: Int, since: Int, key: String, map: (JSONObject) -> T): List<T> =
+        if (version < since) emptyList() else list(key, map)
+
     private fun JSONObject.nullableString(key: String): String? = if (isNull(key)) null else getString(key)
 
     private fun JSONObject.amount(key: String): Long = getLong(key).also { require(it >= 0) { "$key < 0" } }
@@ -131,6 +147,32 @@ object BackupSerializer {
         categoryId = getString("categoryId"),
         amount = getLong("amount").also { require(it > 0) { "budget <= 0" } },
         updatedAt = getLong("updatedAt")
+    )
+
+    private fun DebtEntity.toJson() = JSONObject()
+        .put("id", id).put("person", person).put("direction", direction).put("amount", amount)
+        .put("epochDay", epochDay).put("note", note).put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toDebt() = DebtEntity(
+        id = getString("id"),
+        person = getString("person").also { require(it.isNotBlank()) { "blank person" } },
+        direction = DebtDirection.valueOf(getString("direction")).name,
+        amount = getLong("amount").also { require(it > 0) { "debt <= 0" } },
+        epochDay = getLong("epochDay"),
+        note = getString("note"),
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
+
+    private fun DebtPaymentEntity.toJson() = JSONObject()
+        .put("id", id).put("debtId", debtId).put("amount", amount).put("epochDay", epochDay).put("createdAt", createdAt)
+
+    private fun JSONObject.toDebtPayment() = DebtPaymentEntity(
+        id = getString("id"),
+        debtId = getString("debtId"),
+        amount = getLong("amount").also { require(it > 0) { "payment <= 0" } },
+        epochDay = getLong("epochDay"),
+        createdAt = getLong("createdAt")
     )
 
     private fun TransactionEntity.toJson() = JSONObject()

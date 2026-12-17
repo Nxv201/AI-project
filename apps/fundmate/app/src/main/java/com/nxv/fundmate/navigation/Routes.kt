@@ -9,6 +9,12 @@ data object LedgerRoute
 data object GroupsRoute
 
 @Serializable
+data object DebtsRoute
+
+@Serializable
+data object AddDebtRoute
+
+@Serializable
 data object AddTransactionRoute
 
 // AddTransactionViewModel reads `transactionId` (AddTransactionViewModel.KEY_TRANSACTION_ID).

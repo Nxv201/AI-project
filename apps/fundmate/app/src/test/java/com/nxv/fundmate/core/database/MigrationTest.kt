@@ -150,4 +150,21 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate5To6_keepsBudgets_andAddsEmptyDebtTables() {
+        helper.createDatabase(dbName, 5).use { db ->
+            db.execSQL("INSERT INTO budgets (categoryId, amount, updatedAt) VALUES ('FOOD', 3000000, 1)")
+        }
+
+        helper.runMigrationsAndValidate(dbName, 6, true).use { db ->
+            db.query("SELECT amount FROM budgets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(3_000_000L, cursor.getLong(0))
+            }
+            db.query("SELECT COUNT(*) FROM debts").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }

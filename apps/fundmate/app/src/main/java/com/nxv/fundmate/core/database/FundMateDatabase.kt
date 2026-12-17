@@ -7,12 +7,15 @@ import com.nxv.fundmate.core.database.dao.BackupDao
 import com.nxv.fundmate.core.database.dao.BudgetDao
 import com.nxv.fundmate.core.database.dao.CategoryDao
 import com.nxv.fundmate.core.database.dao.ContributionDao
+import com.nxv.fundmate.core.database.dao.DebtDao
 import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
 import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.ContributionEntity
+import com.nxv.fundmate.core.database.entity.DebtEntity
+import com.nxv.fundmate.core.database.entity.DebtPaymentEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
@@ -24,6 +27,7 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
  * v1: personal ledger. v2: groups, members, contributions, group expenses and shares, plus the
  * foreign key from a personal entry to the contribution that created it. v3: guest payments.
  * v4: categories the user added. v5: monthly budgets per expense category.
+ * v6: personal debts and their repayments.
  */
 @Database(
     entities = [
@@ -35,15 +39,18 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
         ExpenseShareEntity::class,
         GuestPaymentEntity::class,
         CategoryEntity::class,
-        BudgetEntity::class
+        BudgetEntity::class,
+        DebtEntity::class,
+        DebtPaymentEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5)
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6)
     ]
 )
 abstract class FundMateDatabase : RoomDatabase() {
@@ -60,6 +67,8 @@ abstract class FundMateDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
 
     abstract fun budgetDao(): BudgetDao
+
+    abstract fun debtDao(): DebtDao
 
     companion object {
         const val NAME = "fundmate.db"

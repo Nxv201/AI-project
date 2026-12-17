@@ -1,7 +1,9 @@
 package com.nxv.fundmate.core.data.di
 
+import com.nxv.fundmate.core.data.DebtRepository
 import com.nxv.fundmate.core.data.GroupRepository
 import com.nxv.fundmate.core.data.LedgerRepository
+import com.nxv.fundmate.core.data.OfflineFirstDebtRepository
 import com.nxv.fundmate.core.data.OfflineFirstGroupRepository
 import com.nxv.fundmate.core.data.OfflineFirstLedgerRepository
 import com.nxv.fundmate.core.data.SystemTimeProvider
@@ -22,6 +24,10 @@ interface DataModule {
     @Binds
     @Singleton
     fun bindGroupRepository(impl: OfflineFirstGroupRepository): GroupRepository
+
+    @Binds
+    @Singleton
+    fun bindDebtRepository(impl: OfflineFirstDebtRepository): DebtRepository
 
     @Binds
     fun bindTimeProvider(impl: SystemTimeProvider): TimeProvider

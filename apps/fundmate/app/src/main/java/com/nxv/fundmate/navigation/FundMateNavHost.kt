@@ -6,6 +6,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.nxv.fundmate.feature.budget.BudgetRoute
+import com.nxv.fundmate.feature.debts.AddDebtRoute as AddDebtScreenRoute
+import com.nxv.fundmate.feature.debts.DebtsRoute as DebtsScreenRoute
 import com.nxv.fundmate.feature.groups.AddContributionRoute as AddContributionScreenRoute
 import com.nxv.fundmate.feature.groups.AddExpenseRoute as AddExpenseScreenRoute
 import com.nxv.fundmate.feature.groups.CreateGroupRoute as CreateGroupScreenRoute
@@ -38,6 +40,13 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
                 onBack = navController::popBackStack,
                 onSaved = navController::popBackStack
             )
+        }
+
+        composable<DebtsRoute> {
+            DebtsScreenRoute(onAddClick = { navController.navigate(AddDebtRoute) })
+        }
+        composable<AddDebtRoute> {
+            AddDebtScreenRoute(onBack = navController::popBackStack)
         }
 
         composable<GroupsRoute> {
