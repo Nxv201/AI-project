@@ -1,0 +1,15 @@
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreAnnotated: ['Preview']
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+complexity:
+  LongParameterList:
+    functionThreshold: 10
+    ignoreDefaultParameters: true
+  LongMethod:
+    threshold: 80

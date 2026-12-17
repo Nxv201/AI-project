@@ -1,0 +1,36 @@
+name: fundmate
+on:
+  push:
+    branches: [master]
+    paths: ['apps/fundmate/**', '.github/workflows/fundmate.yml']
+  pull_request:
+    paths: ['apps/fundmate/**', '.github/workflows/fundmate.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/fundmate
+    steps:
+      # This repository uses SHA-256 object format, which actions/checkout cannot fetch, so clone directly.
+      - name: Checkout
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: git clone --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android platform 37.2
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+      - name: Build, test and lint
+        run: ./gradlew spotlessCheck detekt assembleDebug testDebugUnitTest lint --continue
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: apps/fundmate/app/build/reports/

@@ -1,0 +1,76 @@
+package com.nxv.fundmate.core.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.testing.FakeTimeProvider
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class OfflineFirstLedgerRepositoryTest {
+    private lateinit var db: FundMateDatabase
+    private lateinit var repository: OfflineFirstLedgerRepository
+    private val today = LocalDate.of(2026, 12, 17)
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = OfflineFirstLedgerRepository(db.transactionDao(), FakeTimeProvider(today))
+    }
+
+    @After fun tearDown() = db.close()
+
+    @Test fun add_thenObserveMonth_returnsModel() = runTest {
+        val id = repository.add(NewTransaction(TransactionType.EXPENSE, 50_000, Category.FOOD, " Phở ", today))
+
+        val month = repository.observeMonth(YearMonth.of(2026, 12)).first()
+
+        assertEquals(1, month.size)
+        with(month.single()) {
+            assertEquals(id, this.id)
+            assertEquals(50_000L, amount)
+            assertEquals(Category.FOOD, category)
+            assertEquals("Phở", note)
+            assertEquals(today, date)
+        }
+    }
+
+    @Test fun deleteThenRestore_bringsEntryBack() = runTest {
+        repository.add(NewTransaction(TransactionType.INCOME, 100_000, Category.SALARY, "", today))
+        val saved = repository.observeMonth(YearMonth.of(2026, 12)).first().single()
+
+        repository.delete(saved.id)
+        assertTrue(repository.observeMonth(YearMonth.of(2026, 12)).first().isEmpty())
+
+        repository.restore(saved)
+        assertEquals(listOf(saved), repository.observeMonth(YearMonth.of(2026, 12)).first())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun add_rejectsZeroAmount() = runTest {
+        repository.add(NewTransaction(TransactionType.EXPENSE, 0, Category.FOOD, "", today))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun delete_rejectsEntryLinkedToGroup() = runTest {
+        db.transactionDao().upsert(
+            TransactionEntity("x", "EXPENSE", 1, "GROUP_FUND", "", today.toEpochDay(), "c1", 0, 0)
+        )
+        repository.delete("x")
+    }
+}

@@ -1,0 +1,95 @@
+package com.nxv.fundmate.feature.ledger
+
+import app.cash.turbine.test
+import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MonthSummary
+import com.nxv.fundmate.core.model.Transaction
+import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.testing.FakeLedgerRepository
+import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.MainDispatcherRule
+import java.time.LocalDate
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+class LedgerViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val repository = FakeLedgerRepository()
+    private val today = LocalDate.of(2026, 12, 17)
+
+    private fun tx(id: String, type: TransactionType, amount: Long, date: LocalDate = today, linked: Boolean = false) =
+        Transaction(
+            id = id,
+            type = type,
+            amount = amount,
+            category = Category.defaultFor(type),
+            note = "",
+            date = date,
+            createdAt = id.hashCode().toLong(),
+            sourceContributionId = if (linked) "c-$id" else null
+        )
+
+    private fun viewModel() = LedgerViewModel(repository, FakeTimeProvider(today))
+
+    @Test fun emptyLedger_isSuccessWithZeroSummary() = runTest {
+        viewModel().uiState.test {
+            val state = awaitItem() as LedgerUiState.Success
+            assertEquals(MonthSummary.EMPTY, state.summary)
+            assertEquals(emptyList<Transaction>(), state.items)
+        }
+    }
+
+    @Test fun ac1_expenseShowsInListAndNegativeBalance() = runTest {
+        repository.set(tx("a", TransactionType.EXPENSE, 50_000))
+        viewModel().uiState.test {
+            val state = awaitItem() as LedgerUiState.Success
+            assertEquals(listOf("a"), state.items.map { it.id })
+            assertEquals(-50_000L, state.summary.balance)
+        }
+    }
+
+    @Test fun ac3_deleteExpenseUpdatesBalance_andUndoRestores() = runTest {
+        val expense = tx("e", TransactionType.EXPENSE, 50_000)
+        repository.set(tx("i", TransactionType.INCOME, 100_000), expense)
+        val vm = viewModel()
+        vm.uiState.test {
+            assertEquals(50_000L, (awaitItem() as LedgerUiState.Success).summary.balance)
+
+            vm.onDelete(expense)
+            assertEquals(100_000L, (awaitItem() as LedgerUiState.Success).summary.balance)
+            assertEquals(expense, vm.lastDeleted.value)
+
+            vm.onUndoDelete()
+            assertEquals(50_000L, (awaitItem() as LedgerUiState.Success).summary.balance)
+            assertNull(vm.lastDeleted.value)
+        }
+    }
+
+    @Test fun ac5_previousMonthIsExcluded() = runTest {
+        repository.set(
+            tx("old", TransactionType.EXPENSE, 20_000, date = LocalDate.of(2026, 11, 30)),
+            tx("new", TransactionType.EXPENSE, 10_000)
+        )
+        viewModel().uiState.test {
+            val state = awaitItem() as LedgerUiState.Success
+            assertEquals(listOf("new"), state.items.map { it.id })
+            assertEquals(10_000L, state.summary.expense)
+        }
+    }
+
+    @Test fun linkedEntryCannotBeDeleted() = runTest {
+        val linked = tx("g", TransactionType.EXPENSE, 200_000, linked = true)
+        repository.set(linked)
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitItem()
+            vm.onDelete(linked)
+            expectNoEvents()
+        }
+        assertNull(vm.lastDeleted.value)
+    }
+}

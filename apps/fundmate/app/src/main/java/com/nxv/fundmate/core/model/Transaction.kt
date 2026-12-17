@@ -1,0 +1,27 @@
+package com.nxv.fundmate.core.model
+
+import java.time.LocalDate
+
+/** A personal ledger entry. [amount] is in VND đồng and always positive; [type] gives the sign. */
+data class Transaction(
+    val id: String,
+    val type: TransactionType,
+    val amount: Long,
+    val category: Category,
+    val note: String,
+    val date: LocalDate,
+    val createdAt: Long,
+    val sourceContributionId: String? = null
+) {
+    /** Entries created from a group contribution can only be removed from the group side. */
+    val isLinkedToGroup: Boolean get() = sourceContributionId != null
+}
+
+/** Input for a new entry; ids and timestamps are assigned by the repository. */
+data class NewTransaction(
+    val type: TransactionType,
+    val amount: Long,
+    val category: Category,
+    val note: String,
+    val date: LocalDate
+)

@@ -3,6 +3,8 @@
 Bộ agents, skills và workflows cho [Claude Code](https://claude.com/claude-code), chuyên cho phát triển app Android bằng Kotlin và Jetpack Compose.
 Lấy cảm hứng từ [EM-Team](https://github.com/nv-minh/Engineer-team) (xem [NOTICE.md](NOTICE.md)). Kế hoạch đầy đủ: [docs/PLAN.md](docs/PLAN.md).
 
+**Mới dùng lần đầu?** Đọc [docs/HOW-TO-USE.md](docs/HOW-TO-USE.md): hướng dẫn từng bước qua ví dụ app [FundMate](apps/fundmate/) (tài chính cá nhân + quỹ nhóm).
+
 ## Cài đặt
 
 ```bash

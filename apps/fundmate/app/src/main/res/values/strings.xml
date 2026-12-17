@@ -1,0 +1,41 @@
+<resources>
+    <string name="app_name">FundMate</string>
+    <string name="tab_personal">Cá nhân</string>
+    <string name="tab_groups">Nhóm</string>
+
+    <string name="ledger_title">Tháng %1$d/%2$d</string>
+    <string name="ledger_income">Thu</string>
+    <string name="ledger_expense">Chi</string>
+    <string name="ledger_balance">Số dư</string>
+    <string name="ledger_empty">Chưa có khoản nào trong tháng này.\nBấm + để thêm khoản thu hoặc chi.</string>
+    <string name="ledger_add">Thêm khoản</string>
+    <string name="ledger_delete">Xoá</string>
+    <string name="ledger_deleted">Đã xoá khoản</string>
+    <string name="ledger_undo">Hoàn tác</string>
+    <string name="ledger_linked">Từ quỹ nhóm</string>
+
+    <string name="add_title">Thêm khoản</string>
+    <string name="add_back">Quay lại</string>
+    <string name="add_amount">Số tiền (đ)</string>
+    <string name="add_amount_error">Số tiền phải lớn hơn 0</string>
+    <string name="add_category">Danh mục</string>
+    <string name="add_note">Ghi chú</string>
+    <string name="add_date">Ngày: %1$s</string>
+    <string name="add_save">Lưu</string>
+    <string name="add_ok">Chọn</string>
+    <string name="add_cancel">Huỷ</string>
+
+    <string name="category_food">Ăn uống</string>
+    <string name="category_transport">Đi lại</string>
+    <string name="category_shopping">Mua sắm</string>
+    <string name="category_bills">Hoá đơn</string>
+    <string name="category_entertainment">Giải trí</string>
+    <string name="category_health">Sức khoẻ</string>
+    <string name="category_group_fund">Quỹ nhóm</string>
+    <string name="category_other_expense">Chi khác</string>
+    <string name="category_salary">Lương</string>
+    <string name="category_bonus">Thưởng</string>
+    <string name="category_other_income">Thu khác</string>
+
+    <string name="groups_placeholder">Quỹ nhóm sẽ có ở lát cắt tiếp theo.</string>
+</resources>
