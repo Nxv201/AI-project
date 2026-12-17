@@ -2,6 +2,34 @@
     <string name="app_name">FundMate</string>
     <string name="tab_personal">Cá nhân</string>
     <string name="tab_groups">Nhóm</string>
+    <string name="tab_debts">Nợ</string>
+
+    <string name="debts_title">Nợ và cho vay</string>
+    <string name="debts_add">Ghi nợ / cho vay</string>
+    <string name="debts_empty">Chưa có khoản nợ nào.\nBấm + để ghi khi bạn cho ai vay hoặc vay của ai.</string>
+    <string name="debts_owed_to_me">Người khác nợ tôi</string>
+    <string name="debts_i_owe">Tôi nợ</string>
+    <string name="debts_open">Đang nợ</string>
+    <string name="debts_groups">Với quỹ nhóm</string>
+    <string name="debts_settled">Đã xong</string>
+    <string name="debts_they_owe_me">%1$s nợ tôi</string>
+    <string name="debts_i_owe_them">Tôi nợ %1$s</string>
+    <string name="debts_i_owe_group">Tôi nợ quỹ %1$s</string>
+    <string name="debts_group_holds">Quỹ %1$s đang giữ của tôi</string>
+    <string name="debts_paid_of">Đã trả %1$s / %2$s</string>
+    <string name="debts_done">Đã xong</string>
+    <string name="debts_open_dialog">Ghi trả hoặc xoá</string>
+    <string name="debts_remaining">Còn lại: %1$s</string>
+    <string name="debts_payment">Số tiền trả lần này (đ)</string>
+    <string name="debts_payment_error">Phải lớn hơn 0 và không quá số còn lại</string>
+    <string name="debts_record_payment">Ghi trả</string>
+    <string name="debts_delete">Xoá khoản nợ</string>
+    <string name="debts_delete_title">Xoá khoản nợ này?</string>
+    <string name="debts_delete_text">Các lần trả của khoản này cũng bị xoá. Không hoàn tác được.</string>
+    <string name="debts_lent">Tôi cho vay</string>
+    <string name="debts_borrowed">Tôi đi vay</string>
+    <string name="debts_person">Tên người</string>
+    <string name="debts_person_error">Nhập tên người</string>
 
     <string name="ledger_title">Tháng %1$d/%2$d</string>
     <string name="ledger_income">Thu</string>

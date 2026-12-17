@@ -7,8 +7,10 @@ import com.nxv.fundmate.core.backup.BackupSerializer
 import com.nxv.fundmate.core.backup.InvalidBackupException
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
+import com.nxv.fundmate.core.model.NewDebt
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
@@ -43,6 +45,7 @@ class BackupRepositoryTest {
             time
         )
         val backup = BackupRepository(db, db.backupDao(), time)
+        val debts = OfflineFirstDebtRepository(db, db.debtDao(), time)
     }
 
     private fun newApp(): App {
@@ -60,6 +63,8 @@ class BackupRepositoryTest {
         val badminton = ledger.addCategory(TransactionType.EXPENSE, "Cầu lông")
         ledger.setBudget(Category.FOOD, 3_000_000)
         ledger.setBudget(badminton, 500_000)
+        val loan = debts.addDebt(NewDebt("An", DebtDirection.LENT, 500_000, today, ""))
+        debts.addPayment(loan, 200_000, today)
         ledger.add(NewTransaction(TransactionType.INCOME, 10_000_000, Category.SALARY, "", today))
         ledger.add(NewTransaction(TransactionType.EXPENSE, 60_000, badminton, "Vợt", today.minusMonths(1)))
         val groupId = groups.createGroup(
@@ -102,6 +107,8 @@ class BackupRepositoryTest {
         assertEquals(2, json.getJSONArray("expenseShares").length())
         assertEquals(1, json.getJSONArray("guestPayments").length())
         assertEquals(2, json.getJSONArray("budgets").length())
+        assertEquals(1, json.getJSONArray("debts").length())
+        assertEquals(1, json.getJSONArray("debtPayments").length())
     }
 
     @Test fun ac5_2_importIntoEmptyApp_restoresEverything() = runTest {
@@ -118,6 +125,8 @@ class BackupRepositoryTest {
             source.ledger.observeCategories().first(),
             target.ledger.observeCategories().first()
         )
+        // AC12: debts and their payments come back too.
+        assertEquals(source.debts.observeDebts().first(), target.debts.observeDebts().first())
         // AC8.1: budgets come back too.
         assertEquals(source.ledger.observeBudgets().first(), target.ledger.observeBudgets().first())
         val group = target.groups.observeGroups().first().single()
@@ -172,7 +181,11 @@ class BackupRepositoryTest {
 
     @Test fun ac8_2_releaseOneFile_restoresDataWithoutBudgets() = runTest {
         val v2 = JSONObject(newApp().apply { fill() }.backup.export())
-        val v1 = JSONObject(v2.toString()).put("formatVersion", 1).apply { remove("budgets") }
+        val v1 = JSONObject(v2.toString()).put("formatVersion", 1).apply {
+            remove("budgets")
+            remove("debts")
+            remove("debtPayments")
+        }
         val target = newApp()
         target.ledger.setBudget(Category.FOOD, 1_000)
 
@@ -189,5 +202,19 @@ class BackupRepositoryTest {
         val json = JSONObject(newApp().apply { fill() }.backup.export())
         json.getJSONArray("budgets").getJSONObject(0).put("categoryId", "SALARY")
         newApp().backup.import(json.toString())
+    }
+
+    @Test fun ac12_releaseTwoFile_restoresBudgetsWithoutDebts() = runTest {
+        val v3 = JSONObject(newApp().apply { fill() }.backup.export())
+        val v2 = JSONObject(v3.toString()).put("formatVersion", 2).apply {
+            remove("debts")
+            remove("debtPayments")
+        }
+        val target = newApp()
+
+        target.backup.import(v2.toString())
+
+        assertEquals(2, target.ledger.observeBudgets().first().size)
+        assertTrue(target.debts.observeDebts().first().isEmpty())
     }
 }
