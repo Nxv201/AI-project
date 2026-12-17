@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -250,7 +251,8 @@ private fun HistoryRow(
             val payer = expense.paidByMemberId?.let {
                 stringResource(R.string.group_paid_by_member, memberLabel(membersById[it]))
             } ?: stringResource(R.string.group_paid_by_fund)
-            val people = stringResource(R.string.group_participants_count, expense.shares.size)
+            val people =
+                pluralStringResource(R.plurals.group_participants_count, expense.shares.size, expense.shares.size)
             Triple(expense.title, "$payer · $people", -expense.amount)
         }
     }

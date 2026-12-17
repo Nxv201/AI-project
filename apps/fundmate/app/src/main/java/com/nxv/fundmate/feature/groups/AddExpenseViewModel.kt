@@ -125,12 +125,14 @@ class AddExpenseViewModel @Inject constructor(
 
     fun onSave() {
         val state = uiState.value
-        if (state.isSaving || state.saved) return
-        if (state.amount <= 0) {
-            progress.update { it.copy(showAmountError = true) }
-            return
+        when {
+            state.isSaving || state.saved -> return
+            state.amount <= 0 -> progress.update { it.copy(showAmountError = true) }
+            state.canSave -> save(state)
         }
-        if (!state.canSave) return
+    }
+
+    private fun save(state: AddExpenseUiState) {
         progress.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             repository.addExpense(
