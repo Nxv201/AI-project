@@ -101,7 +101,31 @@ Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `repo
 - **Đổi database** lần hai (v2 → v3): chỉ thêm bảng `guest_payments`, nên `AutoMigration` tự làm; `MigrationTest` thêm ca 2 → 3.
 - Bài học từ PR #3: **chờ CI xanh rồi mới merge**. PR #3 merge khi CI còn chạy và bị đỏ, phải sửa ở PR #4.
 
-## 8. Gợi ý việc tiếp theo
+## 8. Chạy thử app
+
+### Cách nhanh nhất: cài file APK lên điện thoại Android
+
+1. Vào https://github.com/Nxv201/AI-project/actions/workflows/fundmate.yml, bấm vào lần chạy mới nhất có dấu ✓ xanh của nhánh `main`.
+   (Muốn có bản mới ngay: bấm **Run workflow**, chọn `main`, chờ khoảng 6 phút.)
+2. Kéo xuống phần **Artifacts**, tải `fundmate-debug-apk` (file .zip), giải nén ra `app-debug.apk`.
+3. Chép `app-debug.apk` sang điện thoại (Zalo/Drive/cáp USB), mở file đó.
+4. Điện thoại hỏi "cài ứng dụng không rõ nguồn gốc" thì cho phép ứng dụng đang mở file (Files, Zalo, Chrome...) được cài.
+5. Mở app **FundMate**. Cần Android 8.0 trở lên.
+
+Bản debug chỉ để thử, không lên Play Store. Cài bản mới đè lên bản cũ thì dữ liệu vẫn giữ (app tự nâng cấp database).
+Nếu Android báo "xung đột chữ ký" khi cài đè: gỡ app cũ rồi cài lại (mỗi máy build ký debug khác nhau; cách này sẽ xoá dữ liệu thử).
+
+### Cách 2: Android Studio trên Windows (có máy ảo)
+
+1. Cài [Android Studio](https://developer.android.com/studio) (bản ổn định mới nhất).
+2. `git clone https://github.com/Nxv201/AI-project`, rồi trong Android Studio chọn **File → Open** và mở thư mục `AI-project/apps/fundmate` (không mở thư mục gốc).
+3. Chờ Gradle sync xong. Nếu báo thiếu SDK, bấm link cài `Android SDK Platform 37.2` mà Android Studio gợi ý.
+4. **Device Manager → Create Virtual Device** (ví dụ Pixel, hệ điều hành mới nhất), rồi bấm ▶ **Run 'app'**.
+5. Muốn chạy trên điện thoại thật: bật **Tùy chọn nhà phát triển → Gỡ lỗi USB**, cắm cáp, chọn máy ở thanh trên rồi bấm ▶.
+
+Dòng lệnh (trong `apps/fundmate`): `gradlew.bat installDebug` khi điện thoại/máy ảo đang kết nối.
+
+## 9. Gợi ý việc tiếp theo
 
 ```
 /droid-new-feature FundMate: edit a personal entry, contribution or group expense
@@ -109,4 +133,4 @@ Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `repo
 /droid-new-feature FundMate: monthly budget per category with a warning when over
 /droid-bug-fix <mô tả lỗi bạn gặp khi dùng thử APK>
 ```
-APK debug: mở PR → *Checks* → workflow **fundmate** → nếu cần file APK, nhờ Claude thêm bước upload APK vào CI.
+APK debug: xem mục 8.
