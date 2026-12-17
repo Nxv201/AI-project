@@ -106,6 +106,7 @@ Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `repo
 ### Cách nhanh nhất: cài file APK lên điện thoại Android
 
 1. Vào https://github.com/Nxv201/AI-project/actions/workflows/fundmate.yml, bấm vào lần chạy mới nhất có dấu ✓ xanh của nhánh `main`.
+   File APK chỉ được tạo sau khi PR đã merge vào `main` (hoặc khi bấm **Run workflow**); CI của PR chỉ kiểm tra build, test, lint.
    (Muốn có bản mới ngay: bấm **Run workflow**, chọn `main`, chờ khoảng 6 phút.)
 2. Kéo xuống phần **Artifacts**, tải `fundmate-debug-apk` (file .zip), giải nén ra `app-debug.apk`.
 3. Chép `app-debug.apk` sang điện thoại (Zalo/Drive/cáp USB), mở file đó.
