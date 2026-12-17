@@ -1,0 +1,141 @@
+# FundMate: kiến trúc ban đầu
+
+Tài liệu đi kèm `docs/SPEC.md`. Phạm vi: MVP local-first (lát cắt 1 đến 4), chưa có mạng.
+
+## 1. Ràng buộc và stack
+
+| Chủ đề | Lựa chọn |
+|---|---|
+| Build | Gradle 8.14.3 (không dùng được Gradle 9), AGP 8.13.2, Kotlin 2.x + plugin `kotlin.plugin.compose`, KSP 2.3.x, version catalog `gradle/libs.versions.toml` |
+| SDK | minSdk 26, compileSdk/targetSdk 36 |
+| UI | Jetpack Compose + Material 3, một Activity, Navigation Compose route type-safe (`@Serializable`) |
+| Kiến trúc | MVVM/UDF: ViewModel expose `StateFlow<UiState>`, nhận sự kiện qua hàm `onXxx()` |
+| DI / dữ liệu | Hilt (KSP), Room (KSP, `room { schemaDirectory("$projectDir/schemas") }`), coroutines + Flow |
+| Tiền | `Long` đồng VND, không dùng `Double`. Package gốc `com.nxv.fundmate` |
+
+## 2. Cấu trúc: một module `:app`, chia package theo feature
+
+```mermaid
+graph TD
+  subgraph app[":app  com.nxv.fundmate"]
+    MainActivity --> nav[navigation: FundMateNavHost, routes]
+    nav --> ledger[feature.ledger]
+    nav --> groups[feature.groups]
+    ledger --> data[core.data: repositories]
+    groups --> data
+    ledger --> ds[core.designsystem]
+    groups --> ds
+    groups --> domain[core.domain: calculators, Kotlin thuần]
+    data --> db[core.database: entities, DAOs, FundMateDatabase]
+    data --> model[core.model: Kotlin thuần]
+    domain --> model
+    ledger --> model
+    groups --> model
+  end
+```
+
+```
+com.nxv.fundmate/
+  FundMateApplication.kt (@HiltAndroidApp), MainActivity.kt, navigation/
+  core/model/         Transaction, Category, Group, Member, Contribution, GroupExpense, ... (không import android.*)
+  core/domain/        SplitCalculator, GroupBalanceCalculator (không import android.*)
+  core/database/      entity/, dao/, FundMateDatabase, Converters, di/DatabaseModule
+  core/data/          LedgerRepository, GroupRepository (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
+  core/designsystem/  FundMateTheme, MoneyText, AmountField, định dạng VND
+  feature/ledger/     LedgerScreen + LedgerViewModel, AddTransactionScreen + ViewModel
+  feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel)
+```
+
+Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model` và `core.domain` không import `android.*`, Room hay Hilt.
+
+### Khi nào tách module (trigger)
+Tách khi xảy ra **một** trong các điều sau: có feature thứ 3 trở lên (ví dụ ngân sách, báo cáo), bắt đầu làm đồng bộ (thêm `:core:network`), có người thứ hai cùng code, hoặc build incremental `:app` vượt khoảng 1 phút. Khi đó các package hiện có chuyển gần như nguyên vẹn thành module, build logic dùng chung đặt trong convention plugin ở `build-logic/`:
+
+```mermaid
+graph TD
+  app[":app"] --> fl[":feature:ledger"]
+  app --> fg[":feature:groups"]
+  fl --> data[":core:data"]
+  fg --> data
+  fl --> dsys[":core:designsystem"]
+  fg --> dsys
+  fg --> dom[":core:domain (JVM)"]
+  data --> db[":core:database"]
+  data --> model[":core:model (JVM)"]
+  dom --> model
+  data -. "sau này" .-> net[":core:network"]
+```
+
+## 3. Trách nhiệm từng lớp
+
+- **UI (Compose)**: Screen stateless nhận `UiState` + lambda; một composable `XxxRoute` lấy ViewModel qua `hiltViewModel()` và `collectAsStateWithLifecycle()`. Không có logic tiền ở UI.
+- **ViewModel**: gộp các Flow từ repository bằng `combine` thành `UiState` (`stateIn(viewModelScope, WhileSubscribed(5_000), Loading)`). Dữ liệu form nháp lưu trong `SavedStateHandle` để sống sót khi process bị kill; tham số route đọc qua `savedStateHandle.toRoute<T>()`.
+- **Domain (`core.domain`)**: hàm thuần, không I/O. `SplitCalculator.split(amount, participantIds)` áp dụng quy tắc phần dư (người đầu danh sách gánh thêm 1 đồng). `GroupBalanceCalculator.calculate(contributions, expenses, shares)` trả về `GroupBalance(fund, perMember)`. Chưa tạo lớp use case: chỉ thêm khi cùng một logic lặp ở hai ViewModel.
+- **Data (`core.data`)**: repository là nguồn sự thật duy nhất; expose `Flow<List<Model>>` và hàm `suspend` để ghi. Ánh xạ Entity sang Model ở đây. Mọi thao tác ghi nhiều bảng dùng `database.withTransaction { }`.
+- **Database (`core.database`)**: Room entity, DAO (đọc trả `Flow`, ghi `suspend`), schema xuất ra `app/schemas/` và được commit.
+
+## 4. Room entities (bảng chính)
+
+Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy không bị trùng id. Mọi bảng có `createdAt`, `updatedAt` (epoch millis). Ngày nghiệp vụ là `epochDay: Long` (`LocalDate.toEpochDay()`), lọc theo tháng bằng khoảng `epochDay`.
+
+| Entity | Trường chính | Ghi chú |
+|---|---|---|
+| `TransactionEntity` | id, type (`INCOME`/`EXPENSE`), amount: Long (> 0), category: String (key của enum `Category`), note, epochDay, sourceContributionId: String? | Index unique trên `sourceContributionId`; FK tới contribution `ON DELETE CASCADE` |
+| `GroupEntity` | id, name | |
+| `MemberEntity` | id, groupId (FK CASCADE), name, role (`TREASURER`/`MEMBER`), isMe, position: Int | "Đúng một `isMe` mỗi nhóm" được repository đảm bảo (Room không hỗ trợ partial unique index qua annotation) và có test |
+| `ContributionEntity` | id, groupId (FK CASCADE), memberId (FK RESTRICT), amount, epochDay, note | |
+| `GroupExpenseEntity` | id, groupId (FK CASCADE), title, amount, paidByMemberId: String? (FK RESTRICT; `null` = trả từ quỹ), epochDay, note | |
+| `ExpenseShareEntity` | expenseId (FK CASCADE), memberId (FK RESTRICT), position: Int, shareAmount: Long | PK (expenseId, memberId); tổng `shareAmount` = `amount` |
+
+`Category` là enum trong code (ví dụ `FOOD`, `TRANSPORT`, `SALARY`, `GROUP_FUND` hiển thị "Quỹ nhóm"); lưu bằng key String, không lưu ordinal. Enum lưu qua `TypeConverter` dạng tên.
+
+**Liên kết sổ cá nhân**: `GroupRepository.addContribution()` trong cùng một `withTransaction`: chèn `ContributionEntity`; nếu member có `isMe = true` thì chèn thêm `TransactionEntity(EXPENSE, GROUP_FUND, note = "Đóng quỹ <tên nhóm>", sourceContributionId = contribution.id)`. Xoá contribution thì khoản chi cá nhân bị xoá theo (CASCADE). Ở sổ cá nhân, khoản có `sourceContributionId` chỉ được xoá từ phía nhóm.
+
+## 5. Luồng dữ liệu: "ghi một khoản chi nhóm"
+
+1. `AddExpenseScreen` (route `AddExpenseRoute(groupId)`) gửi sự kiện: số tiền, tiêu đề, người trả (quỹ hoặc member), danh sách người tham gia (theo `position`).
+2. `AddExpenseViewModel` validate (amount > 0, ít nhất 1 người tham gia), cập nhật `UiState(isSaving = true)`, gọi `groupRepository.addExpense(input)`.
+3. `OfflineFirstGroupRepository.addExpense`: gọi `SplitCalculator.split(amount, participantIds)` để có phần chia từng người, rồi trong `withTransaction` chèn `GroupExpenseEntity` và các `ExpenseShareEntity`.
+4. Room phát lại các Flow liên quan; `GroupDetailViewModel` đang `combine(contributions, expenses, shares, members)` gọi `GroupBalanceCalculator` và phát `UiState` mới (quỹ còn lại, số dư từng người, lịch sử).
+5. `AddExpenseViewModel` phát sự kiện "đã lưu" qua state (`savedExpenseId != null`), UI gọi `navController.popBackStack()`.
+
+Ví dụ trong spec (quỹ 800.000đ, chi 300.000đ cho 3 người) là test đơn vị đầu tiên của `GroupBalanceCalculator`.
+
+## 6. Quyết định và đánh đổi
+
+| Quyết định | Đánh đổi | Phương án bị loại |
+|---|---|---|
+| Một module `:app`, package theo feature | Dễ học, ít cấu hình Gradle; nhưng ranh giới chỉ dựa vào quy ước, không do compiler kiểm | Đa module ngay từ đầu: đúng hướng lâu dài nhưng quá nặng cho người mới khi mới có 2 feature |
+| Repository là interface + `OfflineFirst*` impl | Thêm một lớp; đổi lại có thể thêm remote source/WorkManager sau và dùng fake trong test ViewModel | ViewModel gọi DAO thẳng: nhanh hơn nhưng khoá chặt vào Room |
+| Id UUID String | Index lớn hơn, khó đọc khi debug | `Long` autoGenerate: đơn giản nhưng phải migrate toàn bộ khoá khi có đồng bộ |
+| Lưu `shareAmount` khi ghi | Có dữ liệu suy ra; nhưng lịch sử không đổi nếu quy tắc chia thay đổi, và "chia không đều" sau này không cần đổi schema | Tính phần chia lúc đọc: không dư thừa nhưng phụ thuộc thứ tự và quy tắc hiện tại |
+| Tính số dư bằng Kotlin thuần trong bộ nhớ | Dữ liệu nhóm nhỏ nên đủ nhanh, test JVM dễ | Tổng hợp bằng SQL: nhanh với dữ liệu lớn nhưng logic khó test và khó đọc |
+| Entity tách khỏi Model | Phải viết mapper | Dùng Entity làm Model: ít code nhưng Room lọt vào domain và UI |
+| Danh mục là enum cố định | Không cho người dùng tự tạo danh mục | Bảng `category`: linh hoạt nhưng ngoài phạm vi MVP |
+| Chưa có soft delete (`deletedAt`) | Khi làm đồng bộ cần thêm cột và migration | Thêm ngay: mọi query phải lọc thêm, phức tạp không cần thiết lúc này |
+| Không có lớp use case | Ít file hơn; logic nằm ở calculator và repository | Use case cho mọi thao tác: chuẩn mực nhưng toàn lớp chuyển tiếp rỗng |
+
+## 7. Chiến lược test
+
+- JVM unit test: `SplitCalculator`, `GroupBalanceCalculator` (ví dụ trong spec, phần dư, người ứng tiền), ViewModel dùng `FakeLedgerRepository`/`FakeGroupRepository` + `kotlinx-coroutines-test` + Turbine.
+- Room test với in-memory database (instrumented hoặc Robolectric): DAO, `addContribution` của "tôi" tạo đúng khoản chi cá nhân, CASCADE khi xoá.
+- `TimeProvider` được inject để test cố định "hôm nay" và "tháng này". Migration test bằng `MigrationTestHelper` từ schema đã xuất (từ version 2).
+
+## 8. Bước triển khai đầu tiên (cho android-planner)
+
+Lát cắt 1 = sổ cá nhân:
+1. Khởi tạo Gradle root: `settings.gradle.kts`, wrapper 8.14.3, `libs.versions.toml` (AGP 8.13.2, Kotlin 2.x, KSP 2.3.x, Compose BOM, Hilt, Room, Navigation, kotlinx.serialization, test libs); kiểm tra `./gradlew assembleDebug` chạy được với app trống.
+2. `FundMateApplication` (Hilt), `MainActivity`, `FundMateTheme`, `FundMateNavHost` với bottom bar 2 tab (Cá nhân, Nhóm; tab Nhóm tạm là placeholder).
+3. `core.model`: `Transaction`, `TransactionType`, `Category`; formatter VND trong `core.designsystem` + test.
+4. `core.database`: `FundMateDatabase` v1 chỉ có `TransactionEntity` (để sẵn cột `sourceContributionId` nullable, FK thêm ở version 2), `TransactionDao`, schema export; DAO test.
+5. `core.data`: `LedgerRepository` + `OfflineFirstLedgerRepository`, `TimeProvider`, Hilt modules.
+6. `feature.ledger`: `LedgerViewModel` (danh sách + số dư tháng này, xoá), `AddTransactionViewModel` (form trong `SavedStateHandle`); test với fake repository theo tiêu chí chấp nhận 1.
+7. Kiểm thủ công: thêm, xoá, xoay màn hình, "Don't keep activities".
+
+Các lát cắt sau: 2 = Group/Member (DB v2 + migration), 3 = Contribution/Expense + `SplitCalculator`, 4 = `GroupBalanceCalculator` + liên kết sổ cá nhân.
+
+## 9. Câu hỏi mở
+
+- Có cho sửa khoản đã ghi không (spec chỉ nói xoá)? Ảnh hưởng tới việc sửa contribution có liên kết sổ cá nhân.
+- Khi "tôi" ứng tiền trả hộ nhóm (`paidByMemberId` = tôi), có ghi khoản chi cá nhân không? Spec hiện chỉ yêu cầu cho đóng góp.
+- Xoá thành viên đã có giao dịch: chặn (đang chọn RESTRICT) hay lưu trữ (archive)?

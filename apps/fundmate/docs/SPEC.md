@@ -1,0 +1,58 @@
+# FundMate: quản lý tài chính cá nhân và quỹ nhóm
+
+## Vấn đề
+
+Các app hiện có (Money Lover, MISA, Sổ Thu Chi...) chỉ quản lý tiền của **một người**.
+Nhưng nhiều người còn giữ hoặc góp tiền cho **quỹ nhóm**: CLB cầu lông, nhóm bạn đi du lịch, quỹ lớp, quỹ phòng trọ.
+Quỹ nhóm thường được ghi bằng Excel hoặc tin nhắn Zalo, nên khó biết quỹ còn bao nhiêu, ai đã đóng, ai còn nợ.
+
+## Ý tưởng
+
+Một app có hai "không gian" dùng chung một sổ:
+1. **Cá nhân**: thu, chi, phân loại, số dư.
+2. **Nhóm**: mỗi nhóm có thành viên, quỹ chung, các khoản đóng góp và chi tiêu, số dư từng người.
+
+Điểm nối hai phần: khi *tôi* đóng quỹ nhóm, app tự ghi một khoản chi cá nhân "Đóng quỹ <tên nhóm>", nên sổ cá nhân luôn đúng mà không phải nhập hai lần.
+
+## Người dùng chính
+
+- **Thủ quỹ** CLB: ghi ai đóng bao nhiêu, mỗi buổi thuê sân hết bao nhiêu, chia cho ai, xem quỹ còn bao nhiêu.
+- **Thành viên**: theo dõi chi tiêu cá nhân, biết mình đã đóng bao nhiêu và còn nợ quỹ bao nhiêu.
+
+## Quyết định sản phẩm
+
+| Chủ đề | Quyết định | Ghi chú |
+|---|---|---|
+| Lưu trữ | **Local-first** (Room trên máy), chưa đồng bộ | Người dùng chọn ngày 2026-12-17. Repository tách lớp để thêm đồng bộ sau |
+| Tiền tệ | VND, lưu số nguyên (đồng), không có số lẻ | Đổi được sau bằng cột `currency` |
+| Vai trò | Thủ quỹ, Thành viên | MVP chỉ hiển thị; vì local-first nên người dùng máy này là người ghi |
+| "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
+
+## Mô hình số dư nhóm
+
+- **Quỹ nhóm** = tổng đóng góp − tổng chi tiêu trả *từ quỹ*.
+- Một khoản chi nhóm có người trả (quỹ, hoặc một thành viên ứng tiền) và danh sách người tham gia, chia đều.
+- **Số dư thành viên** = (đã đóng + đã ứng trả hộ) − (phần chia của mình trong các khoản chi).
+  Dương: quỹ/nhóm đang giữ tiền của người đó. Âm: người đó đang nợ.
+- Phần chia không chia hết: người tham gia đầu danh sách gánh thêm 1 đồng mỗi người cho tới khi đủ, nên tổng luôn khớp.
+
+Ví dụ: CLB 4 người, mỗi người đóng 200.000đ (quỹ 800.000đ). Buổi tối thuê sân 300.000đ trả từ quỹ, 3 người chơi.
+Quỹ còn 500.000đ; 3 người chơi mỗi người còn 100.000đ, người nghỉ còn 200.000đ.
+
+## Phạm vi MVP
+
+| # | Lát cắt | Câu chuyện người dùng |
+|---|---|---|
+| 1 | **Sổ cá nhân** | Thêm khoản thu/chi (số tiền, danh mục, ghi chú, ngày); xem danh sách và số dư tháng này; xoá khoản ghi sai |
+| 2 | **Nhóm và thành viên** | Tạo nhóm, thêm thành viên (có "tôi"), đặt thủ quỹ |
+| 3 | **Đóng quỹ và chi nhóm** | Ghi đóng góp; ghi chi tiêu (trả từ quỹ hoặc thành viên ứng, chia đều cho người tham gia); xem quỹ còn bao nhiêu và lịch sử |
+| 4 | **Số dư thành viên** | Xem từng người dư/nợ; đóng góp của "tôi" tự vào sổ cá nhân |
+
+Ngoài MVP: đồng bộ nhiều máy, ngân sách theo danh mục, báo cáo biểu đồ, nhắc đóng quỹ định kỳ, xuất báo cáo cho nhóm, nhiều tiền tệ, chia không đều.
+
+## Tiêu chí chấp nhận (tóm tắt)
+
+- Given sổ trống, When thêm khoản chi 50.000đ "Ăn uống", Then danh sách có khoản đó và số dư tháng là −50.000đ.
+- Given nhóm có quỹ 800.000đ, When ghi chi 300.000đ từ quỹ cho 3 người, Then quỹ còn 500.000đ và mỗi người tham gia bị trừ 100.000đ.
+- Given "tôi" là thành viên nhóm, When ghi "tôi" đóng 200.000đ, Then sổ cá nhân có khoản chi 200.000đ danh mục "Quỹ nhóm".
+- Dữ liệu còn nguyên sau khi tắt app hoặc xoay màn hình.
