@@ -78,6 +78,8 @@ Mỗi PR có thay đổi trong `apps/fundmate/` sẽ chạy workflow **fundmate*
 Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `reports`, rồi nói với Claude:
 *"CI của PR #N lỗi, dùng /droid-bug-fix để sửa"* (hoặc dán log vào).
 
+Muốn hiểu workflow này được viết thế nào và tự tạo quy tắc CI/CD (khi nào chạy, khi nào xuất APK, chặn merge khi CI đỏ): đọc [CI-CD-GUIDE.md](CI-CD-GUIDE.md).
+
 ## 6. Ví dụ thứ hai: quỹ nhóm (lát cắt 2)
 
 Đã gõ (gộp nhóm, đóng quỹ, chi nhóm, số dư thành viên vào một lần):

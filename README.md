@@ -5,6 +5,8 @@ Lấy cảm hứng từ [EM-Team](https://github.com/nv-minh/Engineer-team) (xem
 
 **Mới dùng lần đầu?** Đọc [docs/HOW-TO-USE.md](docs/HOW-TO-USE.md): hướng dẫn từng bước qua ví dụ app [FundMate](apps/fundmate/) (tài chính cá nhân + quỹ nhóm).
 
+**Học CI/CD:** [docs/CI-CD-GUIDE.md](docs/CI-CD-GUIDE.md) giải thích workflow GitHub Actions của FundMate và cách tự đặt quy tắc.
+
 ## Cài đặt
 
 ```bash
