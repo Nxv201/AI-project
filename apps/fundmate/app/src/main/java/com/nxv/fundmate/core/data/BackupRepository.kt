@@ -27,7 +27,9 @@ class BackupRepository @Inject constructor(
                 guestPayments = dao.guestPayments(),
                 budgets = dao.budgets(),
                 debts = dao.debts(),
-                debtPayments = dao.debtPayments()
+                debtPayments = dao.debtPayments(),
+                savingsGoals = dao.savingsGoals(),
+                savingsMoves = dao.savingsMoves()
             )
         }
         return BackupSerializer.encode(data, exportedAt = timeProvider.nowMillis())
@@ -54,6 +56,8 @@ class BackupRepository @Inject constructor(
                 dao.insertTransactions(data.transactions)
                 dao.insertDebts(data.debts)
                 dao.insertDebtPayments(data.debtPayments)
+                dao.insertSavingsGoals(data.savingsGoals)
+                dao.insertSavingsMoves(data.savingsMoves)
             }
         } catch (e: android.database.SQLException) {
             // Duplicate ids or a row pointing at a missing parent; the transaction was rolled back.
@@ -62,6 +66,8 @@ class BackupRepository @Inject constructor(
     }
 
     private suspend fun clearAll() {
+        dao.clearSavingsMoves()
+        dao.clearSavingsGoals()
         dao.clearDebtPayments()
         dao.clearDebts()
         dao.clearTransactions()

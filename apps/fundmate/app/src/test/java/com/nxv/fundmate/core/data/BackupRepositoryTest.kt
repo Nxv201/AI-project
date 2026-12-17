@@ -46,6 +46,7 @@ class BackupRepositoryTest {
         )
         val backup = BackupRepository(db, db.backupDao(), time)
         val debts = OfflineFirstDebtRepository(db, db.debtDao(), time)
+        val savings = OfflineFirstSavingsRepository(db, db.savingsDao(), time)
     }
 
     private fun newApp(): App {
@@ -65,6 +66,8 @@ class BackupRepositoryTest {
         ledger.setBudget(badminton, 500_000)
         val loan = debts.addDebt(NewDebt("An", DebtDirection.LENT, 500_000, today, ""))
         debts.addPayment(loan, 200_000, today)
+        val car = savings.addGoal("Mua xe", 20_000_000)
+        savings.deposit(car, 5_000_000)
         ledger.add(NewTransaction(TransactionType.INCOME, 10_000_000, Category.SALARY, "", today))
         ledger.add(NewTransaction(TransactionType.EXPENSE, 60_000, badminton, "Vợt", today.minusMonths(1)))
         val groupId = groups.createGroup(
@@ -109,6 +112,8 @@ class BackupRepositoryTest {
         assertEquals(2, json.getJSONArray("budgets").length())
         assertEquals(1, json.getJSONArray("debts").length())
         assertEquals(1, json.getJSONArray("debtPayments").length())
+        assertEquals(1, json.getJSONArray("savingsGoals").length())
+        assertEquals(1, json.getJSONArray("savingsMoves").length())
     }
 
     @Test fun ac5_2_importIntoEmptyApp_restoresEverything() = runTest {
@@ -125,6 +130,8 @@ class BackupRepositoryTest {
             source.ledger.observeCategories().first(),
             target.ledger.observeCategories().first()
         )
+        // AC16: savings goals come back too.
+        assertEquals(source.savings.observeGoals().first(), target.savings.observeGoals().first())
         // AC12: debts and their payments come back too.
         assertEquals(source.debts.observeDebts().first(), target.debts.observeDebts().first())
         // AC8.1: budgets come back too.
@@ -185,6 +192,8 @@ class BackupRepositoryTest {
             remove("budgets")
             remove("debts")
             remove("debtPayments")
+            remove("savingsGoals")
+            remove("savingsMoves")
         }
         val target = newApp()
         target.ledger.setBudget(Category.FOOD, 1_000)
@@ -209,6 +218,8 @@ class BackupRepositoryTest {
         val v2 = JSONObject(v3.toString()).put("formatVersion", 2).apply {
             remove("debts")
             remove("debtPayments")
+            remove("savingsGoals")
+            remove("savingsMoves")
         }
         val target = newApp()
 
@@ -216,5 +227,19 @@ class BackupRepositoryTest {
 
         assertEquals(2, target.ledger.observeBudgets().first().size)
         assertTrue(target.debts.observeDebts().first().isEmpty())
+    }
+
+    @Test fun ac16_releaseThreeFile_restoresDebtsWithoutSavings() = runTest {
+        val v4 = JSONObject(newApp().apply { fill() }.backup.export())
+        val v3 = JSONObject(v4.toString()).put("formatVersion", 3).apply {
+            remove("savingsGoals")
+            remove("savingsMoves")
+        }
+        val target = newApp()
+
+        target.backup.import(v3.toString())
+
+        assertEquals(1, target.debts.observeDebts().first().size)
+        assertTrue(target.savings.observeGoals().first().isEmpty())
     }
 }

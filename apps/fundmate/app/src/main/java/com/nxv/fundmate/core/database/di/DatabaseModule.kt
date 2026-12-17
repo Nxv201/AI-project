@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.database.dao.ContributionDao
 import com.nxv.fundmate.core.database.dao.DebtDao
 import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
+import com.nxv.fundmate.core.database.dao.SavingsDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
 import dagger.Module
 import dagger.Provides
@@ -49,4 +50,7 @@ object DatabaseModule {
 
     @Provides
     fun provideDebtDao(database: FundMateDatabase): DebtDao = database.debtDao()
+
+    @Provides
+    fun provideSavingsDao(database: FundMateDatabase): SavingsDao = database.savingsDao()
 }

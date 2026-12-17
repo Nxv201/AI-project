@@ -70,7 +70,7 @@ FundMate làm thêm phần quỹ nhóm ở trên; phần cá nhân đi theo các
 | 1 | Ghi, **sửa**, xoá giao dịch; danh mục có sẵn + **tự thêm**; tổng theo tháng (thu, chi, chênh lệch, **chi theo danh mục từ nhiều đến ít**, **chọn tháng**); **xuất/nhập sao lưu** gồm cả dữ liệu nhóm | Xong (PR #8) |
 | 2 | Ngân sách theo danh mục và cảnh báo ("gần vượt" từ 80%, "vượt ngân sách X") | Xong (PR #10) |
 | 3 | Theo dõi nợ và cho vay, gộp với số dư của "tôi" trong các quỹ nhóm (tab Nợ) | Đang làm. Tiêu chí đề xuất trong `docs/plans/2026-12-17-personal-release-3.md` |
-| 4 | Mục tiêu tiết kiệm | Sau |
+| 4 | Mục tiêu tiết kiệm (tab Tiết kiệm, gửi thêm / rút ra) | Đang làm. Tiêu chí đề xuất trong `docs/plans/2026-12-17-personal-release-4.md` |
 
 Tiêu chí chấp nhận: dùng nguyên văn mục 1-5 (đợt 1) và 6-8 (đợt 2) của SPEC cá nhân; chi tiết kiểm thử trong `docs/plans/`.
 Sao lưu là một file JSON chứa **toàn bộ** dữ liệu (giao dịch, danh mục, nhóm, thành viên, đóng góp, chi tiêu, khách). Nhập file sẽ **thay** dữ liệu hiện có sau khi người dùng xác nhận; file hỏng thì báo lỗi và giữ nguyên dữ liệu.

@@ -15,6 +15,7 @@ import com.nxv.fundmate.feature.groups.GroupDetailRoute as GroupDetailScreenRout
 import com.nxv.fundmate.feature.groups.GroupListRoute
 import com.nxv.fundmate.feature.ledger.AddTransactionRoute as AddTransactionScreenRoute
 import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
+import com.nxv.fundmate.feature.savings.SavingsRoute as SavingsScreenRoute
 
 @Composable
 fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -47,6 +48,10 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
         }
         composable<AddDebtRoute> {
             AddDebtScreenRoute(onBack = navController::popBackStack)
+        }
+
+        composable<SavingsRoute> {
+            SavingsScreenRoute()
         }
 
         composable<GroupsRoute> {

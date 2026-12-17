@@ -3,6 +3,25 @@
     <string name="tab_personal">Cá nhân</string>
     <string name="tab_groups">Nhóm</string>
     <string name="tab_debts">Nợ</string>
+    <string name="tab_savings">Tiết kiệm</string>
+
+    <string name="savings_title">Mục tiêu tiết kiệm</string>
+    <string name="savings_add">Mục tiêu mới</string>
+    <string name="savings_empty">Chưa có mục tiêu nào.\nBấm + để đặt mục tiêu, ví dụ "Mua xe 20.000.000đ".</string>
+    <string name="savings_name">Tên mục tiêu</string>
+    <string name="savings_name_error">Nhập tên mục tiêu</string>
+    <string name="savings_target">Số tiền cần (đ)</string>
+    <string name="savings_of">%1$s / %2$s</string>
+    <string name="savings_left">Còn thiếu %1$s (%2$d%%)</string>
+    <string name="savings_reached">Đạt mục tiêu</string>
+    <string name="savings_open">Gửi thêm, rút ra hoặc xoá</string>
+    <string name="savings_amount">Số tiền (đ)</string>
+    <string name="savings_amount_error">Phải lớn hơn 0; rút ra không quá số đã có</string>
+    <string name="savings_deposit">Gửi thêm</string>
+    <string name="savings_withdraw">Rút ra</string>
+    <string name="savings_delete">Xoá mục tiêu</string>
+    <string name="savings_delete_title">Xoá mục tiêu này?</string>
+    <string name="savings_delete_text">Mọi lần gửi và rút của mục tiêu này cũng bị xoá. Không hoàn tác được.</string>
 
     <string name="debts_title">Nợ và cho vay</string>
     <string name="debts_add">Ghi nợ / cho vay</string>

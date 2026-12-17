@@ -15,6 +15,9 @@ data object DebtsRoute
 data object AddDebtRoute
 
 @Serializable
+data object SavingsRoute
+
+@Serializable
 data object AddTransactionRoute
 
 // AddTransactionViewModel reads `transactionId` (AddTransactionViewModel.KEY_TRANSACTION_ID).

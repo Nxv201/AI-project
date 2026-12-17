@@ -14,6 +14,8 @@ import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
+import com.nxv.fundmate.core.database.entity.SavingsGoalEntity
+import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 
 /** Whole-table reads and writes for backup export and import. Call the writes inside one transaction. */
@@ -31,6 +33,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM debt_payments ORDER BY epochDay, createdAt, id")
     suspend fun debtPayments(): List<DebtPaymentEntity>
+
+    @Query("SELECT * FROM savings_goals ORDER BY createdAt, id")
+    suspend fun savingsGoals(): List<SavingsGoalEntity>
+
+    @Query("SELECT * FROM savings_moves ORDER BY epochDay, createdAt, id")
+    suspend fun savingsMoves(): List<SavingsMoveEntity>
 
     @Query("SELECT * FROM transactions ORDER BY epochDay, createdAt, id")
     suspend fun transactions(): List<TransactionEntity>
@@ -64,6 +72,12 @@ interface BackupDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertDebtPayments(items: List<DebtPaymentEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSavingsGoals(items: List<SavingsGoalEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSavingsMoves(items: List<SavingsMoveEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTransactions(items: List<TransactionEntity>)
@@ -119,4 +133,10 @@ interface BackupDao {
 
     @Query("DELETE FROM debts")
     suspend fun clearDebts()
+
+    @Query("DELETE FROM savings_moves")
+    suspend fun clearSavingsMoves()
+
+    @Query("DELETE FROM savings_goals")
+    suspend fun clearSavingsGoals()
 }

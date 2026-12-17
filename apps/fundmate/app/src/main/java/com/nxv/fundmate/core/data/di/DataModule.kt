@@ -6,6 +6,8 @@ import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.OfflineFirstDebtRepository
 import com.nxv.fundmate.core.data.OfflineFirstGroupRepository
 import com.nxv.fundmate.core.data.OfflineFirstLedgerRepository
+import com.nxv.fundmate.core.data.OfflineFirstSavingsRepository
+import com.nxv.fundmate.core.data.SavingsRepository
 import com.nxv.fundmate.core.data.SystemTimeProvider
 import com.nxv.fundmate.core.data.TimeProvider
 import dagger.Binds
@@ -28,6 +30,10 @@ interface DataModule {
     @Binds
     @Singleton
     fun bindDebtRepository(impl: OfflineFirstDebtRepository): DebtRepository
+
+    @Binds
+    @Singleton
+    fun bindSavingsRepository(impl: OfflineFirstSavingsRepository): SavingsRepository
 
     @Binds
     fun bindTimeProvider(impl: SystemTimeProvider): TimeProvider

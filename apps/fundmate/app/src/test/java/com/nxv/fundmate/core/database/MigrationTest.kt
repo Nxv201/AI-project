@@ -167,4 +167,24 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate6To7_keepsDebts_andAddsEmptySavingsTables() {
+        helper.createDatabase(dbName, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO debts (id, person, direction, amount, epochDay, note, createdAt, updatedAt) " +
+                    "VALUES ('d', 'An', 'LENT', 500000, $day, '', 1, 1)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 7, true).use { db ->
+            db.query("SELECT COUNT(*) FROM debts").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM savings_goals").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }

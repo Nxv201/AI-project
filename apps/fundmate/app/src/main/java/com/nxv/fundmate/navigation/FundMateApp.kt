@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -33,7 +34,8 @@ private enum class TopLevelTab(
 ) {
     PERSONAL(LedgerRoute, LedgerRoute::class, R.string.tab_personal, Icons.Outlined.AccountBalanceWallet),
     GROUPS(GroupsRoute, GroupsRoute::class, R.string.tab_groups, Icons.Outlined.Groups),
-    DEBTS(DebtsRoute, DebtsRoute::class, R.string.tab_debts, Icons.Outlined.SwapHoriz)
+    DEBTS(DebtsRoute, DebtsRoute::class, R.string.tab_debts, Icons.Outlined.SwapHoriz),
+    SAVINGS(SavingsRoute, SavingsRoute::class, R.string.tab_savings, Icons.Outlined.Savings)
 }
 
 /** App shell: bottom bar with the top-level tabs, hidden on detail screens. */

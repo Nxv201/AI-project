@@ -10,6 +10,8 @@ import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
+import com.nxv.fundmate.core.database.entity.SavingsGoalEntity
+import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
@@ -31,7 +33,9 @@ data class BackupData(
     val guestPayments: List<GuestPaymentEntity> = emptyList(),
     val budgets: List<BudgetEntity> = emptyList(),
     val debts: List<DebtEntity> = emptyList(),
-    val debtPayments: List<DebtPaymentEntity> = emptyList()
+    val debtPayments: List<DebtPaymentEntity> = emptyList(),
+    val savingsGoals: List<SavingsGoalEntity> = emptyList(),
+    val savingsMoves: List<SavingsMoveEntity> = emptyList()
 )
 
 /** The file is not a FundMate backup this version can read. Nothing was changed. */
@@ -40,16 +44,18 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
 /**
  * Backup file format: one JSON object with `app`, `formatVersion` and one array per table.
  * Version 1 (release 1) has no `budgets`; version 2 adds them; version 3 adds `debts` and
- * `debtPayments`. All three can be read; missing tables come back empty.
+ * `debtPayments`; version 4 adds `savingsGoals` and `savingsMoves`. All can be read; missing
+ * tables come back empty.
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 3
+    const val FORMAT_VERSION = 4
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
+    private const val SAVINGS_VERSION = 4
     private const val INDENT = 2
 
     fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
@@ -67,6 +73,8 @@ object BackupSerializer {
         .put("budgets", data.budgets.toJson { it.toJson() })
         .put("debts", data.debts.toJson { it.toJson() })
         .put("debtPayments", data.debtPayments.toJson { it.toJson() })
+        .put("savingsGoals", data.savingsGoals.toJson { it.toJson() })
+        .put("savingsMoves", data.savingsMoves.toJson { it.toJson() })
         .toString(INDENT)
 
     fun decode(text: String): BackupData {
@@ -86,7 +94,9 @@ object BackupSerializer {
                 guestPayments = root.list("guestPayments") { it.toGuestPayment() },
                 budgets = root.listSince(version, BUDGETS_VERSION, "budgets") { it.toBudget() },
                 debts = root.listSince(version, DEBTS_VERSION, "debts") { it.toDebt() },
-                debtPayments = root.listSince(version, DEBTS_VERSION, "debtPayments") { it.toDebtPayment() }
+                debtPayments = root.listSince(version, DEBTS_VERSION, "debtPayments") { it.toDebtPayment() },
+                savingsGoals = root.listSince(version, SAVINGS_VERSION, "savingsGoals") { it.toSavingsGoal() },
+                savingsMoves = root.listSince(version, SAVINGS_VERSION, "savingsMoves") { it.toSavingsMove() }
             )
         } catch (e: JSONException) {
             invalid("Malformed backup: ${e.message}", e)
@@ -171,6 +181,28 @@ object BackupSerializer {
         id = getString("id"),
         debtId = getString("debtId"),
         amount = getLong("amount").also { require(it > 0) { "payment <= 0" } },
+        epochDay = getLong("epochDay"),
+        createdAt = getLong("createdAt")
+    )
+
+    private fun SavingsGoalEntity.toJson() = JSONObject()
+        .put("id", id).put("name", name).put("target", target).put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toSavingsGoal() = SavingsGoalEntity(
+        id = getString("id"),
+        name = getString("name").also { require(it.isNotBlank()) { "blank goal name" } },
+        target = getLong("target").also { require(it > 0) { "target <= 0" } },
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
+
+    private fun SavingsMoveEntity.toJson() = JSONObject()
+        .put("id", id).put("goalId", goalId).put("amount", amount).put("epochDay", epochDay).put("createdAt", createdAt)
+
+    private fun JSONObject.toSavingsMove() = SavingsMoveEntity(
+        id = getString("id"),
+        goalId = getString("goalId"),
+        amount = getLong("amount").also { require(it != 0L) { "empty move" } },
         epochDay = getLong("epochDay"),
         createdAt = getLong("createdAt")
     )
