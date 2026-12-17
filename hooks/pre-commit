@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Droid-Team git pre-commit hook: format check, static analysis and unit tests for staged Kotlin/Gradle files.
+# Install into a project with: bash install.sh --project <path> --with-git-hooks
+# Skip once with: git commit --no-verify
+set -euo pipefail
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(kt|kts|xml|toml)$' || true)
+if [[ -z "$STAGED" ]]; then
+  exit 0
+fi
+
+if [[ ! -x ./gradlew ]]; then
+  echo "[droid-team] No ./gradlew found, skipping checks."
+  exit 0
+fi
+
+has_task() { grep -qE "(^|:)$1( |$)" <<<"$ALL_TASKS"; }
+
+ALL_TASKS=$(./gradlew -q tasks --all 2>/dev/null || true)
+TASKS=()
+if has_task spotlessCheck; then TASKS+=(spotlessCheck)
+elif has_task ktlintCheck; then TASKS+=(ktlintCheck); fi
+has_task detekt && TASKS+=(detekt)
+TASKS+=(testDebugUnitTest)
+
+echo "[droid-team] Running: ./gradlew ${TASKS[*]}"
+if ! ./gradlew "${TASKS[@]}" --quiet; then
+  echo "[droid-team] Checks failed. Fix them (try ./gradlew spotlessApply) or commit with --no-verify." >&2
+  exit 1
+fi
+echo "[droid-team] All checks passed."

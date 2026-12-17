@@ -1,0 +1,14 @@
+name: validate
+on: [push, pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/validate.sh
+      - run: bash -n install.sh hooks/pre-commit scripts/validate.sh
+      - name: Install into a temp project
+        run: |
+          T=$(mktemp -d) && git -C "$T" init -q
+          bash install.sh --project "$T" --with-git-hooks
+          bash install.sh --uninstall --project "$T"
