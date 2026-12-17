@@ -6,8 +6,8 @@ Tài liệu đi kèm `docs/SPEC.md`. Phạm vi: MVP local-first (lát cắt 1 đ
 
 | Chủ đề | Lựa chọn |
 |---|---|
-| Build | Gradle 8.14.3 (không dùng được Gradle 9), AGP 8.13.2, Kotlin 2.x + plugin `kotlin.plugin.compose`, KSP 2.3.x, version catalog `gradle/libs.versions.toml` |
-| SDK | minSdk 26, compileSdk/targetSdk 36 |
+| Build | Gradle 9.9.4, AGP 9.5.3 (Kotlin tích hợp sẵn, không cần plugin `kotlin-android`), Kotlin 2.4.21 + plugin `kotlin.plugin.compose`, KSP 2.3.16, version catalog `gradle/libs.versions.toml`. Kotlin 2.5.0 đã ra nhưng Hilt 2.61 chưa đọc được metadata của nó |
+| SDK | minSdk 26, compileSdk 37.2 (thư viện AndroidX mới yêu cầu), targetSdk 37 |
 | UI | Jetpack Compose + Material 3, một Activity, Navigation Compose route type-safe (`@Serializable`) |
 | Kiến trúc | MVVM/UDF: ViewModel expose `StateFlow<UiState>`, nhận sự kiện qua hàm `onXxx()` |
 | DI / dữ liệu | Hilt (KSP), Room (KSP, `room { schemaDirectory("$projectDir/schemas") }`), coroutines + Flow |
@@ -115,7 +115,11 @@ Ví dụ trong spec (quỹ 800.000đ, chi 300.000đ cho 3 người) là test đ�
 | Chưa có soft delete (`deletedAt`) | Khi làm đồng bộ cần thêm cột và migration | Thêm ngay: mọi query phải lọc thêm, phức tạp không cần thiết lúc này |
 | Không có lớp use case | Ít file hơn; logic nằm ở calculator và repository | Use case cho mọi thao tác: chuẩn mực nhưng toàn lớp chuyển tiếp rỗng |
 
-## 7. Chiến lược test
+## 7. Chất lượng
+
+Android Lint (`warningsAsErrors`), detekt 1.23.8 (classpath riêng ép về Kotlin 2.0.21 vì detekt 1.x chưa hỗ trợ Kotlin 2.4), Spotless + ktlint (`./gradlew spotlessApply` để tự sửa). CI: `.github/workflows/fundmate.yml`.
+
+## 7b. Chiến lược test
 
 - JVM unit test: `SplitCalculator`, `GroupBalanceCalculator` (ví dụ trong spec, phần dư, người ứng tiền), ViewModel dùng `FakeLedgerRepository`/`FakeGroupRepository` + `kotlinx-coroutines-test` + Turbine.
 - Room test với in-memory database (instrumented hoặc Robolectric): DAO, `addContribution` của "tôi" tạo đúng khoản chi cá nhân, CASCADE khi xoá.
@@ -124,7 +128,7 @@ Ví dụ trong spec (quỹ 800.000đ, chi 300.000đ cho 3 người) là test đ�
 ## 8. Bước triển khai đầu tiên (cho android-planner)
 
 Lát cắt 1 = sổ cá nhân:
-1. Khởi tạo Gradle root: `settings.gradle.kts`, wrapper 8.14.3, `libs.versions.toml` (AGP 8.13.2, Kotlin 2.x, KSP 2.3.x, Compose BOM, Hilt, Room, Navigation, kotlinx.serialization, test libs); kiểm tra `./gradlew assembleDebug` chạy được với app trống.
+1. (Đã xong trong `/droid-project-setup`) Khởi tạo Gradle root: `settings.gradle.kts`, wrapper, `libs.versions.toml` (AGP, Kotlin, KSP, Compose BOM, Hilt, Room, Navigation, kotlinx.serialization, test libs); kiểm tra `./gradlew assembleDebug` chạy được với app trống.
 2. `FundMateApplication` (Hilt), `MainActivity`, `FundMateTheme`, `FundMateNavHost` với bottom bar 2 tab (Cá nhân, Nhóm; tab Nhóm tạm là placeholder).
 3. `core.model`: `Transaction`, `TransactionType`, `Category`; formatter VND trong `core.designsystem` + test.
 4. `core.database`: `FundMateDatabase` v1 chỉ có `TransactionEntity` (để sẵn cột `sourceContributionId` nullable, FK thêm ở version 2), `TransactionDao`, schema export; DAO test.
