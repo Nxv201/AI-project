@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.ContributionEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
@@ -19,6 +20,9 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
 interface BackupDao {
     @Query("SELECT * FROM categories ORDER BY createdAt, id")
     suspend fun categories(): List<CategoryEntity>
+
+    @Query("SELECT * FROM budgets ORDER BY categoryId")
+    suspend fun budgets(): List<BudgetEntity>
 
     @Query("SELECT * FROM transactions ORDER BY epochDay, createdAt, id")
     suspend fun transactions(): List<TransactionEntity>
@@ -43,6 +47,9 @@ interface BackupDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCategories(items: List<CategoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertBudgets(items: List<BudgetEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTransactions(items: List<TransactionEntity>)
@@ -89,4 +96,7 @@ interface BackupDao {
 
     @Query("DELETE FROM categories")
     suspend fun clearCategories()
+
+    @Query("DELETE FROM budgets")
+    suspend fun clearBudgets()
 }

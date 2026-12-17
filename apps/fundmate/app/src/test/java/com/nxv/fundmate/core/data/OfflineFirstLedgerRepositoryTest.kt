@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.MonthSummary
@@ -34,7 +35,8 @@ class OfflineFirstLedgerRepositoryTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), FakeTimeProvider(today))
+        repository =
+            OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), FakeTimeProvider(today))
     }
 
     @After fun tearDown() = db.close()
@@ -136,5 +138,24 @@ class OfflineFirstLedgerRepositoryTest {
         repository.add(
             NewTransaction(TransactionType.EXPENSE, 1_000, Category("nope", TransactionType.EXPENSE, "x"), "", today)
         )
+    }
+
+    @Test fun ac6_budget_setReplaceRemove() = runTest {
+        repository.setBudget(Category.FOOD, 3_000_000)
+        repository.setBudget(Category.FOOD, 2_000_000)
+        assertEquals(listOf(Budget(Category.FOOD, 2_000_000)), repository.observeBudgets().first())
+
+        repository.removeBudget(Category.FOOD.id)
+        assertTrue(repository.observeBudgets().first().isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun ac6_2_budget_rejectsZero() = runTest {
+        repository.setBudget(Category.FOOD, 0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun budget_rejectsIncomeCategory() = runTest {
+        repository.setBudget(Category.SALARY, 1_000)
     }
 }

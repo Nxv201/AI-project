@@ -24,7 +24,8 @@ class BackupRepository @Inject constructor(
                 contributions = dao.contributions(),
                 groupExpenses = dao.groupExpenses(),
                 expenseShares = dao.expenseShares(),
-                guestPayments = dao.guestPayments()
+                guestPayments = dao.guestPayments(),
+                budgets = dao.budgets()
             )
         }
         return BackupSerializer.encode(data, exportedAt = timeProvider.nowMillis())
@@ -41,6 +42,7 @@ class BackupRepository @Inject constructor(
                 clearAll()
                 // Parents before children, so every foreign key finds its row.
                 dao.insertCategories(data.categories)
+                dao.insertBudgets(data.budgets)
                 dao.insertGroups(data.groups)
                 dao.insertMembers(data.members)
                 dao.insertContributions(data.contributions)
@@ -64,5 +66,6 @@ class BackupRepository @Inject constructor(
         dao.clearMembers()
         dao.clearGroups()
         dao.clearCategories()
+        dao.clearBudgets()
     }
 }

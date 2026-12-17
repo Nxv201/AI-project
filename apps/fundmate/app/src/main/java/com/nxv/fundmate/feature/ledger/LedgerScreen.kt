@@ -29,6 +29,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -58,6 +59,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.model.BudgetLevel
+import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
@@ -72,6 +76,7 @@ import java.time.format.DateTimeFormatter
 fun LedgerRoute(
     onAddClick: () -> Unit,
     onEditClick: (String) -> Unit,
+    onBudgetsClick: () -> Unit,
     viewModel: LedgerViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel()
 ) {
@@ -109,6 +114,7 @@ fun LedgerRoute(
         onEdit = { onEditClick(it.id) },
         onPreviousMonth = viewModel::onPreviousMonth,
         onNextMonth = viewModel::onNextMonth,
+        onBudgets = onBudgetsClick,
         onExport = { exportLauncher.launch(backupViewModel.fileName()) },
         // Some file managers label .json files as text or octet-stream.
         onImport = { importLauncher.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) }
@@ -137,9 +143,9 @@ fun LedgerScreen(
     onPreviousMonth: () -> Unit = {},
     onNextMonth: () -> Unit = {},
     onExport: () -> Unit = {},
-    onImport: () -> Unit = {}
+    onImport: () -> Unit = {},
+    onBudgets: () -> Unit = {}
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
@@ -156,33 +162,14 @@ fun LedgerScreen(
                     )
                 },
                 actions = {
-                    IconButton(onClick = onPreviousMonth, enabled = success != null) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.ledger_previous))
-                    }
-                    IconButton(onClick = onNextMonth, enabled = success?.canGoNext == true) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.ledger_next))
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, stringResource(R.string.ledger_more))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.backup_export)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onExport()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.backup_import)) },
-                                onClick = {
-                                    menuOpen = false
-                                    confirmImport = true
-                                }
-                            )
-                        }
-                    }
+                    LedgerActions(
+                        success = success,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth,
+                        onBudgets = onBudgets,
+                        onExport = onExport,
+                        onImport = { confirmImport = true }
+                    )
                 }
             )
         },
@@ -221,6 +208,44 @@ fun LedgerScreen(
 }
 
 @Composable
+private fun LedgerActions(
+    success: LedgerUiState.Success?,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onBudgets: () -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    IconButton(onClick = onPreviousMonth, enabled = success != null) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.ledger_previous))
+    }
+    IconButton(onClick = onNextMonth, enabled = success?.canGoNext == true) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.ledger_next))
+    }
+    Box {
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.ledger_more))
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            listOf(
+                R.string.budget_title to onBudgets,
+                R.string.backup_export to onExport,
+                R.string.backup_import to onImport
+            ).forEach { (label, action) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        menuOpen = false
+                        action()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LedgerContent(
     state: LedgerUiState.Success,
     onDelete: (Transaction) -> Unit,
@@ -232,14 +257,13 @@ private fun LedgerContent(
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
         item { SummaryCard(state.summary) }
+        if (state.budgets.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.budget_section)) }
+            items(state.budgets, key = { "budget-${it.budget.category.id}" }) { BudgetRow(it) }
+            item { HorizontalDivider() }
+        }
         if (state.summary.expenseByCategory.isNotEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.ledger_by_category),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
+            item { SectionTitle(stringResource(R.string.ledger_by_category)) }
             items(state.summary.expenseByCategory, key = { "total-${it.category.id}" }) { total ->
                 ListItem(
                     headlineContent = { Text(categoryLabel(total.category)) },
@@ -264,6 +288,54 @@ private fun LedgerContent(
             HorizontalDivider()
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+    )
+}
+
+/** "Ăn uống  800.000đ / 1.000.000đ", a progress bar and, when needed, "gần vượt" or "vượt ngân sách X". */
+@Composable
+private fun BudgetRow(status: BudgetStatus) {
+    val warning = when (status.level) {
+        BudgetLevel.OK -> null
+        BudgetLevel.NEAR -> stringResource(R.string.budget_near)
+        BudgetLevel.OVER -> stringResource(R.string.budget_over, VndFormatter.format(status.overBy))
+    }
+    val color = if (status.level == BudgetLevel.OK) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.error
+    }
+    ListItem(
+        headlineContent = { Text(categoryLabel(status.budget.category)) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LinearProgressIndicator(
+                    progress = { status.progress },
+                    color = color,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (warning != null) Text(warning, color = color, style = MaterialTheme.typography.labelMedium)
+            }
+        },
+        trailingContent = {
+            Text(
+                stringResource(
+                    R.string.budget_spent_of,
+                    VndFormatter.format(status.spent),
+                    VndFormatter.format(status.budget.amount)
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        modifier = Modifier.testTag(LedgerTestTags.BUDGET)
+    )
 }
 
 @Composable
@@ -327,6 +399,7 @@ object LedgerTestTags {
     const val EMPTY = "ledger_empty"
     const val CATEGORY_NAME = "category_name"
     const val CATEGORY_TOTAL = "category_total"
+    const val BUDGET = "budget"
 }
 
 @Preview(showBackground = true)

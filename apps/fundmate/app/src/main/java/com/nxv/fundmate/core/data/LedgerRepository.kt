@@ -1,5 +1,6 @@
 package com.nxv.fundmate.core.data
 
+import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -32,4 +33,13 @@ interface LedgerRepository {
      * not already used (ignoring case) by another added category of the same [type].
      */
     suspend fun addCategory(type: TransactionType, name: String): Category
+
+    /** Monthly budgets, in the order of [observeCategories]. */
+    fun observeBudgets(): Flow<List<Budget>>
+
+    /** Sets the monthly limit of an expense [category]. [amount] must be > 0. */
+    suspend fun setBudget(category: Category, amount: Long)
+
+    /** Removes the limit of [categoryId]; nothing happens if it had none. */
+    suspend fun removeBudget(categoryId: String)
 }
