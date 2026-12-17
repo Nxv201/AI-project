@@ -1,0 +1,74 @@
+package com.nxv.fundmate.core.database
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** AC8: a v1 install keeps its personal entries after updating to v2. */
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+    private val dbName = "migration-test.db"
+
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), FundMateDatabase::class.java)
+
+    private val day = LocalDate.of(2026, 12, 17).toEpochDay()
+
+    @Test fun migrate1To2_keepsTransactions_andAddsForeignKey() {
+        helper.createDatabase(dbName, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('a', 'EXPENSE', 50000, 'FOOD', 'Phở', $day, NULL, 1, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('b', 'INCOME', 100000, 'SALARY', '', $day, NULL, 2, 2)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 2, true).use { db ->
+            db.query("SELECT COUNT(*) FROM transactions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(2, cursor.getInt(0))
+            }
+            db.query("PRAGMA foreign_key_list(transactions)").use { cursor ->
+                val tables =
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("table")))
+                    }
+                assertTrue(tables.contains("contributions"))
+            }
+        }
+    }
+
+    @Test fun roomOpensMigratedDatabase() = runTest {
+        helper.createDatabase(dbName, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('a', 'EXPENSE', 50000, 'FOOD', '', $day, NULL, 1, 1)"
+            )
+        }
+        val database = Room.databaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            FundMateDatabase::class.java,
+            dbName
+        ).allowMainThreadQueries().build()
+        try {
+            val rows = database.transactionDao().observeBetween(day, day).first()
+            assertEquals(listOf("a"), rows.map { it.id })
+            assertEquals(emptyList<Any>(), database.groupDao().observeGroupsWithFund().first())
+        } finally {
+            database.close()
+        }
+    }
+}

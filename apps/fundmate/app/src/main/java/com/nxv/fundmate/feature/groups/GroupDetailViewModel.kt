@@ -1,0 +1,70 @@
+package com.nxv.fundmate.feature.groups
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nxv.fundmate.core.data.GroupRepository
+import com.nxv.fundmate.core.domain.GroupBalanceCalculator
+import com.nxv.fundmate.core.model.Group
+import com.nxv.fundmate.core.model.GroupBalance
+import com.nxv.fundmate.core.model.GroupHistoryItem
+import com.nxv.fundmate.core.model.Member
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface GroupDetailUiState {
+    data object Loading : GroupDetailUiState
+
+    data object NotFound : GroupDetailUiState
+
+    data class Success(
+        val group: Group,
+        val members: List<Member>,
+        val balance: GroupBalance,
+        val history: List<GroupHistoryItem>
+    ) : GroupDetailUiState {
+        val membersById: Map<String, Member> get() = members.associateBy { it.id }
+    }
+}
+
+@HiltViewModel
+class GroupDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: GroupRepository
+) : ViewModel() {
+    val groupId: String = checkNotNull(savedStateHandle[KEY_GROUP_ID]) { "groupId missing" }
+
+    val uiState: StateFlow<GroupDetailUiState> = combine(
+        repository.observeGroup(groupId),
+        repository.observeMembers(groupId),
+        repository.observeContributions(groupId),
+        repository.observeExpenses(groupId)
+    ) { group, members, contributions, expenses ->
+        if (group == null) {
+            GroupDetailUiState.NotFound
+        } else {
+            GroupDetailUiState.Success(
+                group = group,
+                members = members,
+                balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
+                history = GroupHistoryItem.merge(contributions, expenses)
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), GroupDetailUiState.Loading)
+
+    fun onDelete(item: GroupHistoryItem) {
+        viewModelScope.launch {
+            when (item) {
+                is GroupHistoryItem.ContributionItem -> repository.deleteContribution(item.id)
+                is GroupHistoryItem.ExpenseItem -> repository.deleteExpense(item.id)
+            }
+        }
+    }
+}
+
+internal const val KEY_GROUP_ID = "groupId"

@@ -1,0 +1,72 @@
+package com.nxv.fundmate.feature.groups
+
+import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import com.nxv.fundmate.core.model.GroupHistoryItem
+import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.NewContribution
+import com.nxv.fundmate.core.model.NewGroup
+import com.nxv.fundmate.core.model.NewGroupExpense
+import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.testing.FakeGroupRepository
+import com.nxv.fundmate.testing.MainDispatcherRule
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class GroupDetailViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val repository = FakeGroupRepository()
+    private val day = LocalDate.of(2026, 12, 17)
+
+    private suspend fun club(): String = repository.createGroup(
+        NewGroup(
+            "CLB cầu lông",
+            listOf("Tôi", "An", "Bình", "Chi").mapIndexed { i, name ->
+                NewMember(name, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, isMe = i == 0)
+            }
+        )
+    )
+
+    @Test fun ac3_specExample() = runTest {
+        val groupId = club()
+        val members = repository.observeMembers(groupId).first()
+        members.forEach { repository.addContribution(NewContribution(groupId, it.id, 200_000, day, "")) }
+        repository.addExpense(NewGroupExpense(groupId, "Sân", 300_000, null, members.take(3).map { it.id }, day, ""))
+
+        GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository).uiState.test {
+            val state = awaitItem() as GroupDetailUiState.Success
+            assertEquals(500_000L, state.balance.fund)
+            assertEquals(listOf(100_000L, 100_000L, 100_000L, 200_000L), members.map { state.balance.perMember[it.id] })
+            assertEquals(5, state.history.size)
+        }
+    }
+
+    @Test fun ac7_deleteExpenseRecomputesBalances() = runTest {
+        val groupId = club()
+        val members = repository.observeMembers(groupId).first()
+        repository.addExpense(NewGroupExpense(groupId, "Cầu", 90_000, members[1].id, members.map { it.id }, day, ""))
+        val vm = GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository)
+
+        vm.uiState.test {
+            val before = awaitItem() as GroupDetailUiState.Success
+            assertEquals(67_500L, before.balance.perMember[members[1].id])
+
+            vm.onDelete(before.history.single() as GroupHistoryItem.ExpenseItem)
+            val after = awaitItem() as GroupDetailUiState.Success
+            assertTrue(after.history.isEmpty())
+            assertTrue(after.balance.perMember.values.all { it == 0L })
+        }
+    }
+
+    @Test fun unknownGroupIsNotFound() = runTest {
+        GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to "nope")), repository).uiState.test {
+            assertEquals(GroupDetailUiState.NotFound, awaitItem())
+        }
+    }
+}

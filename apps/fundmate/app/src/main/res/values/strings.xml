@@ -37,5 +37,46 @@
     <string name="category_bonus">Thưởng</string>
     <string name="category_other_income">Thu khác</string>
 
-    <string name="groups_placeholder">Quỹ nhóm sẽ có ở lát cắt tiếp theo.</string>
+    <string name="groups_title">Nhóm của tôi</string>
+    <string name="groups_empty">Chưa có nhóm nào.\nBấm + để tạo nhóm, ví dụ CLB cầu lông.</string>
+    <string name="groups_create">Tạo nhóm</string>
+    <string name="groups_fund">Quỹ</string>
+    <string name="groups_not_found">Không tìm thấy nhóm này.</string>
+
+    <string name="create_group_name">Tên nhóm</string>
+    <string name="create_group_members">Thành viên (chọn thủ quỹ)</string>
+    <string name="create_group_member_name">Tên thành viên %1$d</string>
+    <string name="create_group_add_member">Thêm thành viên</string>
+    <string name="create_group_remove_member">Bỏ thành viên %1$s</string>
+    <string name="create_group_treasurer">Chọn %1$s làm thủ quỹ</string>
+    <string name="create_group_duplicate">Tên bị trùng</string>
+
+    <string name="group_members_balance">Số dư thành viên</string>
+    <string name="group_history">Lịch sử</string>
+    <string name="group_history_empty">Chưa có khoản đóng quỹ hay chi tiêu nào.</string>
+    <string name="group_me_suffix">%1$s (tôi)</string>
+    <string name="group_role_treasurer">Thủ quỹ</string>
+    <string name="group_balance_credit">đang dư</string>
+    <string name="group_balance_owes">đang nợ</string>
+    <string name="group_contribute">Đóng quỹ</string>
+    <string name="group_add_expense">Ghi chi</string>
+    <string name="group_contribution_row">%1$s đóng quỹ</string>
+    <string name="group_paid_by_fund">Trả từ quỹ</string>
+    <string name="group_paid_by_member">%1$s trả</string>
+    <string name="group_participants_count">%1$d người</string>
+    <string name="group_delete">Xoá</string>
+    <string name="group_delete_title">Xoá khoản này?</string>
+    <string name="group_delete_contribution_me">Khoản chi \"Quỹ nhóm\" trong sổ cá nhân cũng sẽ bị xoá.</string>
+    <string name="group_delete_text">Số dư sẽ được tính lại. Không hoàn tác được.</string>
+
+    <string name="contribution_title">Đóng quỹ</string>
+    <string name="contribution_member">Ai đóng?</string>
+    <string name="contribution_personal_hint">Khoản này cũng được ghi vào sổ cá nhân của bạn (danh mục Quỹ nhóm).</string>
+
+    <string name="expense_title">Ghi chi nhóm</string>
+    <string name="expense_name">Chi cho việc gì (vd: Thuê sân)</string>
+    <string name="expense_payer">Ai trả?</string>
+    <string name="expense_fund">Quỹ</string>
+    <string name="expense_participants">Chia đều cho</string>
+    <string name="expense_share">%1$s: %2$s</string>
 </resources>
