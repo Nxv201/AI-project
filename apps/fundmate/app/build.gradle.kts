@@ -7,6 +7,22 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// Release signing comes from environment variables so the keystore and its passwords never live in the repo.
+// CI sets them from GitHub Secrets (see docs/APK-SIGNING-GUIDE.md). When none are set (pull requests, local
+// builds) assembleRelease still works and produces an unsigned app-release-unsigned.apk.
+val releaseSigningEnv =
+    listOf(
+        "FUNDMATE_KEYSTORE_PATH",
+        "FUNDMATE_KEYSTORE_PASSWORD",
+        "FUNDMATE_KEY_ALIAS",
+        "FUNDMATE_KEY_PASSWORD"
+    ).associateWith { providers.environmentVariable(it).orNull?.takeIf(String::isNotBlank) }
+val hasReleaseSigning = releaseSigningEnv.values.all { it != null }
+if (!hasReleaseSigning && releaseSigningEnv.values.any { it != null }) {
+    val missing = releaseSigningEnv.filterValues { it == null }.keys
+    throw GradleException("Release signing is partly configured; missing: ${missing.joinToString()}")
+}
+
 android {
     namespace = "com.nxv.fundmate"
     compileSdk {
@@ -24,8 +40,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseSigningEnv.getValue("FUNDMATE_KEYSTORE_PATH")!!)
+                storePassword = releaseSigningEnv.getValue("FUNDMATE_KEYSTORE_PASSWORD")
+                keyAlias = releaseSigningEnv.getValue("FUNDMATE_KEY_ALIAS")
+                keyPassword = releaseSigningEnv.getValue("FUNDMATE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // null (unsigned) unless all four FUNDMATE_* signing variables are set.
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

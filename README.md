@@ -7,6 +7,8 @@ Lấy cảm hứng từ [EM-Team](https://github.com/nv-minh/Engineer-team) (xem
 
 **Học CI/CD:** [docs/CI-CD-GUIDE.md](docs/CI-CD-GUIDE.md) giải thích workflow GitHub Actions của FundMate và cách tự đặt quy tắc.
 
+**Ký APK release:** [docs/APK-SIGNING-GUIDE.md](docs/APK-SIGNING-GUIDE.md) hướng dẫn tạo keystore, thêm GitHub Secrets để CI xuất APK đã ký, cài đè bản cũ mà không mất dữ liệu.
+
 ## Cài đặt
 
 ```bash

@@ -16,6 +16,8 @@ Quy tắc của FundMate:
 | Merge vào `main` (push) | Kiểm tra như trên, **rồi** xuất APK thành artifact |
 | Bấm **Run workflow** bằng tay | Như khi merge: kiểm tra + xuất APK |
 
+Khi đã thêm Secret keystore, lần merge hoặc chạy tay còn xuất thêm APK release **đã ký** (`fundmate-release-apk`). Xem [APK-SIGNING-GUIDE.md](APK-SIGNING-GUIDE.md).
+
 ## 2. Cấu trúc một workflow
 
 File workflow là YAML trong `.github/workflows/`. Ba phần chính:
