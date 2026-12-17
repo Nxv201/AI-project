@@ -91,7 +91,17 @@ Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `repo
 - **Đổi database** (Room v1 → v2): dùng `AutoMigration` và có `MigrationTest` để chắc dữ liệu sổ cá nhân cũ không mất. File `app/schemas/.../2.json` phải được commit.
 - **Build** chạy trên GitHub Actions (bạn yêu cầu), xem tab *Checks* của PR.
 
-## 7. Gợi ý việc tiếp theo
+## 7. Ví dụ thứ ba: khách vãng lai (lát cắt 3)
+
+Ý tưởng mới từ người dùng: buổi chơi có khách không phải thành viên. Đã gõ:
+```
+/droid-new-feature FundMate: guests in a group expense session (any number, name only, guest share paid into the fund)
+```
+- **Plan**: `apps/fundmate/docs/plans/2026-12-17-guests.md` (8 tiêu chí, 6 việc).
+- **Đổi database** lần hai (v2 → v3): chỉ thêm bảng `guest_payments`, nên `AutoMigration` tự làm; `MigrationTest` thêm ca 2 → 3.
+- Bài học từ PR #3: **chờ CI xanh rồi mới merge**. PR #3 merge khi CI còn chạy và bị đỏ, phải sửa ở PR #4.
+
+## 8. Gợi ý việc tiếp theo
 
 ```
 /droid-new-feature FundMate: edit a personal entry, contribution or group expense
