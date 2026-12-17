@@ -99,4 +99,29 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate3To4_keepsData_andAddsEmptyCategories() {
+        helper.createDatabase(dbName, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('a', 'EXPENSE', 50000, 'FOOD', '', $day, NULL, 1, 1)"
+            )
+            db.execSQL("INSERT INTO fund_groups (id, name, createdAt, updatedAt) VALUES ('g', 'CLB', 1, 1)")
+        }
+
+        helper.runMigrationsAndValidate(dbName, 4, true).use { db ->
+            db.query("SELECT COUNT(*) FROM transactions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM fund_groups").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM categories").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }

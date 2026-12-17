@@ -10,6 +10,6 @@ App Android quản lý tài chính cá nhân và quỹ nhóm (ví dụ quỹ CLB
 cd apps/fundmate
 ./gradlew assembleDebug testDebugUnitTest lint detekt spotlessCheck
 ```
-Chạy thử (cài APK hoặc Android Studio): xem mục 9 của [docs/HOW-TO-USE.md](../../docs/HOW-TO-USE.md).
+Chạy thử (cài APK hoặc Android Studio): xem mục 10 của [docs/HOW-TO-USE.md](../../docs/HOW-TO-USE.md).
 
 Cần JDK 17+ và Android SDK có `platforms;android-37.2` (Android Studio tự cài khi mở project).

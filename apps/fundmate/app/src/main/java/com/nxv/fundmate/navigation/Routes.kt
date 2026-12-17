@@ -11,6 +11,10 @@ data object GroupsRoute
 @Serializable
 data object AddTransactionRoute
 
+// AddTransactionViewModel reads `transactionId` (AddTransactionViewModel.KEY_TRANSACTION_ID).
+@Serializable
+data class EditTransactionRoute(val transactionId: String)
+
 @Serializable
 data object CreateGroupRoute
 

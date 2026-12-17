@@ -1,14 +1,27 @@
 package com.nxv.fundmate.core.model
 
-data class MonthSummary(val income: Long, val expense: Long) {
+/** How much was spent in one category. */
+data class CategoryTotal(val category: Category, val amount: Long)
+
+/**
+ * Totals of one month. [expenseByCategory] lists expense categories with spending, highest first
+ * (ties by category id, so the order is stable).
+ */
+data class MonthSummary(val income: Long, val expense: Long, val expenseByCategory: List<CategoryTotal> = emptyList()) {
     val balance: Long get() = income - expense
 
     companion object {
         val EMPTY = MonthSummary(0, 0)
 
-        fun from(transactions: List<Transaction>): MonthSummary = MonthSummary(
-            income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-            expense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
-        )
+        fun from(transactions: List<Transaction>): MonthSummary {
+            val expenses = transactions.filter { it.type == TransactionType.EXPENSE }
+            return MonthSummary(
+                income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
+                expense = expenses.sumOf { it.amount },
+                expenseByCategory = expenses.groupBy { it.category }
+                    .map { (category, items) -> CategoryTotal(category, items.sumOf { it.amount }) }
+                    .sortedWith(compareByDescending<CategoryTotal> { it.amount }.thenBy { it.category.id })
+            )
+        }
     }
 }

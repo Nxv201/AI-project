@@ -10,6 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -22,11 +25,16 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -52,13 +60,14 @@ fun AddTransactionRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: AddT
         onTypeChange = viewModel::onTypeChange,
         onAmountChange = viewModel::onAmountChange,
         onCategoryChange = viewModel::onCategoryChange,
+        onAddCategory = viewModel::onAddCategory,
         onNoteChange = viewModel::onNoteChange,
         onDateChange = viewModel::onDateChange,
         onSave = viewModel::onSave
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddTransactionScreen(
     uiState: AddTransactionUiState,
@@ -69,13 +78,15 @@ fun AddTransactionScreen(
     onNoteChange: (String) -> Unit,
     onDateChange: (LocalDate) -> Unit,
     onSave: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddCategory: (String) -> Unit = {}
 ) {
+    var showAddCategory by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.add_title)) },
+                title = { Text(stringResource(if (uiState.isEditing) R.string.edit_title else R.string.add_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
@@ -113,16 +124,7 @@ fun AddTransactionScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text(stringResource(R.string.add_category), style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                uiState.categories.forEach { category ->
-                    FilterChip(
-                        selected = uiState.category == category,
-                        onClick = { onCategoryChange(category) },
-                        label = { Text(stringResource(category.labelRes)) }
-                    )
-                }
-            }
+            CategoryPicker(uiState, onCategoryChange, onAddClick = { showAddCategory = true })
 
             OutlinedTextField(
                 value = uiState.note,
@@ -138,6 +140,75 @@ fun AddTransactionScreen(
             }
         }
     }
+
+    if (showAddCategory) {
+        val taken = uiState.categories.map { categoryLabel(it).lowercase() }.toSet()
+        AddCategoryDialog(
+            taken = taken,
+            onDismiss = { showAddCategory = false },
+            onConfirm = { name ->
+                onAddCategory(name)
+                showAddCategory = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryPicker(
+    uiState: AddTransactionUiState,
+    onCategoryChange: (Category) -> Unit,
+    onAddClick: () -> Unit
+) {
+    Text(stringResource(R.string.add_category), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        uiState.categories.forEach { category ->
+            FilterChip(
+                selected = uiState.category == category,
+                onClick = { onCategoryChange(category) },
+                label = { Text(categoryLabel(category)) }
+            )
+        }
+        AssistChip(
+            onClick = onAddClick,
+            label = { Text(stringResource(R.string.category_add)) },
+            leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }
+        )
+    }
+}
+
+/** Asks for a new category name; [taken] holds the lower-case labels already in use. */
+@Composable
+private fun AddCategoryDialog(taken: Set<String>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val trimmed = name.trim()
+    val duplicate = trimmed.lowercase() in taken
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.category_add_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(Category.MAX_NAME_LENGTH) },
+                label = { Text(stringResource(R.string.category_name)) },
+                singleLine = true,
+                isError = duplicate,
+                supportingText = if (duplicate) {
+                    { Text(stringResource(R.string.category_duplicate)) }
+                } else {
+                    null
+                },
+                modifier = Modifier.testTag(LedgerTestTags.CATEGORY_NAME)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(trimmed) }, enabled = trimmed.isNotEmpty() && !duplicate) {
+                Text(stringResource(R.string.add_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) } }
+    )
 }
 
 @Preview(showBackground = true)

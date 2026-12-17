@@ -3,11 +3,13 @@ package com.nxv.fundmate.feature.ledger
 import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import java.time.LocalDate
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,5 +91,58 @@ class AddTransactionViewModelTest {
         vm.onDateChange(today.plusDays(3))
         assertEquals("123456789012", vm.uiState.value.amountText)
         assertEquals(today, vm.uiState.value.date)
+    }
+
+    @Test fun ac3_2_addedCategory_isSelectedAndSaved() {
+        val vm = viewModel()
+        vm.onAddCategory("Cầu lông")
+        val badminton = vm.uiState.value.category
+        assertEquals("Cầu lông", badminton.customName)
+        assertTrue(badminton in vm.uiState.value.categories)
+
+        vm.onAmountChange("60000")
+        vm.onSave()
+        assertEquals(badminton, repository.added.single().category)
+    }
+
+    @Test fun ac2_1_editLoadsEntry_andSavesAsUpdate() = runTest {
+        repository.set(Transaction("t1", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today.minusDays(2), 1))
+        val handle = SavedStateHandle(mapOf(AddTransactionViewModel.KEY_TRANSACTION_ID to "t1"))
+        val vm = viewModel(handle)
+        with(vm.uiState.value) {
+            assertTrue(isEditing)
+            assertEquals("50000", amountText)
+            assertEquals("Phở", note)
+            assertEquals(today.minusDays(2), date)
+        }
+
+        vm.onAmountChange("80000")
+        // Rotation/process death keeps the edited draft instead of reloading the saved entry.
+        assertEquals("80000", viewModel(handle).uiState.value.amountText)
+
+        vm.onSave()
+        assertEquals(
+            listOf("t1" to NewTransaction(TransactionType.EXPENSE, 80_000, Category.FOOD, "Phở", today.minusDays(2))),
+            repository.updated
+        )
+        assertTrue(repository.added.isEmpty())
+    }
+
+    @Test fun editingGroupLinkedEntry_closesForm() = runTest {
+        repository.set(
+            Transaction(
+                "g",
+                TransactionType.EXPENSE,
+                200_000,
+                Category.GROUP_FUND,
+                "",
+                today,
+                1,
+                sourceContributionId = "c"
+            )
+        )
+        val vm = viewModel(SavedStateHandle(mapOf(AddTransactionViewModel.KEY_TRANSACTION_ID to "g")))
+        assertTrue(vm.uiState.value.saved)
+        assertTrue(repository.updated.isEmpty())
     }
 }
