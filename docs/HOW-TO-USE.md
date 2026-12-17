@@ -80,6 +80,8 @@ Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `repo
 
 Muốn hiểu workflow này được viết thế nào và tự tạo quy tắc CI/CD (khi nào chạy, khi nào xuất APK, chặn merge khi CI đỏ): đọc [CI-CD-GUIDE.md](CI-CD-GUIDE.md).
 
+Muốn APK cài đè bản cũ mà giữ dữ liệu, CI phải ký bản release bằng keystore cố định của bạn: làm theo [APK-SIGNING-GUIDE.md](APK-SIGNING-GUIDE.md).
+
 ## 6. Ví dụ thứ hai: quỹ nhóm (lát cắt 2)
 
 Đã gõ (gộp nhóm, đóng quỹ, chi nhóm, số dư thành viên vào một lần):
