@@ -115,7 +115,16 @@ Chọn từ danh sách "Gợi ý việc tiếp theo" vì đây là nhu cầu ri�
 - **Build test-first**: viết `FundReportFormatterTest` trước (chạy bằng Robolectric để đọc chuỗi tiếng Việt trong `strings.xml`), rồi mới viết `FundReportFormatter`.
 - Mở bảng chia sẻ bằng `Intent.ACTION_SEND`: không cần xin quyền, người dùng tự chọn Zalo hay app khác.
 
-## 9. Chạy thử app
+## 9. Ví dụ thứ năm: làm theo một SPEC có sẵn (phần cá nhân, đợt 1)
+
+Bạn đưa một SPEC "App quản lý tài chính cá nhân" đã duyệt (4 đợt, có tiêu chí Given/When/Then). Cách dùng Droid-Team với SPEC có sẵn:
+- **Define**: không viết lại câu chuyện người dùng mà **gộp SPEC vào** `apps/fundmate/docs/SPEC.md` (mục "Phần cá nhân: các đợt phát hành"). Tiêu chí của SPEC dùng nguyên văn làm test.
+- **Plan**: `apps/fundmate/docs/plans/2026-12-17-personal-release-1.md`, ghi rõ cái gì đã có sẵn và cái gì phải làm: sửa giao dịch, danh mục tự thêm, chi theo danh mục, chọn tháng, sao lưu.
+- **Design**: đổi database lần ba (v3 → v4, thêm bảng `categories`). Danh mục có sẵn vẫn nằm trong code để tên đổi theo `strings.xml`.
+- **Sao lưu** là phần cần cẩn thận nhất: kiểm tra cả file trước, rồi xoá và ghi lại trong **một transaction**. File hỏng ở bất kỳ đâu thì rollback, dữ liệu cũ còn nguyên (`BackupRepositoryTest` thử 9 kiểu file hỏng).
+- Mỗi đợt một PR: đợt 2 (ngân sách, cảnh báo) là PR tiếp theo.
+
+## 10. Chạy thử app
 
 ### Cách nhanh nhất: cài file APK lên điện thoại Android
 
@@ -140,12 +149,12 @@ Nếu Android báo "xung đột chữ ký" khi cài đè: gỡ app cũ rồi cà
 
 Dòng lệnh (trong `apps/fundmate`): `gradlew.bat installDebug` khi điện thoại/máy ảo đang kết nối.
 
-## 10. Gợi ý việc tiếp theo
+## 11. Gợi ý việc tiếp theo
 
 ```
-/droid-new-feature FundMate: edit a personal entry, contribution or group expense
+/droid-new-feature FundMate: edit a group contribution or group expense
 /droid-new-feature FundMate: share the fund report as an image
-/droid-new-feature FundMate: monthly budget per category with a warning when over
+/droid-new-feature FundMate: personal release 2 (budgets and alerts, spec criteria 6-8)
 /droid-bug-fix <mô tả lỗi bạn gặp khi dùng thử APK>
 ```
-APK debug: xem mục 9.
+APK debug: xem mục 10.

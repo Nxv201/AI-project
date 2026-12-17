@@ -7,6 +7,7 @@ import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -18,8 +19,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Add-entry form. The draft lives in [SavedStateHandle] as primitives so it survives
- * rotation and process death.
+ * Add or edit form for a personal entry. With [KEY_TRANSACTION_ID] in the [SavedStateHandle]
+ * (set by the edit route) it loads that entry once, then works on a draft like the add form.
+ * The draft lives in [SavedStateHandle] as primitives so it survives rotation and process death.
  */
 @HiltViewModel
 class AddTransactionViewModel @Inject constructor(
@@ -29,12 +31,22 @@ class AddTransactionViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val today = timeProvider.today()
+    private val editingId: String? = savedStateHandle[KEY_TRANSACTION_ID]
 
     private val _uiState = MutableStateFlow(restore())
     val uiState: StateFlow<AddTransactionUiState> = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            repository.observeCategories().collect { all -> _uiState.update { it.copy(allCategories = all) } }
+        }
+        if (editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true) {
+            viewModelScope.launch { load(editingId) }
+        }
+    }
+
     fun onTypeChange(type: TransactionType) = edit {
-        if (it.type == type) it else it.copy(type = type, category = Category.defaultFor(type))
+        if (it.type == type) it else it.copy(type = type, categoryId = Category.defaultFor(type).id)
     }
 
     fun onAmountChange(text: String) = edit {
@@ -43,7 +55,16 @@ class AddTransactionViewModel @Inject constructor(
     }
 
     fun onCategoryChange(category: Category) = edit {
-        if (category.type == it.type) it.copy(category = category) else it
+        if (category.type == it.type) it.copy(categoryId = category.id) else it
+    }
+
+    /** Adds a category of the current type and selects it. The screen checks the name first. */
+    fun onAddCategory(name: String) {
+        val type = _uiState.value.type
+        viewModelScope.launch {
+            val category = runCatching { repository.addCategory(type, name) }.getOrNull() ?: return@launch
+            edit { if (it.type == category.type) it.copy(categoryId = category.id) else it }
+        }
     }
 
     fun onNoteChange(note: String) = edit { it.copy(note = note.take(MAX_NOTE_LENGTH)) }
@@ -52,15 +73,36 @@ class AddTransactionViewModel @Inject constructor(
 
     fun onSave() {
         val state = _uiState.value
-        if (state.isSaving || state.saved) return
+        if (state.isSaving || state.saved || state.isLoading) return
         if (state.amount <= 0) {
             _uiState.update { it.copy(showAmountError = true) }
             return
         }
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            repository.add(NewTransaction(state.type, state.amount, state.category, state.note, state.date))
+            val input = NewTransaction(state.type, state.amount, state.category, state.note, state.date)
+            if (editingId == null) repository.add(input) else repository.update(editingId, input)
             _uiState.update { it.copy(isSaving = false, saved = true) }
+        }
+    }
+
+    private suspend fun load(id: String) {
+        val transaction: Transaction? = repository.getById(id)
+        if (transaction == null || transaction.isLinkedToGroup) {
+            // Nothing to edit (deleted meanwhile, or owned by a group): close the form.
+            _uiState.update { it.copy(isLoading = false, saved = true) }
+            return
+        }
+        savedStateHandle[KEY_LOADED] = true
+        edit {
+            it.copy(
+                type = transaction.type,
+                amountText = transaction.amount.toString(),
+                categoryId = transaction.category.id,
+                note = transaction.note,
+                date = transaction.date,
+                isLoading = false
+            )
         }
     }
 
@@ -71,22 +113,22 @@ class AddTransactionViewModel @Inject constructor(
 
     private fun restore(): AddTransactionUiState {
         val type = savedStateHandle.get<String>(KEY_TYPE)?.let(TransactionType::valueOf) ?: TransactionType.EXPENSE
-        val category = savedStateHandle.get<String>(KEY_CATEGORY)?.let(Category::valueOf)
-            ?.takeIf { it.type == type } ?: Category.defaultFor(type)
         return AddTransactionUiState(
             type = type,
             amountText = savedStateHandle[KEY_AMOUNT] ?: "",
-            category = category,
+            categoryId = savedStateHandle[KEY_CATEGORY] ?: Category.defaultFor(type).id,
             note = savedStateHandle[KEY_NOTE] ?: "",
             date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: today,
-            maxDate = today
+            maxDate = today,
+            isEditing = editingId != null,
+            isLoading = editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true
         )
     }
 
     private fun persist(state: AddTransactionUiState) {
         savedStateHandle[KEY_TYPE] = state.type.name
         savedStateHandle[KEY_AMOUNT] = state.amountText
-        savedStateHandle[KEY_CATEGORY] = state.category.name
+        savedStateHandle[KEY_CATEGORY] = state.categoryId
         savedStateHandle[KEY_NOTE] = state.note
         savedStateHandle[KEY_DATE] = state.date.toEpochDay()
     }
@@ -94,6 +136,10 @@ class AddTransactionViewModel @Inject constructor(
     companion object {
         const val MAX_AMOUNT_DIGITS = 12
         const val MAX_NOTE_LENGTH = 200
+
+        /** Route property of `EditTransactionRoute`. */
+        const val KEY_TRANSACTION_ID = "transactionId"
+        private const val KEY_LOADED = "loaded"
         private const val KEY_TYPE = "type"
         private const val KEY_AMOUNT = "amount"
         private const val KEY_CATEGORY = "category"

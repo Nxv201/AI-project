@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewMember
@@ -33,7 +34,7 @@ class OfflineFirstLedgerRepositoryTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = OfflineFirstLedgerRepository(db.transactionDao(), FakeTimeProvider(today))
+        repository = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), FakeTimeProvider(today))
     }
 
     @After fun tearDown() = db.close()
@@ -87,5 +88,53 @@ class OfflineFirstLedgerRepositoryTest {
         val linked = repository.observeMonth(YearMonth.of(2026, 12)).first().single()
 
         repository.delete(linked.id)
+    }
+
+    @Test fun ac2_1_editAmount_updatesMonthTotal() = runTest {
+        val id = repository.add(NewTransaction(TransactionType.EXPENSE, 50_000, Category.FOOD, "", today))
+
+        repository.update(id, NewTransaction(TransactionType.EXPENSE, 80_000, Category.FOOD, " Phở bò ", today))
+
+        val month = repository.observeMonth(YearMonth.of(2026, 12)).first()
+        assertEquals(1, month.size)
+        assertEquals(80_000L, MonthSummary.from(month).expense)
+        assertEquals("Phở bò", month.single().note)
+        assertEquals(month.single(), repository.getById(id))
+    }
+
+    @Test fun ac3_1_freshInstall_hasBuiltInCategoriesOfBothTypes() = runTest {
+        val categories = repository.observeCategories().first()
+
+        assertTrue(categories.any { it == Category.FOOD })
+        assertTrue(categories.any { it == Category.SALARY })
+    }
+
+    @Test fun ac3_2_addedCategory_canBeUsedAndShowsItsName() = runTest {
+        val badminton = repository.addCategory(TransactionType.EXPENSE, " Cầu lông ")
+
+        repository.add(NewTransaction(TransactionType.EXPENSE, 60_000, badminton, "", today))
+
+        assertEquals("Cầu lông", badminton.customName)
+        assertTrue(badminton in repository.observeCategories().first())
+        assertEquals(badminton, repository.observeMonth(YearMonth.of(2026, 12)).first().single().category)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun addCategory_rejectsDuplicateIgnoringCase() = runTest {
+        repository.addCategory(TransactionType.EXPENSE, "Cầu lông")
+        repository.addCategory(TransactionType.EXPENSE, "cầu LÔNG")
+    }
+
+    @Test fun addCategory_sameNameAllowedForOtherType() = runTest {
+        repository.addCategory(TransactionType.EXPENSE, "Khác")
+        repository.addCategory(TransactionType.INCOME, "Khác")
+        assertEquals(2, repository.observeCategories().first().count { it.customName == "Khác" })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun add_rejectsUnknownCategory() = runTest {
+        repository.add(
+            NewTransaction(TransactionType.EXPENSE, 1_000, Category("nope", TransactionType.EXPENSE, "x"), "", today)
+        )
     }
 }

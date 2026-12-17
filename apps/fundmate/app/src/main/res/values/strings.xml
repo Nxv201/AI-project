@@ -13,8 +13,26 @@
     <string name="ledger_deleted">Đã xoá khoản</string>
     <string name="ledger_undo">Hoàn tác</string>
     <string name="ledger_linked">Từ quỹ nhóm</string>
+    <string name="ledger_previous">Tháng trước</string>
+    <string name="ledger_next">Tháng sau</string>
+    <string name="ledger_more">Thêm tuỳ chọn</string>
+    <string name="ledger_by_category">Chi theo danh mục</string>
+    <string name="backup_export">Xuất sao lưu</string>
+    <string name="backup_import">Nhập sao lưu</string>
+    <string name="backup_import_title">Nhập sao lưu?</string>
+    <string name="backup_import_text">Toàn bộ dữ liệu hiện có (sổ cá nhân và các nhóm) sẽ được thay bằng dữ liệu trong file. Nếu file hỏng, dữ liệu hiện có được giữ nguyên.</string>
+    <string name="backup_import_confirm">Chọn file</string>
+    <string name="backup_exported">Đã xuất sao lưu</string>
+    <string name="backup_export_failed">Không ghi được file sao lưu</string>
+    <string name="backup_imported">Đã khôi phục dữ liệu từ sao lưu</string>
+    <string name="backup_import_failed">File sao lưu không hợp lệ. Dữ liệu hiện có được giữ nguyên.</string>
 
     <string name="add_title">Thêm khoản</string>
+    <string name="edit_title">Sửa khoản</string>
+    <string name="category_add">Thêm danh mục</string>
+    <string name="category_add_title">Danh mục mới</string>
+    <string name="category_name">Tên danh mục</string>
+    <string name="category_duplicate">Đã có danh mục này</string>
     <string name="add_back">Quay lại</string>
     <string name="add_amount">Số tiền (đ)</string>
     <string name="add_amount_error">Số tiền phải lớn hơn 0</string>

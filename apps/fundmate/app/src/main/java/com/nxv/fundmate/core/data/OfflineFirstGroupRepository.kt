@@ -117,7 +117,7 @@ class OfflineFirstGroupRepository @Inject constructor(
                         id = newId(),
                         type = TransactionType.EXPENSE.name,
                         amount = input.amount,
-                        category = Category.GROUP_FUND.name,
+                        category = Category.GROUP_FUND.id,
                         note = "Đóng quỹ ${group.name}",
                         epochDay = input.date.toEpochDay(),
                         sourceContributionId = id,

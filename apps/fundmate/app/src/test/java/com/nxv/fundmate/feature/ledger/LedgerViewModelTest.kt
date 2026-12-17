@@ -1,5 +1,6 @@
 package com.nxv.fundmate.feature.ledger
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthSummary
@@ -9,9 +10,12 @@ import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -33,7 +37,8 @@ class LedgerViewModelTest {
             sourceContributionId = if (linked) "c-$id" else null
         )
 
-    private fun viewModel() = LedgerViewModel(repository, FakeTimeProvider(today))
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
+        LedgerViewModel(handle, repository, FakeTimeProvider(today))
 
     @Test fun emptyLedger_isSuccessWithZeroSummary() = runTest {
         viewModel().uiState.test {
@@ -91,5 +96,33 @@ class LedgerViewModelTest {
             expectNoEvents()
         }
         assertNull(vm.lastDeleted.value)
+    }
+
+    @Test fun ac4_3_previousMonth_countsOnlyThatMonth_andCannotGoPastToday() = runTest {
+        repository.set(
+            tx("nov", TransactionType.EXPENSE, 20_000, date = LocalDate.of(2026, 11, 30)),
+            tx("dec", TransactionType.EXPENSE, 10_000)
+        )
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.test {
+            val december = awaitItem() as LedgerUiState.Success
+            assertFalse(december.canGoNext)
+
+            vm.onPreviousMonth()
+            val november = awaitItem() as LedgerUiState.Success
+            assertEquals(YearMonth.of(2026, 11), november.month)
+            assertEquals(listOf("nov"), november.items.map { it.id })
+            assertEquals(20_000L, november.summary.expense)
+            assertTrue(november.canGoNext)
+
+            vm.onNextMonth()
+            assertEquals(YearMonth.of(2026, 12), (awaitItem() as LedgerUiState.Success).month)
+            vm.onNextMonth()
+            expectNoEvents()
+        }
+        // The month on screen survives process death.
+        viewModel(handle).apply { onPreviousMonth() }
+        assertEquals("2026-11", handle.get<String>("month"))
     }
 }

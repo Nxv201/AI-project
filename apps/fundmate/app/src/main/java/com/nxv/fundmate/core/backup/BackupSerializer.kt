@@ -1,0 +1,199 @@
+package com.nxv.fundmate.core.backup
+
+import com.nxv.fundmate.core.database.entity.CategoryEntity
+import com.nxv.fundmate.core.database.entity.ContributionEntity
+import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
+import com.nxv.fundmate.core.database.entity.GroupEntity
+import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
+import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
+import com.nxv.fundmate.core.database.entity.MemberEntity
+import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.model.DefaultCategory
+import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.TransactionType
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Everything FundMate stores, as database rows. */
+data class BackupData(
+    val categories: List<CategoryEntity> = emptyList(),
+    val transactions: List<TransactionEntity> = emptyList(),
+    val groups: List<GroupEntity> = emptyList(),
+    val members: List<MemberEntity> = emptyList(),
+    val contributions: List<ContributionEntity> = emptyList(),
+    val groupExpenses: List<GroupExpenseEntity> = emptyList(),
+    val expenseShares: List<ExpenseShareEntity> = emptyList(),
+    val guestPayments: List<GuestPaymentEntity> = emptyList()
+)
+
+/** The file is not a FundMate backup this version can read. Nothing was changed. */
+class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Backup file format: one JSON object with `app`, `formatVersion` and one array per table.
+ * [decode] checks the whole file (shape, enum values, category references) before anything is written.
+ */
+@Suppress("TooManyFunctions") // One encoder and one decoder per table.
+object BackupSerializer {
+    const val APP = "FundMate"
+    const val FORMAT_VERSION = 1
+    private const val INDENT = 2
+
+    fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
+        .put("app", APP)
+        .put("formatVersion", FORMAT_VERSION)
+        .put("exportedAt", exportedAt)
+        .put("categories", data.categories.toJson { it.toJson() })
+        .put("transactions", data.transactions.toJson { it.toJson() })
+        .put("groups", data.groups.toJson { it.toJson() })
+        .put("members", data.members.toJson { it.toJson() })
+        .put("contributions", data.contributions.toJson { it.toJson() })
+        .put("groupExpenses", data.groupExpenses.toJson { it.toJson() })
+        .put("expenseShares", data.expenseShares.toJson { it.toJson() })
+        .put("guestPayments", data.guestPayments.toJson { it.toJson() })
+        .toString(INDENT)
+
+    fun decode(text: String): BackupData {
+        val data = try {
+            val root = JSONObject(text)
+            if (root.optString("app") != APP) invalid("Not a FundMate backup")
+            val version = root.optInt("formatVersion", -1)
+            if (version != FORMAT_VERSION) invalid("Unsupported format version $version")
+            BackupData(
+                categories = root.list("categories") { it.toCategory() },
+                transactions = root.list("transactions") { it.toTransaction() },
+                groups = root.list("groups") { it.toGroup() },
+                members = root.list("members") { it.toMember() },
+                contributions = root.list("contributions") { it.toContribution() },
+                groupExpenses = root.list("groupExpenses") { it.toGroupExpense() },
+                expenseShares = root.list("expenseShares") { it.toExpenseShare() },
+                guestPayments = root.list("guestPayments") { it.toGuestPayment() }
+            )
+        } catch (e: JSONException) {
+            invalid("Malformed backup: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            invalid("Invalid value: ${e.message}", e)
+        }
+        checkCategories(data)
+        return data
+    }
+
+    private fun checkCategories(data: BackupData) {
+        val types = DefaultCategory.entries.associate { it.name to it.type.name } +
+            data.categories.associate { it.id to it.type }
+        data.transactions.forEach {
+            if (types[it.category] != it.type) invalid("Entry ${it.id} has unknown category ${it.category}")
+        }
+    }
+
+    private fun invalid(message: String, cause: Throwable? = null): Nothing =
+        throw InvalidBackupException(message, cause)
+
+    private fun <T> List<T>.toJson(map: (T) -> JSONObject) = JSONArray().also { array ->
+        forEach { array.put(map(it)) }
+    }
+
+    private fun <T> JSONObject.list(key: String, map: (JSONObject) -> T): List<T> {
+        val array = getJSONArray(key)
+        return (0 until array.length()).map { map(array.getJSONObject(it)) }
+    }
+
+    private fun JSONObject.nullableString(key: String): String? = if (isNull(key)) null else getString(key)
+
+    private fun JSONObject.amount(key: String): Long = getLong(key).also { require(it >= 0) { "$key < 0" } }
+
+    private fun transactionType(value: String) = TransactionType.valueOf(value).name
+
+    private fun CategoryEntity.toJson() = JSONObject()
+        .put("id", id).put("type", type).put("name", name).put("createdAt", createdAt)
+
+    private fun JSONObject.toCategory() = CategoryEntity(
+        id = getString("id"),
+        type = transactionType(getString("type")),
+        name = getString("name").also { require(it.isNotBlank()) { "blank category name" } },
+        createdAt = getLong("createdAt")
+    )
+
+    private fun TransactionEntity.toJson() = JSONObject()
+        .put("id", id).put("type", type).put("amount", amount).put("category", category).put("note", note)
+        .put("epochDay", epochDay).put("sourceContributionId", sourceContributionId ?: JSONObject.NULL)
+        .put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toTransaction() = TransactionEntity(
+        id = getString("id"),
+        type = transactionType(getString("type")),
+        amount = amount("amount"),
+        category = getString("category"),
+        note = getString("note"),
+        epochDay = getLong("epochDay"),
+        sourceContributionId = nullableString("sourceContributionId"),
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
+
+    private fun GroupEntity.toJson() = JSONObject()
+        .put("id", id).put("name", name).put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toGroup() =
+        GroupEntity(getString("id"), getString("name"), getLong("createdAt"), getLong("updatedAt"))
+
+    private fun MemberEntity.toJson() = JSONObject()
+        .put("id", id).put("groupId", groupId).put("name", name).put("role", role).put("isMe", isMe)
+        .put("position", position).put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toMember() = MemberEntity(
+        id = getString("id"),
+        groupId = getString("groupId"),
+        name = getString("name"),
+        role = MemberRole.valueOf(getString("role")).name,
+        isMe = getBoolean("isMe"),
+        position = getInt("position"),
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
+
+    private fun ContributionEntity.toJson() = JSONObject()
+        .put("id", id).put("groupId", groupId).put("memberId", memberId).put("amount", amount)
+        .put("epochDay", epochDay).put("note", note).put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toContribution() = ContributionEntity(
+        id = getString("id"),
+        groupId = getString("groupId"),
+        memberId = getString("memberId"),
+        amount = amount("amount"),
+        epochDay = getLong("epochDay"),
+        note = getString("note"),
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
+
+    private fun GroupExpenseEntity.toJson() = JSONObject()
+        .put("id", id).put("groupId", groupId).put("title", title).put("amount", amount)
+        .put("paidByMemberId", paidByMemberId ?: JSONObject.NULL).put("epochDay", epochDay).put("note", note)
+        .put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toGroupExpense() = GroupExpenseEntity(
+        id = getString("id"),
+        groupId = getString("groupId"),
+        title = getString("title"),
+        amount = amount("amount"),
+        paidByMemberId = nullableString("paidByMemberId"),
+        epochDay = getLong("epochDay"),
+        note = getString("note"),
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
+
+    private fun ExpenseShareEntity.toJson() = JSONObject()
+        .put("expenseId", expenseId).put("memberId", memberId).put("position", position).put("amount", shareAmount)
+
+    private fun JSONObject.toExpenseShare() =
+        ExpenseShareEntity(getString("expenseId"), getString("memberId"), getInt("position"), amount("amount"))
+
+    private fun GuestPaymentEntity.toJson() = JSONObject()
+        .put("expenseId", expenseId).put("position", position).put("name", name).put("amount", amount)
+
+    private fun JSONObject.toGuestPayment() =
+        GuestPaymentEntity(getString("expenseId"), getInt("position"), getString("name"), amount("amount"))
+}

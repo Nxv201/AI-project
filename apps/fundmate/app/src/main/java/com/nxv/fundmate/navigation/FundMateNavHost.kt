@@ -17,9 +17,18 @@ import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
 fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
     NavHost(navController = navController, startDestination = LedgerRoute, modifier = modifier) {
         composable<LedgerRoute> {
-            LedgerScreenRoute(onAddClick = { navController.navigate(AddTransactionRoute) })
+            LedgerScreenRoute(
+                onAddClick = { navController.navigate(AddTransactionRoute) },
+                onEditClick = { navController.navigate(EditTransactionRoute(it)) }
+            )
         }
         composable<AddTransactionRoute> {
+            AddTransactionScreenRoute(
+                onBack = navController::popBackStack,
+                onSaved = navController::popBackStack
+            )
+        }
+        composable<EditTransactionRoute> {
             AddTransactionScreenRoute(
                 onBack = navController::popBackStack,
                 onSaved = navController::popBackStack

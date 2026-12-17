@@ -46,7 +46,7 @@ Quỹ còn 500.000đ; 3 người chơi mỗi người còn 100.000đ, người n
 
 | # | Lát cắt | Câu chuyện người dùng |
 |---|---|---|
-| 1 | **Sổ cá nhân** | Thêm khoản thu/chi (số tiền, danh mục, ghi chú, ngày); xem danh sách và số dư tháng này; xoá khoản ghi sai |
+| 1 | **Sổ cá nhân** | Thêm khoản thu/chi (số tiền, danh mục, ghi chú, ngày); xem danh sách và số dư tháng này; xoá khoản ghi sai (sửa, danh mục, sao lưu: xem "Phần cá nhân" bên dưới) |
 | 2 | **Nhóm và thành viên** | Tạo nhóm, thêm thành viên (có "tôi"), đặt thủ quỹ |
 | 3 | **Đóng quỹ và chi nhóm** | Ghi đóng góp; ghi chi tiêu (trả từ quỹ hoặc thành viên ứng, chia đều cho người tham gia); xem quỹ còn bao nhiêu và lịch sử |
 | 4 | **Số dư thành viên** | Xem từng người dư/nợ; đóng góp của "tôi" tự vào sổ cá nhân |

@@ -45,7 +45,7 @@ class OfflineFirstGroupRepositoryTest {
             db.transactionDao(),
             time
         )
-        ledger = OfflineFirstLedgerRepository(db.transactionDao(), time)
+        ledger = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), time)
     }
 
     @After fun tearDown() = db.close()

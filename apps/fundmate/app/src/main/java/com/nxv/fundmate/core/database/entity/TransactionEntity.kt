@@ -26,7 +26,7 @@ data class TransactionEntity(
     /** [com.nxv.fundmate.core.model.TransactionType] name. */
     val type: String,
     val amount: Long,
-    /** [com.nxv.fundmate.core.model.Category] name. */
+    /** [com.nxv.fundmate.core.model.Category] id: a `DefaultCategory` name or a `categories.id`. */
     val category: String,
     val note: String,
     val epochDay: Long,

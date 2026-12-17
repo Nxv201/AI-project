@@ -30,4 +30,36 @@ class MonthSummaryTest {
         )
         assertEquals(50_000L, summary.balance)
     }
+
+    @Test fun ac4_1_incomeExpenseAndDifference() {
+        val summary = MonthSummary.from(
+            listOf(tx(TransactionType.INCOME, 10_000_000), tx(TransactionType.EXPENSE, 3_000_000))
+        )
+        assertEquals(10_000_000L, summary.income)
+        assertEquals(3_000_000L, summary.expense)
+        assertEquals(7_000_000L, summary.balance)
+    }
+
+    @Test fun ac4_2_expensesByCategory_highestFirst() {
+        val transport = Category.of(DefaultCategory.TRANSPORT)
+        val badminton = Category("c1", TransactionType.EXPENSE, "Cầu lông")
+        val items = listOf(
+            tx(TransactionType.EXPENSE, 50_000),
+            tx(TransactionType.EXPENSE, 30_000).copy(id = "f2"),
+            tx(TransactionType.EXPENSE, 200_000).copy(id = "t", category = transport),
+            tx(TransactionType.EXPENSE, 60_000).copy(id = "b", category = badminton),
+            tx(TransactionType.INCOME, 1_000_000)
+        )
+
+        val totals = MonthSummary.from(items).expenseByCategory
+
+        assertEquals(
+            listOf(
+                CategoryTotal(transport, 200_000),
+                CategoryTotal(Category.FOOD, 80_000),
+                CategoryTotal(badminton, 60_000)
+            ),
+            totals
+        )
+    }
 }

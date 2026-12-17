@@ -1,0 +1,167 @@
+package com.nxv.fundmate.core.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nxv.fundmate.core.backup.BackupSerializer
+import com.nxv.fundmate.core.backup.InvalidBackupException
+import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.NewContribution
+import com.nxv.fundmate.core.model.NewGroup
+import com.nxv.fundmate.core.model.NewGroupExpense
+import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.testing.FakeTimeProvider
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BackupRepositoryTest {
+    private val today = LocalDate.of(2026, 12, 17)
+    private val opened = mutableListOf<FundMateDatabase>()
+
+    private class App(val db: FundMateDatabase, time: FakeTimeProvider) {
+        val ledger = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), time)
+        val groups = OfflineFirstGroupRepository(
+            db,
+            db.groupDao(),
+            db.contributionDao(),
+            db.groupExpenseDao(),
+            db.transactionDao(),
+            time
+        )
+        val backup = BackupRepository(db, db.backupDao(), time)
+    }
+
+    private fun newApp(): App {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        opened += db
+        return App(db, FakeTimeProvider(today))
+    }
+
+    @After fun tearDown() = opened.forEach { it.close() }
+
+    /** Personal entries, an added category, and a group with a "me" contribution, an expense and a guest. */
+    private suspend fun App.fill() {
+        val badminton = ledger.addCategory(TransactionType.EXPENSE, "Cầu lông")
+        ledger.add(NewTransaction(TransactionType.INCOME, 10_000_000, Category.SALARY, "", today))
+        ledger.add(NewTransaction(TransactionType.EXPENSE, 60_000, badminton, "Vợt", today.minusMonths(1)))
+        val groupId = groups.createGroup(
+            NewGroup(
+                "CLB",
+                listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true), NewMember("An", MemberRole.MEMBER, false))
+            )
+        )
+        val members = groups.observeMembers(groupId).first()
+        members.forEach { groups.addContribution(NewContribution(groupId, it.id, 200_000, today, "")) }
+        groups.addExpense(
+            NewGroupExpense(
+                groupId,
+                "Sân",
+                300_000,
+                null,
+                members.map {
+                    it.id
+                },
+                today,
+                "",
+                guestNames = listOf("Dũng")
+            )
+        )
+    }
+
+    @Test fun ac5_1_exportContainsEverything() = runTest {
+        val app = newApp().apply { fill() }
+
+        val json = JSONObject(app.backup.export())
+
+        assertEquals("FundMate", json.getString("app"))
+        assertEquals(1, json.getJSONArray("categories").length())
+        // Salary + racket + the personal entry created by "me" contributing.
+        assertEquals(3, json.getJSONArray("transactions").length())
+        assertEquals(1, json.getJSONArray("groups").length())
+        assertEquals(2, json.getJSONArray("members").length())
+        assertEquals(2, json.getJSONArray("contributions").length())
+        assertEquals(1, json.getJSONArray("groupExpenses").length())
+        assertEquals(2, json.getJSONArray("expenseShares").length())
+        assertEquals(1, json.getJSONArray("guestPayments").length())
+    }
+
+    @Test fun ac5_2_importIntoEmptyApp_restoresEverything() = runTest {
+        val source = newApp().apply { fill() }
+        val file = source.backup.export()
+
+        val target = newApp()
+        target.backup.import(file)
+
+        assertEquals(BackupSerializer.decode(file), BackupSerializer.decode(target.backup.export()))
+        val december = target.ledger.observeMonth(YearMonth.of(2026, 12)).first()
+        assertEquals(2, december.size)
+        assertEquals(
+            source.ledger.observeCategories().first(),
+            target.ledger.observeCategories().first()
+        )
+        val group = target.groups.observeGroups().first().single()
+        // 400.000 contributed − 300.000 court + 100.000 from the guest.
+        assertEquals(200_000L, group.fund)
+    }
+
+    @Test fun importReplacesExistingData() = runTest {
+        val file = newApp().apply { fill() }.backup.export()
+        val target = newApp()
+        target.ledger.add(NewTransaction(TransactionType.EXPENSE, 1_000, Category.FOOD, "", today))
+
+        target.backup.import(file)
+
+        assertEquals(BackupSerializer.decode(file), BackupSerializer.decode(target.backup.export()))
+    }
+
+    @Test fun ac5_3_brokenFiles_areRejected_andDataIsKept() = runTest {
+        val target = newApp().apply { fill() }
+        val before = BackupSerializer.decode(target.backup.export())
+        val good = JSONObject(newApp().apply { fill() }.backup.export())
+
+        val broken = listOf(
+            "not json at all",
+            "{}",
+            JSONObject(good.toString()).put("formatVersion", 99).toString(),
+            JSONObject(good.toString()).put("app", "Other").toString(),
+            JSONObject(good.toString()).apply { remove("transactions") }.toString(),
+            JSONObject(good.toString()).apply {
+                getJSONArray("transactions").getJSONObject(0).put("type", "GIFT")
+            }.toString(),
+            JSONObject(good.toString()).apply {
+                getJSONArray("transactions").getJSONObject(0).put("category", "MISSING")
+            }.toString(),
+            // Valid shape, but a contribution points at a member that is not in the file: fails mid-write.
+            JSONObject(good.toString()).apply {
+                getJSONArray("contributions").getJSONObject(0).put("memberId", "ghost")
+            }.toString(),
+            good.toString().substring(0, good.toString().length / 2)
+        )
+
+        broken.forEachIndexed { index, text ->
+            try {
+                target.backup.import(text)
+                fail("Case $index was accepted")
+            } catch (expected: InvalidBackupException) {
+                assertTrue(expected.message.orEmpty().isNotEmpty())
+            }
+            assertEquals("Case $index changed data", before, BackupSerializer.decode(target.backup.export()))
+        }
+    }
+}

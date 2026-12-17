@@ -1,5 +1,6 @@
 package com.nxv.fundmate.feature.ledger
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
@@ -9,27 +10,45 @@ import com.nxv.fundmate.core.model.Transaction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class LedgerViewModel @Inject constructor(private val repository: LedgerRepository, timeProvider: TimeProvider) :
-    ViewModel() {
+class LedgerViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val repository: LedgerRepository,
+    timeProvider: TimeProvider
+) : ViewModel() {
 
-    private val month: YearMonth = YearMonth.from(timeProvider.today())
+    private val currentMonth: YearMonth = YearMonth.from(timeProvider.today())
 
-    val uiState: StateFlow<LedgerUiState> = repository.observeMonth(month)
-        .map { items -> LedgerUiState.Success(month, MonthSummary.from(items), items) }
+    /** The month on screen, kept as "yyyy-MM" so it survives process death. */
+    private val month = savedStateHandle.getStateFlow(KEY_MONTH, currentMonth.toString())
+
+    val uiState: StateFlow<LedgerUiState> = month
+        .map(YearMonth::parse)
+        .flatMapLatest { month ->
+            repository.observeMonth(month).map { items ->
+                LedgerUiState.Success(month, MonthSummary.from(items), items, canGoNext = month < currentMonth)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LedgerUiState.Loading)
 
     /** The last deleted entry, shown in an "Undo" snackbar until consumed. */
     private val _lastDeleted = MutableStateFlow<Transaction?>(null)
     val lastDeleted: StateFlow<Transaction?> = _lastDeleted.asStateFlow()
+
+    fun onPreviousMonth() = showMonth(YearMonth.parse(month.value).minusMonths(1))
+
+    fun onNextMonth() = showMonth(YearMonth.parse(month.value).plusMonths(1))
 
     fun onDelete(transaction: Transaction) {
         if (transaction.isLinkedToGroup) return
@@ -49,7 +68,12 @@ class LedgerViewModel @Inject constructor(private val repository: LedgerReposito
         _lastDeleted.value = null
     }
 
+    private fun showMonth(target: YearMonth) {
+        savedStateHandle[KEY_MONTH] = minOf(target, currentMonth).toString()
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val KEY_MONTH = "month"
     }
 }

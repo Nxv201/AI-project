@@ -1,6 +1,8 @@
 package com.nxv.fundmate.core.data
 
+import com.nxv.fundmate.core.database.dao.CategoryDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
@@ -11,20 +13,29 @@ import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class OfflineFirstLedgerRepository @Inject constructor(
     private val dao: TransactionDao,
+    private val categoryDao: CategoryDao,
     private val timeProvider: TimeProvider
 ) : LedgerRepository {
 
-    override fun observeMonth(month: YearMonth): Flow<List<Transaction>> = dao
-        .observeBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
-        .map { entities -> entities.map { it.toModel() } }
+    override fun observeMonth(month: YearMonth): Flow<List<Transaction>> = combine(
+        dao.observeBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay()),
+        categoryDao.observeAll()
+    ) { entities, custom ->
+        val categories = categoriesById(custom)
+        entities.map { it.toModel(categories) }
+    }
+
+    override suspend fun getById(id: String): Transaction? =
+        dao.getById(id)?.toModel(categoriesById(categoryDao.getAll()))
 
     override suspend fun add(input: NewTransaction): String {
-        require(input.amount > 0) { "Amount must be positive" }
-        require(input.category.type == input.type) { "Category ${input.category} is not a ${input.type}" }
+        validate(input)
         val now = timeProvider.nowMillis()
         val id = UUID.randomUUID().toString()
         dao.upsert(
@@ -32,7 +43,7 @@ class OfflineFirstLedgerRepository @Inject constructor(
                 id = id,
                 type = input.type.name,
                 amount = input.amount,
-                category = input.category.name,
+                category = input.category.id,
                 note = input.note.trim(),
                 epochDay = input.date.toEpochDay(),
                 sourceContributionId = null,
@@ -41,6 +52,22 @@ class OfflineFirstLedgerRepository @Inject constructor(
             )
         )
         return id
+    }
+
+    override suspend fun update(id: String, input: NewTransaction) {
+        validate(input)
+        val existing = requireNotNull(dao.getById(id)) { "No entry $id" }
+        check(existing.sourceContributionId == null) { "Linked entries are edited from the group" }
+        dao.upsert(
+            existing.copy(
+                type = input.type.name,
+                amount = input.amount,
+                category = input.category.id,
+                note = input.note.trim(),
+                epochDay = input.date.toEpochDay(),
+                updatedAt = timeProvider.nowMillis()
+            )
+        )
     }
 
     override suspend fun delete(id: String) {
@@ -52,24 +79,54 @@ class OfflineFirstLedgerRepository @Inject constructor(
     override suspend fun restore(transaction: Transaction) {
         dao.upsert(transaction.toEntity(updatedAt = timeProvider.nowMillis()))
     }
+
+    override fun observeCategories(): Flow<List<Category>> =
+        categoryDao.observeAll().map { custom -> Category.defaults + custom.map { it.toModel() } }
+
+    override suspend fun addCategory(type: TransactionType, name: String): Category {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty() && trimmed.length <= Category.MAX_NAME_LENGTH) { "Invalid name" }
+        val taken = observeCategories().first().any {
+            it.type == type && it.customName?.equals(trimmed, ignoreCase = true) == true
+        }
+        require(!taken) { "Category $trimmed already exists" }
+        val entity = CategoryEntity(UUID.randomUUID().toString(), type.name, trimmed, timeProvider.nowMillis())
+        categoryDao.insert(entity)
+        return entity.toModel()
+    }
+
+    private suspend fun validate(input: NewTransaction) {
+        require(input.amount > 0) { "Amount must be positive" }
+        require(input.category.type == input.type) { "Category ${input.category.id} is not a ${input.type}" }
+        require(observeCategories().first().any { it.id == input.category.id }) { "Unknown category" }
+    }
 }
 
-private fun TransactionEntity.toModel() = Transaction(
-    id = id,
-    type = TransactionType.valueOf(type),
-    amount = amount,
-    category = Category.valueOf(category),
-    note = note,
-    date = LocalDate.ofEpochDay(epochDay),
-    createdAt = createdAt,
-    sourceContributionId = sourceContributionId
-)
+private fun categoriesById(custom: List<CategoryEntity>): Map<String, Category> =
+    (Category.defaults + custom.map { it.toModel() }).associateBy { it.id }
+
+private fun CategoryEntity.toModel() = Category(id, TransactionType.valueOf(type), name)
+
+private fun TransactionEntity.toModel(categories: Map<String, Category>): Transaction {
+    val type = TransactionType.valueOf(type)
+    return Transaction(
+        id = id,
+        type = type,
+        amount = amount,
+        // An unknown id can only come from a damaged backup; keep the entry visible.
+        category = categories[category] ?: Category(category, type, category),
+        note = note,
+        date = LocalDate.ofEpochDay(epochDay),
+        createdAt = createdAt,
+        sourceContributionId = sourceContributionId
+    )
+}
 
 private fun Transaction.toEntity(updatedAt: Long) = TransactionEntity(
     id = id,
     type = type.name,
     amount = amount,
-    category = category.name,
+    category = category.id,
     note = note,
     epochDay = date.toEpochDay(),
     sourceContributionId = sourceContributionId,

@@ -3,6 +3,8 @@ package com.nxv.fundmate.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.dao.BackupDao
+import com.nxv.fundmate.core.database.dao.CategoryDao
 import com.nxv.fundmate.core.database.dao.ContributionDao
 import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
@@ -33,4 +35,10 @@ object DatabaseModule {
 
     @Provides
     fun provideGroupExpenseDao(database: FundMateDatabase): GroupExpenseDao = database.groupExpenseDao()
+
+    @Provides
+    fun provideCategoryDao(database: FundMateDatabase): CategoryDao = database.categoryDao()
+
+    @Provides
+    fun provideBackupDao(database: FundMateDatabase): BackupDao = database.backupDao()
 }
