@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.ledger
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.nxv.fundmate.core.model.BudgetLevel
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
@@ -124,5 +125,26 @@ class LedgerViewModelTest {
         // The month on screen survives process death.
         viewModel(handle).apply { onPreviousMonth() }
         assertEquals("2026-11", handle.get<String>("month"))
+    }
+
+    @Test fun ac6_1_and_7_3_budgetShownEvenWithNoSpending_andOnlyThisMonthCounts() = runTest {
+        repository.setBudget(Category.FOOD, 1_000_000)
+        repository.set(tx("nov", TransactionType.EXPENSE, 950_000, date = LocalDate.of(2026, 11, 30)))
+        viewModel().uiState.test {
+            val budget = (awaitItem() as LedgerUiState.Success).budgets.single()
+            assertEquals(Category.FOOD, budget.budget.category)
+            assertEquals(0L, budget.spent)
+            assertEquals(BudgetLevel.OK, budget.level)
+        }
+    }
+
+    @Test fun ac7_2_overBudgetThisMonth() = runTest {
+        repository.setBudget(Category.FOOD, 1_000_000)
+        repository.set(tx("a", TransactionType.EXPENSE, 1_000_001))
+        viewModel().uiState.test {
+            val budget = (awaitItem() as LedgerUiState.Success).budgets.single()
+            assertEquals(BudgetLevel.OVER, budget.level)
+            assertEquals(1L, budget.overBy)
+        }
     }
 }

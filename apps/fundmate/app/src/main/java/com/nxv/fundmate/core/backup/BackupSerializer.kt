@@ -1,5 +1,6 @@
 package com.nxv.fundmate.core.backup
 
+import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.ContributionEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
@@ -24,7 +25,8 @@ data class BackupData(
     val contributions: List<ContributionEntity> = emptyList(),
     val groupExpenses: List<GroupExpenseEntity> = emptyList(),
     val expenseShares: List<ExpenseShareEntity> = emptyList(),
-    val guestPayments: List<GuestPaymentEntity> = emptyList()
+    val guestPayments: List<GuestPaymentEntity> = emptyList(),
+    val budgets: List<BudgetEntity> = emptyList()
 )
 
 /** The file is not a FundMate backup this version can read. Nothing was changed. */
@@ -32,12 +34,14 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
 
 /**
  * Backup file format: one JSON object with `app`, `formatVersion` and one array per table.
+ * Version 1 (release 1) has no `budgets`; version 2 adds them. Both can be read.
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 1
+    const val FORMAT_VERSION = 2
+    private const val FIRST_VERSION = 1
     private const val INDENT = 2
 
     fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
@@ -52,6 +56,7 @@ object BackupSerializer {
         .put("groupExpenses", data.groupExpenses.toJson { it.toJson() })
         .put("expenseShares", data.expenseShares.toJson { it.toJson() })
         .put("guestPayments", data.guestPayments.toJson { it.toJson() })
+        .put("budgets", data.budgets.toJson { it.toJson() })
         .toString(INDENT)
 
     fun decode(text: String): BackupData {
@@ -59,7 +64,7 @@ object BackupSerializer {
             val root = JSONObject(text)
             if (root.optString("app") != APP) invalid("Not a FundMate backup")
             val version = root.optInt("formatVersion", -1)
-            if (version != FORMAT_VERSION) invalid("Unsupported format version $version")
+            if (version !in FIRST_VERSION..FORMAT_VERSION) invalid("Unsupported format version $version")
             BackupData(
                 categories = root.list("categories") { it.toCategory() },
                 transactions = root.list("transactions") { it.toTransaction() },
@@ -68,7 +73,8 @@ object BackupSerializer {
                 contributions = root.list("contributions") { it.toContribution() },
                 groupExpenses = root.list("groupExpenses") { it.toGroupExpense() },
                 expenseShares = root.list("expenseShares") { it.toExpenseShare() },
-                guestPayments = root.list("guestPayments") { it.toGuestPayment() }
+                guestPayments = root.list("guestPayments") { it.toGuestPayment() },
+                budgets = if (version == FIRST_VERSION) emptyList() else root.list("budgets") { it.toBudget() }
             )
         } catch (e: JSONException) {
             invalid("Malformed backup: ${e.message}", e)
@@ -84,6 +90,9 @@ object BackupSerializer {
             data.categories.associate { it.id to it.type }
         data.transactions.forEach {
             if (types[it.category] != it.type) invalid("Entry ${it.id} has unknown category ${it.category}")
+        }
+        data.budgets.forEach {
+            if (types[it.categoryId] != TransactionType.EXPENSE.name) invalid("Budget for unknown ${it.categoryId}")
         }
     }
 
@@ -113,6 +122,15 @@ object BackupSerializer {
         type = transactionType(getString("type")),
         name = getString("name").also { require(it.isNotBlank()) { "blank category name" } },
         createdAt = getLong("createdAt")
+    )
+
+    private fun BudgetEntity.toJson() = JSONObject()
+        .put("categoryId", categoryId).put("amount", amount).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toBudget() = BudgetEntity(
+        categoryId = getString("categoryId"),
+        amount = getLong("amount").also { require(it > 0) { "budget <= 0" } },
+        updatedAt = getLong("updatedAt")
     )
 
     private fun TransactionEntity.toJson() = JSONObject()

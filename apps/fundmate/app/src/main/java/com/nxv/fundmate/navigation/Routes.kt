@@ -16,6 +16,9 @@ data object AddTransactionRoute
 data class EditTransactionRoute(val transactionId: String)
 
 @Serializable
+data object BudgetsRoute
+
+@Serializable
 data object CreateGroupRoute
 
 // ViewModels read `groupId` from SavedStateHandle: Navigation stores route properties under their names.

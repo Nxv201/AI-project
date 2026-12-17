@@ -1,6 +1,7 @@
 package com.nxv.fundmate.testing
 
 import com.nxv.fundmate.core.data.LedgerRepository
+import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -8,12 +9,14 @@ import com.nxv.fundmate.core.model.TransactionType
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 class FakeLedgerRepository : LedgerRepository {
     private val items = MutableStateFlow<List<Transaction>>(emptyList())
     private val custom = MutableStateFlow<List<Category>>(emptyList())
+    private val budgets = MutableStateFlow<Map<String, Long>>(emptyMap())
     private var nextId = 1
     val added = mutableListOf<NewTransaction>()
     val updated = mutableListOf<Pair<String, NewTransaction>>()
@@ -66,4 +69,15 @@ class FakeLedgerRepository : LedgerRepository {
         custom.update { it + category }
         return category
     }
+
+    override fun observeBudgets(): Flow<List<Budget>> = combine(observeCategories(), budgets) { categories, limits ->
+        categories.mapNotNull { c -> limits[c.id]?.let { Budget(c, it) } }
+    }
+
+    override suspend fun setBudget(category: Category, amount: Long) {
+        require(amount > 0)
+        budgets.update { it + (category.id to amount) }
+    }
+
+    override suspend fun removeBudget(categoryId: String) = budgets.update { it - categoryId }
 }

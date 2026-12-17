@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.nxv.fundmate.feature.budget.BudgetRoute
 import com.nxv.fundmate.feature.groups.AddContributionRoute as AddContributionScreenRoute
 import com.nxv.fundmate.feature.groups.AddExpenseRoute as AddExpenseScreenRoute
 import com.nxv.fundmate.feature.groups.CreateGroupRoute as CreateGroupScreenRoute
@@ -19,8 +20,12 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
         composable<LedgerRoute> {
             LedgerScreenRoute(
                 onAddClick = { navController.navigate(AddTransactionRoute) },
-                onEditClick = { navController.navigate(EditTransactionRoute(it)) }
+                onEditClick = { navController.navigate(EditTransactionRoute(it)) },
+                onBudgetsClick = { navController.navigate(BudgetsRoute) }
             )
+        }
+        composable<BudgetsRoute> {
+            BudgetRoute(onBack = navController::popBackStack)
         }
         composable<AddTransactionRoute> {
             AddTransactionScreenRoute(

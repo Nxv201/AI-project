@@ -33,7 +33,7 @@ class BackupRepositoryTest {
     private val opened = mutableListOf<FundMateDatabase>()
 
     private class App(val db: FundMateDatabase, time: FakeTimeProvider) {
-        val ledger = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), time)
+        val ledger = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), time)
         val groups = OfflineFirstGroupRepository(
             db,
             db.groupDao(),
@@ -58,6 +58,8 @@ class BackupRepositoryTest {
     /** Personal entries, an added category, and a group with a "me" contribution, an expense and a guest. */
     private suspend fun App.fill() {
         val badminton = ledger.addCategory(TransactionType.EXPENSE, "Cầu lông")
+        ledger.setBudget(Category.FOOD, 3_000_000)
+        ledger.setBudget(badminton, 500_000)
         ledger.add(NewTransaction(TransactionType.INCOME, 10_000_000, Category.SALARY, "", today))
         ledger.add(NewTransaction(TransactionType.EXPENSE, 60_000, badminton, "Vợt", today.minusMonths(1)))
         val groupId = groups.createGroup(
@@ -99,6 +101,7 @@ class BackupRepositoryTest {
         assertEquals(1, json.getJSONArray("groupExpenses").length())
         assertEquals(2, json.getJSONArray("expenseShares").length())
         assertEquals(1, json.getJSONArray("guestPayments").length())
+        assertEquals(2, json.getJSONArray("budgets").length())
     }
 
     @Test fun ac5_2_importIntoEmptyApp_restoresEverything() = runTest {
@@ -115,6 +118,8 @@ class BackupRepositoryTest {
             source.ledger.observeCategories().first(),
             target.ledger.observeCategories().first()
         )
+        // AC8.1: budgets come back too.
+        assertEquals(source.ledger.observeBudgets().first(), target.ledger.observeBudgets().first())
         val group = target.groups.observeGroups().first().single()
         // 400.000 contributed − 300.000 court + 100.000 from the guest.
         assertEquals(200_000L, group.fund)
@@ -163,5 +168,26 @@ class BackupRepositoryTest {
             }
             assertEquals("Case $index changed data", before, BackupSerializer.decode(target.backup.export()))
         }
+    }
+
+    @Test fun ac8_2_releaseOneFile_restoresDataWithoutBudgets() = runTest {
+        val v2 = JSONObject(newApp().apply { fill() }.backup.export())
+        val v1 = JSONObject(v2.toString()).put("formatVersion", 1).apply { remove("budgets") }
+        val target = newApp()
+        target.ledger.setBudget(Category.FOOD, 1_000)
+
+        target.backup.import(v1.toString())
+
+        val restored = BackupSerializer.decode(target.backup.export())
+        assertEquals(1, restored.categories.size)
+        assertEquals(3, restored.transactions.size)
+        assertTrue(target.ledger.observeBudgets().first().isEmpty())
+    }
+
+    @Test(expected = InvalidBackupException::class)
+    fun budgetForUnknownCategory_isRejected() = runTest {
+        val json = JSONObject(newApp().apply { fill() }.backup.export())
+        json.getJSONArray("budgets").getJSONObject(0).put("categoryId", "SALARY")
+        newApp().backup.import(json.toString())
     }
 }

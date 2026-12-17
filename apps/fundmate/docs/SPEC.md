@@ -67,8 +67,8 @@ FundMate làm thêm phần quỹ nhóm ở trên; phần cá nhân đi theo các
 
 | Đợt | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Ghi, **sửa**, xoá giao dịch; danh mục có sẵn + **tự thêm**; tổng theo tháng (thu, chi, chênh lệch, **chi theo danh mục từ nhiều đến ít**, **chọn tháng**); **xuất/nhập sao lưu** gồm cả dữ liệu nhóm | Đang làm |
-| 2 | Ngân sách theo danh mục và cảnh báo ("gần vượt" từ 80%, "vượt ngân sách X") | PR tiếp theo |
+| 1 | Ghi, **sửa**, xoá giao dịch; danh mục có sẵn + **tự thêm**; tổng theo tháng (thu, chi, chênh lệch, **chi theo danh mục từ nhiều đến ít**, **chọn tháng**); **xuất/nhập sao lưu** gồm cả dữ liệu nhóm | Xong (PR #8) |
+| 2 | Ngân sách theo danh mục và cảnh báo ("gần vượt" từ 80%, "vượt ngân sách X") | Đang làm |
 | 3 | Theo dõi nợ và cho vay | Sau. Thiết kế chung với "ai nợ ai" của quỹ nhóm |
 | 4 | Mục tiêu tiết kiệm | Sau |
 

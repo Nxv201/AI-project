@@ -17,6 +17,17 @@
     <string name="ledger_next">Tháng sau</string>
     <string name="ledger_more">Thêm tuỳ chọn</string>
     <string name="ledger_by_category">Chi theo danh mục</string>
+    <string name="budget_title">Ngân sách</string>
+    <string name="budget_section">Ngân sách tháng</string>
+    <string name="budget_hint" formatted="false">Đặt hạn mức chi mỗi tháng cho từng danh mục. App cảnh báo khi chi từ 80% hạn mức.</string>
+    <string name="budget_none">Chưa đặt</string>
+    <string name="budget_set">Đặt ngân sách</string>
+    <string name="budget_dialog_title">Ngân sách: %1$s</string>
+    <string name="budget_amount">Hạn mức mỗi tháng (đ)</string>
+    <string name="budget_remove">Bỏ ngân sách</string>
+    <string name="budget_spent_of">%1$s / %2$s</string>
+    <string name="budget_near">Gần vượt</string>
+    <string name="budget_over">Vượt ngân sách %1$s</string>
     <string name="backup_export">Xuất sao lưu</string>
     <string name="backup_import">Nhập sao lưu</string>
     <string name="backup_import_title">Nhập sao lưu?</string>

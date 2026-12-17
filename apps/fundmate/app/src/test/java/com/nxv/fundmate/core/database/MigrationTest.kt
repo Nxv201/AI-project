@@ -124,4 +124,30 @@ class MigrationTest {
             }
         }
     }
+
+    /** Spec AC8.3: installing release 2 over release 1 keeps entries and added categories. */
+    @Test fun migrate4To5_keepsEntriesAndCategories_andAddsEmptyBudgets() {
+        helper.createDatabase(dbName, 4).use { db ->
+            db.execSQL("INSERT INTO categories (id, type, name, createdAt) VALUES ('c', 'EXPENSE', 'Cầu lông', 1)")
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('a', 'EXPENSE', 60000, 'c', '', $day, NULL, 1, 1)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 5, true).use { db ->
+            db.query("SELECT category FROM transactions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("c", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM categories").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM budgets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }

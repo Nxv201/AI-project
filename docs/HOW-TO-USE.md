@@ -124,7 +124,7 @@ Bạn đưa một SPEC "App quản lý tài chính cá nhân" đã duyệt (4 đ
 - **Plan**: `apps/fundmate/docs/plans/2026-12-17-personal-release-1.md`, ghi rõ cái gì đã có sẵn và cái gì phải làm: sửa giao dịch, danh mục tự thêm, chi theo danh mục, chọn tháng, sao lưu.
 - **Design**: đổi database lần ba (v3 → v4, thêm bảng `categories`). Danh mục có sẵn vẫn nằm trong code để tên đổi theo `strings.xml`.
 - **Sao lưu** là phần cần cẩn thận nhất: kiểm tra cả file trước, rồi xoá và ghi lại trong **một transaction**. File hỏng ở bất kỳ đâu thì rollback, dữ liệu cũ còn nguyên (`BackupRepositoryTest` thử 9 kiểu file hỏng).
-- Mỗi đợt một PR: đợt 2 (ngân sách, cảnh báo) là PR tiếp theo.
+- Mỗi đợt một PR. **Đợt 2** (ngân sách, cảnh báo): plan `apps/fundmate/docs/plans/2026-12-17-personal-release-2.md`, database v4 → v5 (bảng `budgets`), file sao lưu lên phiên bản 2 nhưng vẫn đọc được file của đợt 1 (tiêu chí 8.2).
 
 ## 10. Chạy thử app
 
@@ -156,7 +156,7 @@ Dòng lệnh (trong `apps/fundmate`): `gradlew.bat installDebug` khi điện tho
 ```
 /droid-new-feature FundMate: edit a group contribution or group expense
 /droid-new-feature FundMate: share the fund report as an image
-/droid-new-feature FundMate: personal release 2 (budgets and alerts, spec criteria 6-8)
+/droid-new-feature FundMate: personal release 3 (debts and loans), designed with the groups' who-owes-whom
 /droid-bug-fix <mô tả lỗi bạn gặp khi dùng thử APK>
 ```
 APK debug: xem mục 10.

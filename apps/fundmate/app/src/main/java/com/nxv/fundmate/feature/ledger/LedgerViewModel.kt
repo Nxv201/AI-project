@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
+import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -36,8 +38,15 @@ class LedgerViewModel @Inject constructor(
     val uiState: StateFlow<LedgerUiState> = month
         .map(YearMonth::parse)
         .flatMapLatest { month ->
-            repository.observeMonth(month).map { items ->
-                LedgerUiState.Success(month, MonthSummary.from(items), items, canGoNext = month < currentMonth)
+            combine(repository.observeMonth(month), repository.observeBudgets()) { items, budgets ->
+                val summary = MonthSummary.from(items)
+                LedgerUiState.Success(
+                    month = month,
+                    summary = summary,
+                    items = items,
+                    canGoNext = month < currentMonth,
+                    budgets = BudgetStatus.of(budgets, summary)
+                )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LedgerUiState.Loading)

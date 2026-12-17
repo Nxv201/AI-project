@@ -1,9 +1,12 @@
 package com.nxv.fundmate.core.data
 
+import com.nxv.fundmate.core.database.dao.BudgetDao
 import com.nxv.fundmate.core.database.dao.CategoryDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.map
 class OfflineFirstLedgerRepository @Inject constructor(
     private val dao: TransactionDao,
     private val categoryDao: CategoryDao,
+    private val budgetDao: BudgetDao,
     private val timeProvider: TimeProvider
 ) : LedgerRepository {
 
@@ -94,6 +98,23 @@ class OfflineFirstLedgerRepository @Inject constructor(
         categoryDao.insert(entity)
         return entity.toModel()
     }
+
+    override fun observeBudgets(): Flow<List<Budget>> = combine(observeCategories(), budgetDao.observeAll()) {
+            categories,
+            budgets
+        ->
+        val amounts = budgets.associate { it.categoryId to it.amount }
+        categories.mapNotNull { category -> amounts[category.id]?.let { Budget(category, it) } }
+    }
+
+    override suspend fun setBudget(category: Category, amount: Long) {
+        require(amount > 0) { "Budget must be positive" }
+        require(category.type == TransactionType.EXPENSE) { "Budgets are for expense categories" }
+        require(observeCategories().first().any { it.id == category.id }) { "Unknown category" }
+        budgetDao.upsert(BudgetEntity(category.id, amount, timeProvider.nowMillis()))
+    }
+
+    override suspend fun removeBudget(categoryId: String) = budgetDao.delete(categoryId)
 
     private suspend fun validate(input: NewTransaction) {
         require(input.amount > 0) { "Amount must be positive" }
