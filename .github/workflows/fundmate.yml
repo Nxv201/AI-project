@@ -1,7 +1,7 @@
 name: fundmate
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths: ['apps/fundmate/**', '.github/workflows/fundmate.yml']
   pull_request:
     paths: ['apps/fundmate/**', '.github/workflows/fundmate.yml']

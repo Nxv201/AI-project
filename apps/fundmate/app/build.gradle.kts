@@ -41,6 +41,10 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    sourceSets {
+        // Exported Room schemas, read by MigrationTestHelper in JVM (Robolectric) tests.
+        getByName("test").assets.directories.add("$projectDir/schemas")
+    }
     lint {
         warningsAsErrors = true
         abortOnError = true

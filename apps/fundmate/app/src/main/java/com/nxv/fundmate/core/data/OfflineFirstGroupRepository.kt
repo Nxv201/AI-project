@@ -1,0 +1,180 @@
+package com.nxv.fundmate.core.data
+
+import androidx.room.withTransaction
+import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.dao.ContributionDao
+import com.nxv.fundmate.core.database.dao.GroupDao
+import com.nxv.fundmate.core.database.dao.GroupExpenseDao
+import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.entity.ContributionEntity
+import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
+import com.nxv.fundmate.core.database.entity.GroupEntity
+import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
+import com.nxv.fundmate.core.database.entity.MemberEntity
+import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.domain.SplitCalculator
+import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.ExpenseShare
+import com.nxv.fundmate.core.model.Group
+import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupSummary
+import com.nxv.fundmate.core.model.Member
+import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.NewContribution
+import com.nxv.fundmate.core.model.NewGroup
+import com.nxv.fundmate.core.model.NewGroupExpense
+import com.nxv.fundmate.core.model.TransactionType
+import java.time.LocalDate
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+
+class OfflineFirstGroupRepository @Inject constructor(
+    private val database: FundMateDatabase,
+    private val groupDao: GroupDao,
+    private val contributionDao: ContributionDao,
+    private val expenseDao: GroupExpenseDao,
+    private val transactionDao: TransactionDao,
+    private val timeProvider: TimeProvider
+) : GroupRepository {
+
+    override fun observeGroups(): Flow<List<GroupSummary>> = groupDao.observeGroupsWithFund()
+        .map { rows -> rows.map { GroupSummary(it.group.toModel(), it.fund) } }
+
+    override fun observeGroup(groupId: String): Flow<Group?> = groupDao.observeGroup(groupId).map { it?.toModel() }
+
+    override fun observeMembers(groupId: String): Flow<List<Member>> =
+        groupDao.observeMembers(groupId).map { rows -> rows.map { it.toModel() } }
+
+    override fun observeContributions(groupId: String): Flow<List<Contribution>> =
+        contributionDao.observeByGroup(groupId).map { rows -> rows.map { it.toModel() } }
+
+    override fun observeExpenses(groupId: String): Flow<List<GroupExpense>> = combine(
+        expenseDao.observeByGroup(groupId),
+        expenseDao.observeSharesByGroup(groupId)
+    ) { expenses, shares ->
+        val sharesByExpense = shares.groupBy { it.expenseId }
+        expenses.map { expense ->
+            expense.toModel(sharesByExpense[expense.id].orEmpty().map { ExpenseShare(it.memberId, it.shareAmount) })
+        }
+    }
+
+    override suspend fun createGroup(input: NewGroup): String {
+        val name = input.name.trim()
+        require(name.isNotEmpty()) { "Group name is empty" }
+        require(input.members.count { it.isMe } == 1) { "Exactly one member must be me" }
+        require(input.members.count { it.role == MemberRole.TREASURER } == 1) { "Exactly one treasurer" }
+        require(input.members.all { it.name.isNotBlank() }) { "Member name is empty" }
+        val now = timeProvider.nowMillis()
+        val groupId = newId()
+        // "Me" always comes first, so the split rule gives the extra đồng to me before others.
+        val ordered = input.members.sortedByDescending { it.isMe }
+        database.withTransaction {
+            groupDao.insertGroup(GroupEntity(groupId, name, now, now))
+            groupDao.insertMembers(
+                ordered.mapIndexed { index, member ->
+                    MemberEntity(newId(), groupId, member.name.trim(), member.role.name, member.isMe, index, now, now)
+                }
+            )
+        }
+        return groupId
+    }
+
+    override suspend fun addContribution(input: NewContribution): String {
+        require(input.amount > 0) { "Amount must be positive" }
+        val id = newId()
+        val now = timeProvider.nowMillis()
+        database.withTransaction {
+            val group = requireNotNull(groupDao.getGroup(input.groupId)) { "Unknown group" }
+            val member = requireNotNull(groupDao.getMembers(input.groupId).find { it.id == input.memberId }) {
+                "Member is not in this group"
+            }
+            contributionDao.insert(
+                ContributionEntity(
+                    id = id,
+                    groupId = input.groupId,
+                    memberId = input.memberId,
+                    amount = input.amount,
+                    epochDay = input.date.toEpochDay(),
+                    note = input.note.trim(),
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            if (member.isMe) {
+                transactionDao.upsert(
+                    TransactionEntity(
+                        id = newId(),
+                        type = TransactionType.EXPENSE.name,
+                        amount = input.amount,
+                        category = Category.GROUP_FUND.name,
+                        note = "Đóng quỹ ${group.name}",
+                        epochDay = input.date.toEpochDay(),
+                        sourceContributionId = id,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            }
+        }
+        return id
+    }
+
+    override suspend fun addExpense(input: NewGroupExpense): String {
+        val title = input.title.trim()
+        require(title.isNotEmpty()) { "Title is empty" }
+        val id = newId()
+        val now = timeProvider.nowMillis()
+        database.withTransaction {
+            val memberIds = groupDao.getMembers(input.groupId).map { it.id }.toSet()
+            require(input.participantIds.all { it in memberIds }) { "Participant is not in this group" }
+            require(input.paidByMemberId == null || input.paidByMemberId in memberIds) { "Payer is not in this group" }
+            val shares = SplitCalculator.split(input.amount, input.participantIds)
+            expenseDao.insertExpense(
+                GroupExpenseEntity(
+                    id = id,
+                    groupId = input.groupId,
+                    title = title,
+                    amount = input.amount,
+                    paidByMemberId = input.paidByMemberId,
+                    epochDay = input.date.toEpochDay(),
+                    note = input.note.trim(),
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            expenseDao.insertShares(
+                shares.mapIndexed { index, share -> ExpenseShareEntity(id, share.memberId, index, share.amount) }
+            )
+        }
+        return id
+    }
+
+    override suspend fun deleteContribution(id: String) = contributionDao.deleteById(id)
+
+    override suspend fun deleteExpense(id: String) = expenseDao.deleteById(id)
+
+    private fun newId() = UUID.randomUUID().toString()
+}
+
+private fun GroupEntity.toModel() = Group(id, name, createdAt)
+
+private fun MemberEntity.toModel() = Member(id, groupId, name, MemberRole.valueOf(role), isMe, position)
+
+private fun ContributionEntity.toModel() =
+    Contribution(id, groupId, memberId, amount, LocalDate.ofEpochDay(epochDay), note, createdAt)
+
+private fun GroupExpenseEntity.toModel(shares: List<ExpenseShare>) = GroupExpense(
+    id = id,
+    groupId = groupId,
+    title = title,
+    amount = amount,
+    paidByMemberId = paidByMemberId,
+    date = LocalDate.ofEpochDay(epochDay),
+    note = note,
+    createdAt = createdAt,
+    shares = shares
+)

@@ -1,0 +1,69 @@
+package com.nxv.fundmate.feature.groups
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.domain.GroupBalanceCalculator
+import com.nxv.fundmate.core.domain.SplitCalculator
+import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.Group
+import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupHistoryItem
+import com.nxv.fundmate.core.model.Member
+import com.nxv.fundmate.core.model.MemberRole
+import java.time.LocalDate
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class GroupDetailScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private val day = LocalDate.of(2026, 12, 17)
+
+    @Test fun ac3_showsFundAndMemberBalances() {
+        val members = listOf("Tôi", "An", "Bình", "Chi").mapIndexed { i, name ->
+            Member("m$i", "g", name, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, i == 0, i)
+        }
+        val contributions = members.map { Contribution("c-${it.id}", "g", it.id, 200_000, day, "", 1) }
+        val expenses = listOf(
+            GroupExpense(
+                "e", "g", "Thuê sân", 300_000, null, day, "", 2,
+                SplitCalculator.split(300_000, listOf("m0", "m1", "m2"))
+            )
+        )
+        composeRule.setContent {
+            FundMateTheme(dynamicColor = false) {
+                GroupDetailScreen(
+                    uiState = GroupDetailUiState.Success(
+                        group = Group("g", "CLB cầu lông", 0),
+                        members = members,
+                        balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
+                        history = GroupHistoryItem.merge(contributions, expenses)
+                    ),
+                    onBack = {},
+                    onContribute = {},
+                    onAddExpense = {},
+                    onDelete = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(GroupTestTags.FUND).assertTextEquals("500.000đ")
+        composeRule.onNodeWithText("Tôi").assertIsDisplayed()
+    }
+
+    @Test fun emptyGroupList_showsHint() {
+        composeRule.setContent {
+            FundMateTheme(dynamicColor = false) {
+                GroupListScreen(GroupListUiState.Success(emptyList()), onGroupClick = {}, onCreateClick = {})
+            }
+        }
+        composeRule.onNodeWithTag(GroupTestTags.EMPTY).assertIsDisplayed()
+    }
+}

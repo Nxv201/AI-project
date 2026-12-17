@@ -1,0 +1,62 @@
+package com.nxv.fundmate.core.domain
+
+import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.Member
+import com.nxv.fundmate.core.model.MemberRole
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class GroupBalanceCalculatorTest {
+    private val day = LocalDate.of(2026, 12, 17)
+    private val members = listOf("me", "an", "binh", "chi").mapIndexed { i, id ->
+        Member(id, "g", id, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, isMe = i == 0, position = i)
+    }
+
+    private fun contribution(memberId: String, amount: Long) =
+        Contribution("c-$memberId", "g", memberId, amount, day, "", 0)
+
+    private fun expense(amount: Long, paidBy: String?, participants: List<String>) = GroupExpense(
+        id = "e",
+        groupId = "g",
+        title = "Sân",
+        amount = amount,
+        paidByMemberId = paidBy,
+        date = day,
+        note = "",
+        createdAt = 0,
+        shares = SplitCalculator.split(amount, participants)
+    )
+
+    @Test fun noRecordsIsZero() {
+        val balance = GroupBalanceCalculator.calculate(members, emptyList(), emptyList())
+        assertEquals(0L, balance.fund)
+        assertEquals(members.associate { it.id to 0L }, balance.perMember)
+    }
+
+    @Test fun ac3_specExample() {
+        val balance = GroupBalanceCalculator.calculate(
+            members,
+            members.map { contribution(it.id, 200_000) },
+            listOf(expense(300_000, paidBy = null, participants = listOf("me", "an", "binh")))
+        )
+        assertEquals(500_000L, balance.fund)
+        assertEquals(
+            mapOf("me" to 100_000L, "an" to 100_000L, "binh" to 100_000L, "chi" to 200_000L),
+            balance.perMember
+        )
+        assertEquals(balance.fund, balance.perMember.values.sum())
+    }
+
+    @Test fun ac5_memberPaysOutOfPocket() {
+        val balance = GroupBalanceCalculator.calculate(
+            members,
+            emptyList(),
+            listOf(expense(90_000, paidBy = "an", participants = listOf("an", "binh", "chi")))
+        )
+        assertEquals(0L, balance.fund)
+        assertEquals(mapOf("me" to 0L, "an" to 60_000L, "binh" to -30_000L, "chi" to -30_000L), balance.perMember)
+        assertEquals(balance.fund, balance.perMember.values.sum())
+    }
+}

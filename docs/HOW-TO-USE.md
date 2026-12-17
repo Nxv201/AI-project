@@ -78,11 +78,25 @@ Mỗi PR có thay đổi trong `apps/fundmate/` sẽ chạy workflow **fundmate*
 Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `reports`, rồi nói với Claude:
 *"CI của PR #N lỗi, dùng /droid-bug-fix để sửa"* (hoặc dán log vào).
 
-## 6. Lát cắt tiếp theo của FundMate
+## 6. Ví dụ thứ hai: quỹ nhóm (lát cắt 2)
 
-Gõ lần lượt (mỗi lệnh một PR):
+Đã gõ (gộp nhóm, đóng quỹ, chi nhóm, số dư thành viên vào một lần):
 ```
-/droid-new-feature FundMate slice 2: groups and members (create group, add members incl. "me", treasurer role), Room v2 migration
-/droid-new-feature FundMate slice 3: group fund contributions and expenses (paid from fund or by a member, equal split), fund balance and history
-/droid-new-feature FundMate slice 4: member balances (who owes what) and auto personal expense when "me" contributes
+/droid-new-feature FundMate slice 2: groups, shared fund, contributions and group expenses, member balances
 ```
+Điểm mới so với lát cắt 1:
+- **Define** có 9 tiêu chí, gồm ví dụ trong spec (quỹ 800.000đ, chi 300.000đ cho 3 người) và quy tắc chia lẻ (100.000đ / 3 = 33.334 + 33.333 + 33.333).
+- **Design**: thiết kế bảng đã có sẵn trong `architecture.md` từ bước setup, nên không gọi lại `android-architect`.
+- **Plan**: `apps/fundmate/docs/plans/2026-12-17-group-fund.md`. Đọc phần "Câu hỏi mở": mỗi câu có một mặc định, bạn muốn khác thì nói.
+- **Đổi database** (Room v1 → v2): dùng `AutoMigration` và có `MigrationTest` để chắc dữ liệu sổ cá nhân cũ không mất. File `app/schemas/.../2.json` phải được commit.
+- **Build** chạy trên GitHub Actions (bạn yêu cầu), xem tab *Checks* của PR.
+
+## 7. Gợi ý việc tiếp theo
+
+```
+/droid-new-feature FundMate: edit a personal entry, contribution or group expense
+/droid-new-feature FundMate: export a group's fund report to share in Zalo (text or image)
+/droid-new-feature FundMate: monthly budget per category with a warning when over
+/droid-bug-fix <mô tả lỗi bạn gặp khi dùng thử APK>
+```
+APK debug: mở PR → *Checks* → workflow **fundmate** → nếu cần file APK, nhờ Claude thêm bước upload APK vào CI.
