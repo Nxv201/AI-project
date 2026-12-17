@@ -15,7 +15,7 @@ val releaseSigningEnv =
         "FUNDMATE_KEYSTORE_PATH",
         "FUNDMATE_KEYSTORE_PASSWORD",
         "FUNDMATE_KEY_ALIAS",
-        "FUNDMATE_KEY_PASSWORD",
+        "FUNDMATE_KEY_PASSWORD"
     ).associateWith { providers.environmentVariable(it).orNull?.takeIf(String::isNotBlank) }
 val hasReleaseSigning = releaseSigningEnv.values.all { it != null }
 if (!hasReleaseSigning && releaseSigningEnv.values.any { it != null }) {

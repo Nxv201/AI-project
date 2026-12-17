@@ -50,7 +50,7 @@ Hai mảnh ghép:
 
 ```kotlin
 val releaseSigningEnv = listOf(
-    "FUNDMATE_KEYSTORE_PATH", "FUNDMATE_KEYSTORE_PASSWORD", "FUNDMATE_KEY_ALIAS", "FUNDMATE_KEY_PASSWORD",
+    "FUNDMATE_KEYSTORE_PATH", "FUNDMATE_KEYSTORE_PASSWORD", "FUNDMATE_KEY_ALIAS", "FUNDMATE_KEY_PASSWORD"
 ).associateWith { providers.environmentVariable(it).orNull?.takeIf(String::isNotBlank) }
 ...
 signingConfigs { if (hasReleaseSigning) create("release") { storeFile = file(...); ... } }
