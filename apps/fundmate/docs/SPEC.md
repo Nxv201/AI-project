@@ -26,8 +26,9 @@ Một app có hai "không gian" dùng chung một sổ:
 | Lưu trữ | **Local-first** (Room trên máy), chưa đồng bộ | Người dùng chọn ngày 2026-12-17. Repository tách lớp để thêm đồng bộ sau |
 | Tiền tệ | VND, lưu số nguyên (đồng), không có số lẻ | Đổi được sau bằng cột `currency` |
 | Vai trò | Thủ quỹ, Thành viên | MVP chỉ hiển thị; vì local-first nên người dùng máy này là người ghi |
-| Sửa/xoá | Chỉ xoá, chưa sửa. Chưa xoá thành viên hoặc nhóm | Chốt mặc định ở lát cắt 2 |
+| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: chỉ xoá; chưa xoá thành viên hoặc nhóm | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ mới ghi) | Chốt mặc định ở lát cắt 2 |
+| Phân phối | Cài bằng APK, không lên Google Play; không đăng nhập, không máy chủ; không khoá PIN | Theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
 
 ## Mô hình số dư nhóm
@@ -58,3 +59,18 @@ Ngoài MVP: đồng bộ nhiều máy, ngân sách theo danh mục, báo cáo bi
 - Given nhóm có quỹ 800.000đ, When ghi chi 300.000đ từ quỹ cho 3 người, Then quỹ còn 500.000đ và mỗi người tham gia bị trừ 100.000đ.
 - Given "tôi" là thành viên nhóm, When ghi "tôi" đóng 200.000đ, Then sổ cá nhân có khoản chi 200.000đ danh mục "Quỹ nhóm".
 - Dữ liệu còn nguyên sau khi tắt app hoặc xoay màn hình.
+
+## Phần cá nhân: các đợt phát hành
+
+Theo SPEC "App quản lý tài chính cá nhân" người dùng duyệt ngày 16/12/2026 (một người dùng, Android, offline, VND).
+FundMate làm thêm phần quỹ nhóm ở trên; phần cá nhân đi theo các đợt sau.
+
+| Đợt | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Ghi, **sửa**, xoá giao dịch; danh mục có sẵn + **tự thêm**; tổng theo tháng (thu, chi, chênh lệch, **chi theo danh mục từ nhiều đến ít**, **chọn tháng**); **xuất/nhập sao lưu** gồm cả dữ liệu nhóm | Đang làm |
+| 2 | Ngân sách theo danh mục và cảnh báo ("gần vượt" từ 80%, "vượt ngân sách X") | PR tiếp theo |
+| 3 | Theo dõi nợ và cho vay | Sau. Thiết kế chung với "ai nợ ai" của quỹ nhóm |
+| 4 | Mục tiêu tiết kiệm | Sau |
+
+Tiêu chí chấp nhận: dùng nguyên văn mục 1-5 (đợt 1) và 6-8 (đợt 2) của SPEC cá nhân; chi tiết kiểm thử trong `docs/plans/`.
+Sao lưu là một file JSON chứa **toàn bộ** dữ liệu (giao dịch, danh mục, nhóm, thành viên, đóng góp, chi tiêu, khách). Nhập file sẽ **thay** dữ liệu hiện có sau khi người dùng xác nhận; file hỏng thì báo lỗi và giữ nguyên dữ liệu.
