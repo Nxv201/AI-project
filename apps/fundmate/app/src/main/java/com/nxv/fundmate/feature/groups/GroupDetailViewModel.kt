@@ -4,12 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.GroupRepository
+import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupBalance
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Member
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +37,8 @@ sealed interface GroupDetailUiState {
 @HiltViewModel
 class GroupDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repository: GroupRepository
+    private val repository: GroupRepository,
+    private val timeProvider: TimeProvider
 ) : ViewModel() {
     val groupId: String = checkNotNull(savedStateHandle[KEY_GROUP_ID]) { "groupId missing" }
 
@@ -56,6 +59,9 @@ class GroupDetailViewModel @Inject constructor(
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), GroupDetailUiState.Loading)
+
+    /** Date printed on a shared fund report. */
+    fun reportDate(): LocalDate = timeProvider.today()
 
     fun onDelete(item: GroupHistoryItem) {
         viewModelScope.launch {

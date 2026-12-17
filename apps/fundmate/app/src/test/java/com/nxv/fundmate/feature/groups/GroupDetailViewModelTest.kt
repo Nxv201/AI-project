@@ -9,6 +9,7 @@ import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.testing.FakeGroupRepository
+import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -23,6 +24,7 @@ class GroupDetailViewModelTest {
 
     private val repository = FakeGroupRepository()
     private val day = LocalDate.of(2026, 12, 17)
+    private val timeProvider = FakeTimeProvider(today = day)
 
     private suspend fun club(): String = repository.createGroup(
         NewGroup(
@@ -39,7 +41,7 @@ class GroupDetailViewModelTest {
         members.forEach { repository.addContribution(NewContribution(groupId, it.id, 200_000, day, "")) }
         repository.addExpense(NewGroupExpense(groupId, "Sân", 300_000, null, members.take(3).map { it.id }, day, ""))
 
-        GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository).uiState.test {
+        GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository, timeProvider).uiState.test {
             val state = awaitItem() as GroupDetailUiState.Success
             assertEquals(500_000L, state.balance.fund)
             assertEquals(listOf(100_000L, 100_000L, 100_000L, 200_000L), members.map { state.balance.perMember[it.id] })
@@ -51,7 +53,7 @@ class GroupDetailViewModelTest {
         val groupId = club()
         val members = repository.observeMembers(groupId).first()
         repository.addExpense(NewGroupExpense(groupId, "Cầu", 90_000, members[1].id, members.map { it.id }, day, ""))
-        val vm = GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository)
+        val vm = GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository, timeProvider)
 
         vm.uiState.test {
             val before = awaitItem() as GroupDetailUiState.Success
@@ -65,8 +67,13 @@ class GroupDetailViewModelTest {
     }
 
     @Test fun unknownGroupIsNotFound() = runTest {
-        GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to "nope")), repository).uiState.test {
+        GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to "nope")), repository, timeProvider).uiState.test {
             assertEquals(GroupDetailUiState.NotFound, awaitItem())
         }
+    }
+
+    @Test fun reportDate_isToday() {
+        val vm = GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to "g")), repository, timeProvider)
+        assertEquals(day, vm.reportDate())
     }
 }

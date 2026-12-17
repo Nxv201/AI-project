@@ -1,5 +1,6 @@
 package com.nxv.fundmate.feature.groups
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -35,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -65,12 +68,21 @@ fun GroupDetailRoute(
     viewModel: GroupDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     GroupDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onContribute = { onContribute(viewModel.groupId) },
         onAddExpense = { onAddExpense(viewModel.groupId) },
-        onDelete = viewModel::onDelete
+        onDelete = viewModel::onDelete,
+        onShare = { state ->
+            val report = FundReportFormatter.format(context.resources, state, viewModel.reportDate())
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, state.group.name)
+                .putExtra(Intent.EXTRA_TEXT, report)
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.report_share)))
+        }
     )
 }
 
@@ -82,7 +94,8 @@ fun GroupDetailScreen(
     onContribute: () -> Unit,
     onAddExpense: () -> Unit,
     onDelete: (GroupHistoryItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onShare: (GroupDetailUiState.Success) -> Unit = {}
 ) {
     // Only the id is saved; the item is looked up again so a stale object is never deleted.
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -95,6 +108,13 @@ fun GroupDetailScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
+                    }
+                },
+                actions = {
+                    if (uiState is GroupDetailUiState.Success) {
+                        IconButton(onClick = { onShare(uiState) }) {
+                            Icon(Icons.Filled.Share, stringResource(R.string.report_share))
+                        }
                     }
                 }
             )
