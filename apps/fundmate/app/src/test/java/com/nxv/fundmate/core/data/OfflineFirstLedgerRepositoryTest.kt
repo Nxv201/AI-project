@@ -4,8 +4,11 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
-import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.NewContribution
+import com.nxv.fundmate.core.model.NewGroup
+import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.testing.FakeTimeProvider
@@ -68,9 +71,21 @@ class OfflineFirstLedgerRepositoryTest {
 
     @Test(expected = IllegalStateException::class)
     fun delete_rejectsEntryLinkedToGroup() = runTest {
-        db.transactionDao().upsert(
-            TransactionEntity("x", "EXPENSE", 1, "GROUP_FUND", "", today.toEpochDay(), "c1", 0, 0)
+        // A linked entry needs a real contribution (foreign key), so create one through the group repository.
+        val time = FakeTimeProvider(today)
+        val groups = OfflineFirstGroupRepository(
+            db,
+            db.groupDao(),
+            db.contributionDao(),
+            db.groupExpenseDao(),
+            db.transactionDao(),
+            time
         )
-        repository.delete("x")
+        val groupId = groups.createGroup(NewGroup("CLB", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
+        val me = groups.observeMembers(groupId).first().single()
+        groups.addContribution(NewContribution(groupId, me.id, 200_000, today, ""))
+        val linked = repository.observeMonth(YearMonth.of(2026, 12)).first().single()
+
+        repository.delete(linked.id)
     }
 }

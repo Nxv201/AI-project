@@ -42,8 +42,9 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     sourceSets {
-        // Exported Room schemas, read by MigrationTestHelper in JVM (Robolectric) tests.
-        getByName("test").assets.directories.add("$projectDir/schemas")
+        // Exported Room schemas, read by MigrationTestHelper in JVM (Robolectric) tests. Robolectric only
+        // sees the app variant's assets (not the test source set's), so they ship in debug builds only.
+        getByName("debug").assets.directories.add("$projectDir/schemas")
     }
     lint {
         warningsAsErrors = true

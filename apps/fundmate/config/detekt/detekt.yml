@@ -8,6 +8,10 @@ style:
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
 complexity:
+  TooManyFunctions:
+    # Repositories expose one function per query or command.
+    thresholdInClasses: 15
+    thresholdInInterfaces: 15
   LongParameterList:
     functionThreshold: 10
     ignoreDefaultParameters: true

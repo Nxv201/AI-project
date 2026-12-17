@@ -63,7 +63,6 @@
     <string name="group_contribution_row">%1$s đóng quỹ</string>
     <string name="group_paid_by_fund">Trả từ quỹ</string>
     <string name="group_paid_by_member">%1$s trả</string>
-    <string name="group_participants_count">%1$d người</string>
     <string name="group_delete">Xoá</string>
     <string name="group_delete_title">Xoá khoản này?</string>
     <string name="group_delete_contribution_me">Khoản chi \"Quỹ nhóm\" trong sổ cá nhân cũng sẽ bị xoá.</string>
@@ -79,4 +78,7 @@
     <string name="expense_fund">Quỹ</string>
     <string name="expense_participants">Chia đều cho</string>
     <string name="expense_share">%1$s: %2$s</string>
+    <plurals name="group_participants_count">
+        <item quantity="other">%1$d người</item>
+    </plurals>
 </resources>

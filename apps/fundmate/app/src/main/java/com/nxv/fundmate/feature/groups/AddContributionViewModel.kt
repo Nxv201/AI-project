@@ -88,12 +88,15 @@ class AddContributionViewModel @Inject constructor(
 
     fun onSave() {
         val state = uiState.value
-        if (state.isSaving || state.saved) return
-        val member = state.selectedMember ?: return
-        if (state.amount <= 0) {
-            progress.update { it.copy(showAmountError = true) }
-            return
+        val member = state.selectedMember
+        when {
+            state.isSaving || state.saved || member == null -> return
+            state.amount <= 0 -> progress.update { it.copy(showAmountError = true) }
+            else -> save(state, member)
         }
+    }
+
+    private fun save(state: AddContributionUiState, member: Member) {
         progress.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             repository.addContribution(NewContribution(groupId, member.id, state.amount, state.date, state.note))
