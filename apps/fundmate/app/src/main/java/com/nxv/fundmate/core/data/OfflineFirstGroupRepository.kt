@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.database.entity.ContributionEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
+import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.domain.SplitCalculator
@@ -19,6 +20,7 @@ import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
 import com.nxv.fundmate.core.model.GroupSummary
+import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
@@ -54,11 +56,16 @@ class OfflineFirstGroupRepository @Inject constructor(
 
     override fun observeExpenses(groupId: String): Flow<List<GroupExpense>> = combine(
         expenseDao.observeByGroup(groupId),
-        expenseDao.observeSharesByGroup(groupId)
-    ) { expenses, shares ->
+        expenseDao.observeSharesByGroup(groupId),
+        expenseDao.observeGuestPaymentsByGroup(groupId)
+    ) { expenses, shares, guests ->
         val sharesByExpense = shares.groupBy { it.expenseId }
+        val guestsByExpense = guests.groupBy { it.expenseId }
         expenses.map { expense ->
-            expense.toModel(sharesByExpense[expense.id].orEmpty().map { ExpenseShare(it.memberId, it.shareAmount) })
+            expense.toModel(
+                shares = sharesByExpense[expense.id].orEmpty().map { ExpenseShare(it.memberId, it.shareAmount) },
+                guests = guestsByExpense[expense.id].orEmpty().map { GuestPayment(it.name, it.amount) }
+            )
         }
     }
 
@@ -126,13 +133,19 @@ class OfflineFirstGroupRepository @Inject constructor(
     override suspend fun addExpense(input: NewGroupExpense): String {
         val title = input.title.trim()
         require(title.isNotEmpty()) { "Title is empty" }
+        val guestNames = input.guestNames.map { it.trim() }
+        require(guestNames.none { it.isEmpty() }) { "Guest name is empty" }
+        require(guestNames.map { it.lowercase() }.toSet().size == guestNames.size) { "Duplicate guest names" }
+        require(guestNames.size <= NewGroupExpense.MAX_GUESTS) { "Too many guests" }
         val id = newId()
         val now = timeProvider.nowMillis()
         database.withTransaction {
             val memberIds = groupDao.getMembers(input.groupId).map { it.id }.toSet()
             require(input.participantIds.all { it in memberIds }) { "Participant is not in this group" }
             require(input.paidByMemberId == null || input.paidByMemberId in memberIds) { "Payer is not in this group" }
-            val shares = SplitCalculator.split(input.amount, input.participantIds)
+            require(input.participantIds.toSet().size == input.participantIds.size) { "Duplicate participants" }
+            // Members first (in the order given), then guests: the extra đồng goes to members first.
+            val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + guestNames.size)
             expenseDao.insertExpense(
                 GroupExpenseEntity(
                     id = id,
@@ -147,7 +160,14 @@ class OfflineFirstGroupRepository @Inject constructor(
                 )
             )
             expenseDao.insertShares(
-                shares.mapIndexed { index, share -> ExpenseShareEntity(id, share.memberId, index, share.amount) }
+                input.participantIds.mapIndexed { index, memberId ->
+                    ExpenseShareEntity(id, memberId, index, parts[index])
+                }
+            )
+            expenseDao.insertGuestPayments(
+                guestNames.mapIndexed { index, name ->
+                    GuestPaymentEntity(id, index, name, parts[input.participantIds.size + index])
+                }
             )
         }
         return id
@@ -167,7 +187,7 @@ private fun MemberEntity.toModel() = Member(id, groupId, name, MemberRole.valueO
 private fun ContributionEntity.toModel() =
     Contribution(id, groupId, memberId, amount, LocalDate.ofEpochDay(epochDay), note, createdAt)
 
-private fun GroupExpenseEntity.toModel(shares: List<ExpenseShare>) = GroupExpense(
+private fun GroupExpenseEntity.toModel(shares: List<ExpenseShare>, guests: List<GuestPayment>) = GroupExpense(
     id = id,
     groupId = groupId,
     title = title,
@@ -176,5 +196,6 @@ private fun GroupExpenseEntity.toModel(shares: List<ExpenseShare>) = GroupExpens
     date = LocalDate.ofEpochDay(epochDay),
     note = note,
     createdAt = createdAt,
-    shares = shares
+    shares = shares,
+    guests = guests
 )

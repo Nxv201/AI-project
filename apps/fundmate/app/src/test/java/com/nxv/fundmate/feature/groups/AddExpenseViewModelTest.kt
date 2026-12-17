@@ -1,6 +1,7 @@
 package com.nxv.fundmate.feature.groups
 
 import androidx.lifecycle.SavedStateHandle
+import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewMember
@@ -85,5 +86,47 @@ class AddExpenseViewModelTest {
         assertEquals("300000", restored.amountText)
         assertNull(restored.payerId)
         assertEquals(2, restored.participants.size)
+    }
+
+    @Test fun guests_previewAndSave() {
+        val vm = viewModel()
+        vm.onTitleChange("Thuê sân")
+        vm.onAmountChange("400000")
+        vm.onAddGuest()
+        vm.onGuestNameChange(0, "Dũng")
+
+        assertEquals(listOf(100_000L, 100_000L, 100_000L), vm.uiState.value.preview.map { it.amount })
+        assertEquals(listOf(GuestPayment("Dũng", 100_000)), vm.uiState.value.guestPreview)
+        vm.onSave()
+        assertEquals(listOf(GuestPayment("Dũng", 100_000)), repository.expenses.value.single().guests)
+    }
+
+    @Test fun guests_blankOrDuplicateBlockSaving_andGuestOnlyIsAllowed() {
+        val vm = viewModel()
+        vm.onTitleChange("Cầu")
+        vm.onAmountChange("50000")
+        vm.uiState.value.members.forEach { vm.onParticipantToggle(it.id) }
+        vm.onAddGuest()
+        assertEquals(setOf(0), vm.uiState.value.guestErrors)
+        assertFalse(vm.uiState.value.canSave)
+
+        vm.onGuestNameChange(0, "Em")
+        vm.onAddGuest()
+        vm.onGuestNameChange(1, " em")
+        assertEquals(setOf(1), vm.uiState.value.guestErrors)
+
+        vm.onRemoveGuest(1)
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test fun guests_surviveProcessDeath() {
+        val handle = SavedStateHandle(mapOf("groupId" to groupId))
+        viewModel(handle).apply {
+            onAddGuest()
+            onGuestNameChange(0, "Dũng")
+            onAddGuest()
+            onGuestNameChange(1, "Em")
+        }
+        assertEquals(listOf("Dũng", "Em"), viewModel(handle).uiState.value.guestNames)
     }
 }

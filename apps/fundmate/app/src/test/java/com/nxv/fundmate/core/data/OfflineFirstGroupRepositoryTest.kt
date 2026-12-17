@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
@@ -138,5 +139,58 @@ class OfflineFirstGroupRepositoryTest {
         val second = badmintonClub()
         val outsider = groups.observeMembers(second).first().first()
         groups.addContribution(NewContribution(first, outsider.id, 1, today, ""))
+    }
+
+    @Test fun guests_ac1_ac3_ac4_splitPayIntoFund_andAreDeletedWithExpense() = runTest {
+        val id = badmintonClub()
+        val members = groups.observeMembers(id).first()
+        members.forEach { groups.addContribution(NewContribution(id, it.id, 200_000, today, "")) }
+        val expense = groups.addExpense(
+            NewGroupExpense(id, "Thuê sân", 400_000, null, members.take(3).map { it.id }, today, "", listOf(" Dũng "))
+        )
+
+        assertEquals(500_000L, groups.observeGroups().first().single().fund)
+        val saved = groups.observeExpenses(id).first().single()
+        assertEquals(listOf(GuestPayment("Dũng", 100_000)), saved.guests)
+        assertEquals(listOf(100_000L, 100_000L, 100_000L), saved.shares.map { it.amount })
+
+        groups.deleteExpense(expense)
+        assertEquals(800_000L, groups.observeGroups().first().single().fund)
+        db.query("SELECT COUNT(*) FROM guest_payments", null).use { cursor ->
+            cursor.moveToFirst()
+            assertEquals(0, cursor.getInt(0))
+        }
+    }
+
+    @Test fun guests_remainderGoesToMembersFirst_andGuestOnlyIsAllowed() = runTest {
+        val id = badmintonClub()
+        val members = groups.observeMembers(id).first()
+        groups.addExpense(
+            NewGroupExpense(
+                id,
+                "Sân",
+                100_000,
+                null,
+                members.take(2).map {
+                    it.id
+                },
+                today,
+                "",
+                listOf("Dũng")
+            )
+        )
+        groups.addExpense(NewGroupExpense(id, "Cầu", 50_000, null, emptyList(), today, "", listOf("Em")))
+
+        val expenses = groups.observeExpenses(id).first().associateBy { it.title }
+        assertEquals(listOf(33_334L, 33_333L), expenses.getValue("Sân").shares.map { it.amount })
+        assertEquals(33_333L, expenses.getValue("Sân").guestTotal)
+        assertEquals(50_000L, expenses.getValue("Cầu").guestTotal)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun guests_duplicateNamesRejected() = runTest {
+        val id = badmintonClub()
+        val me = groups.observeMembers(id).first().first()
+        groups.addExpense(NewGroupExpense(id, "Sân", 100_000, null, listOf(me.id), today, "", listOf("Dũng", "dũng ")))
     }
 }

@@ -8,13 +8,16 @@ import com.nxv.fundmate.core.model.ExpenseShare
  */
 object SplitCalculator {
     fun split(amount: Long, participantIds: List<String>): List<ExpenseShare> {
-        require(amount > 0) { "Amount must be positive" }
-        require(participantIds.isNotEmpty()) { "At least one participant" }
         require(participantIds.toSet().size == participantIds.size) { "Duplicate participants" }
-        val base = amount / participantIds.size
-        val remainder = amount % participantIds.size
-        return participantIds.mapIndexed { index, id ->
-            ExpenseShare(id, base + if (index < remainder) 1 else 0)
-        }
+        return participantIds.zip(amounts(amount, participantIds.size)) { id, share -> ExpenseShare(id, share) }
+    }
+
+    /** [count] equal parts of [amount]; the first `amount % count` parts get one extra đồng. */
+    fun amounts(amount: Long, count: Int): List<Long> {
+        require(amount > 0) { "Amount must be positive" }
+        require(count > 0) { "At least one participant" }
+        val base = amount / count
+        val remainder = amount % count
+        return List(count) { index -> base + if (index < remainder) 1 else 0 }
     }
 }

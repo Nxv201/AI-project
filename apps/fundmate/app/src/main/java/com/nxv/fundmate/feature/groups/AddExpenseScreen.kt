@@ -6,12 +6,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +49,10 @@ fun AddExpenseRoute(onBack: () -> Unit, viewModel: AddExpenseViewModel = hiltVie
         onParticipantToggle = viewModel::onParticipantToggle,
         onDateChange = viewModel::onDateChange,
         onNoteChange = viewModel::onNoteChange,
-        onSave = viewModel::onSave
+        onSave = viewModel::onSave,
+        onAddGuest = viewModel::onAddGuest,
+        onGuestNameChange = viewModel::onGuestNameChange,
+        onRemoveGuest = viewModel::onRemoveGuest
     )
 }
 
@@ -59,7 +68,10 @@ fun AddExpenseScreen(
     onDateChange: (LocalDate) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddGuest: () -> Unit = {},
+    onGuestNameChange: (Int, String) -> Unit = { _, _ -> },
+    onRemoveGuest: (Int) -> Unit = {}
 ) {
     val shareById = uiState.preview.associate { it.memberId to it.amount }
     FormScaffold(title = stringResource(R.string.expense_title), onBack = onBack, modifier = modifier) {
@@ -117,6 +129,8 @@ fun AddExpenseScreen(
             }
         }
 
+        GuestSection(uiState, onAddGuest, onGuestNameChange, onRemoveGuest)
+
         OutlinedTextField(
             value = uiState.note,
             onValueChange = onNoteChange,
@@ -127,5 +141,54 @@ fun AddExpenseScreen(
         Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.add_save))
         }
+    }
+}
+
+@Composable
+private fun GuestSection(
+    uiState: AddExpenseUiState,
+    onAddGuest: () -> Unit,
+    onGuestNameChange: (Int, String) -> Unit,
+    onRemoveGuest: (Int) -> Unit
+) {
+    Text(stringResource(R.string.expense_guests), style = MaterialTheme.typography.labelLarge)
+    val guestShares = uiState.guestPreview
+    uiState.guestNames.forEachIndexed { index, name ->
+        val error = index in uiState.guestErrors
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { onGuestNameChange(index, it) },
+                label = { Text(stringResource(R.string.expense_guest_name, index + 1)) },
+                singleLine = true,
+                isError = error,
+                supportingText = when {
+                    error -> {
+                        { Text(stringResource(R.string.expense_guest_error)) }
+                    }
+
+                    index < guestShares.size -> {
+                        {
+                            Text(
+                                stringResource(
+                                    R.string.expense_guest_share,
+                                    VndFormatter.format(guestShares[index].amount)
+                                )
+                            )
+                        }
+                    }
+
+                    else -> null
+                },
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { onRemoveGuest(index) }) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.expense_remove_guest, name))
+            }
+        }
+    }
+    TextButton(onClick = onAddGuest, enabled = uiState.canAddGuest) {
+        Icon(Icons.Filled.Add, contentDescription = null)
+        Text(stringResource(R.string.expense_add_guest))
     }
 }

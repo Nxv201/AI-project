@@ -78,6 +78,15 @@
     <string name="expense_fund">Quỹ</string>
     <string name="expense_participants">Chia đều cho</string>
     <string name="expense_share">%1$s: %2$s</string>
+    <string name="expense_guests">Khách vãng lai (tiền khách trả vào quỹ)</string>
+    <string name="expense_guest_name">Tên khách %1$d</string>
+    <string name="expense_guest_error">Tên trống hoặc bị trùng</string>
+    <string name="expense_add_guest">Thêm khách</string>
+    <string name="expense_remove_guest">Bỏ khách %1$s</string>
+    <string name="expense_guest_share">Khách trả: %1$s</string>
+    <plurals name="group_guests_paid">
+        <item quantity="other">+%1$d khách, khách trả %2$s vào quỹ</item>
+    </plurals>
     <plurals name="group_participants_count">
         <item quantity="other">%1$d người</item>
     </plurals>
