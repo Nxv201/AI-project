@@ -1,0 +1,88 @@
+# Cách dùng Droid-Team (học qua ví dụ app FundMate)
+
+Tài liệu này ghi lại đúng các bước đã dùng để làm app **FundMate** (quản lý tài chính cá nhân + quỹ nhóm, ở `apps/fundmate/`).
+Lần sau làm app hoặc tính năng khác, bạn lặp lại các bước này.
+
+## 0. Chuẩn bị (một lần)
+
+1. Cài Droid-Team vào project của bạn (hoặc làm việc ngay trong repo này, vì `.claude/` đã có sẵn):
+   ```bash
+   bash install.sh --project ~/code/my-app
+   ```
+2. Mở Claude Code trong thư mục project. Gõ `/` sẽ thấy các lệnh `droid-*`.
+3. Cần JDK 17+ và Android SDK (Android Studio có sẵn). Nếu không build được trên máy, cứ để GitHub Actions build (xem bước 5).
+
+## Bức tranh chung
+
+| Bạn muốn | Gõ | Bên trong nó làm gì |
+|---|---|---|
+| Bắt đầu app mới hoặc kiểm tra nền tảng | `/droid-project-setup new <tên app>` | Agent `android-architect` viết `docs/architecture.md`, tra phiên bản mới nhất, dựng Gradle, Hilt, Room, lint, CI |
+| Làm một tính năng | `/droid-new-feature <mô tả>` | Định nghĩa → (kiến trúc nếu cần) → `android-planner` viết kế hoạch → code test-first → `android-code-reviewer` review |
+| Sửa lỗi | `/droid-bug-fix <mô tả lỗi>` | `android-debugger` tìm nguyên nhân gốc, viết test tái hiện, rồi sửa |
+| Phát hành | `/droid-release 1.0.0 internal` | `release-engineer` tăng version, build AAB, chuẩn bị lên Play (hỏi trước khi upload) |
+
+Agent cũng gọi riêng được, ví dụ: *"Dùng agent compose-ui-expert để làm lại màn hình thêm khoản cho đẹp hơn"*.
+Skill (`jetpack-compose`, `room-database`, `hilt-di`...) Claude tự đọc khi cần, bạn không phải gọi.
+
+## 1. Viết ý tưởng sản phẩm (trước mọi lệnh)
+
+Viết vài dòng: vấn đề, người dùng, phạm vi MVP, quyết định quan trọng. Với FundMate là `apps/fundmate/docs/SPEC.md`.
+Mẹo: nói với Claude *"Viết spec và phạm vi MVP cho app ..., hỏi tôi những quyết định sản phẩm quan trọng"*.
+Với FundMate, quyết định đã chọn: **lưu trên máy trước (local-first)**, tiền VND, vai trò Thủ quỹ/Thành viên.
+
+## 2. Dựng nền tảng: `/droid-project-setup`
+
+Đã gõ:
+```
+/droid-project-setup new apps/fundmate (FundMate: personal + group fund finance app, spec at apps/fundmate/docs/SPEC.md)
+```
+Kết quả:
+- `android-architect` viết `apps/fundmate/docs/architecture.md`: một module `:app` chia package theo feature, khi nào nên tách module, các bảng Room, luồng dữ liệu, đánh đổi.
+- Version catalog `gradle/libs.versions.toml` với phiên bản ổn định mới nhất (tra lúc dựng), Hilt + KSP, Room xuất schema, Compose + Material 3, Navigation type-safe.
+- Chất lượng: Android Lint (cảnh báo = lỗi), detekt, Spotless + ktlint. CI: `.github/workflows/fundmate.yml`.
+
+Bạn nên đọc kỹ `architecture.md` mục "Quyết định và đánh đổi" và "Câu hỏi mở", rồi trả lời các câu hỏi mở.
+
+## 3. Làm tính năng: `/droid-new-feature`
+
+Đã gõ:
+```
+/droid-new-feature FundMate slice 1: personal ledger (add income/expense with amount, category, note, date; list; this month's balance; delete) in apps/fundmate
+```
+Các chặng (mỗi chặng có "cổng", không qua thì không đi tiếp):
+1. **Define**: tiêu chí chấp nhận dạng Given/When/Then (AC1...AC5).
+2. **Design**: chỉ gọi `android-architect` nếu thêm module, nguồn dữ liệu hoặc đổi navigation.
+3. **Plan**: `android-planner` viết `apps/fundmate/docs/plans/2026-12-17-personal-ledger.md`, 8 việc, mỗi việc có lệnh kiểm tra.
+4. **Build**: mỗi việc: viết test trước, code tối thiểu cho test qua, chạy kiểm tra, đánh dấu `[x]`, commit.
+5. **Verify**: cài app lên máy/emulator, đi qua từng AC.
+6. **Review**: `android-code-reviewer` đọc diff; sửa hết Blocker và Should fix.
+7. **Report**: tóm tắt thay đổi, test, lệnh đã chạy.
+
+Mẹo:
+- Chia tính năng lớn thành "lát cắt" nhỏ (slice), mỗi lát một lần `/droid-new-feature`, một PR.
+- Nếu Claude hỏi câu hỏi mở ở chặng Define, trả lời luôn; không trả lời thì nó chọn mặc định và ghi lại trong kế hoạch.
+
+## 4. Lệnh hằng ngày (chạy trong `apps/fundmate`)
+
+```bash
+./gradlew assembleDebug          # build APK debug: app/build/outputs/apk/debug/
+./gradlew installDebug           # cài lên máy/emulator đang cắm
+./gradlew testDebugUnitTest      # chạy unit test (cả Room và Compose qua Robolectric)
+./gradlew lint detekt spotlessCheck   # kiểm tra chất lượng
+./gradlew spotlessApply          # tự sửa format
+```
+
+## 5. Để GitHub Actions build
+
+Mỗi PR có thay đổi trong `apps/fundmate/` sẽ chạy workflow **fundmate**: spotless, detekt, build, unit test, lint.
+Xem ở tab *Checks* của PR. Nếu đỏ, mở log hoặc tải artifact `reports`, rồi nói với Claude:
+*"CI của PR #N lỗi, dùng /droid-bug-fix để sửa"* (hoặc dán log vào).
+
+## 6. Lát cắt tiếp theo của FundMate
+
+Gõ lần lượt (mỗi lệnh một PR):
+```
+/droid-new-feature FundMate slice 2: groups and members (create group, add members incl. "me", treasurer role), Room v2 migration
+/droid-new-feature FundMate slice 3: group fund contributions and expenses (paid from fund or by a member, equal split), fund balance and history
+/droid-new-feature FundMate slice 4: member balances (who owes what) and auto personal expense when "me" contributes
+```
