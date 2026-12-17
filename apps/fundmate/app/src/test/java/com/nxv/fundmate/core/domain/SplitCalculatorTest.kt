@@ -33,4 +33,6 @@ class SplitCalculatorTest {
     fun duplicateParticipantsRejected() {
         SplitCalculator.split(10, listOf("a", "a"))
     }
+
+    @Test fun amounts_byCount() = assertEquals(listOf(34L, 33L, 33L), SplitCalculator.amounts(100, 3))
 }

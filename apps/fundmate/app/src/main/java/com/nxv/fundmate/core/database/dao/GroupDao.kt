@@ -13,13 +13,16 @@ data class GroupWithFund(@Embedded val group: GroupEntity, val fund: Long)
 
 @Dao
 interface GroupDao {
-    /** Groups newest first, each with fund = contributions − expenses paid from the fund. */
+    /** Groups newest first, each with fund = contributions − expenses paid from the fund + guest payments. */
     @Query(
         """
         SELECT fund_groups.*,
             COALESCE((SELECT SUM(amount) FROM contributions WHERE contributions.groupId = fund_groups.id), 0)
             - COALESCE((SELECT SUM(amount) FROM group_expenses
-                WHERE group_expenses.groupId = fund_groups.id AND paidByMemberId IS NULL), 0) AS fund
+                WHERE group_expenses.groupId = fund_groups.id AND paidByMemberId IS NULL), 0)
+            + COALESCE((SELECT SUM(guest_payments.amount) FROM guest_payments
+                JOIN group_expenses ON group_expenses.id = guest_payments.expenseId
+                WHERE group_expenses.groupId = fund_groups.id), 0) AS fund
         FROM fund_groups
         ORDER BY createdAt DESC
         """

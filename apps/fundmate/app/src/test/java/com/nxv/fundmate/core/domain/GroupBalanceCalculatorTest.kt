@@ -1,7 +1,9 @@
 package com.nxv.fundmate.core.domain
 
 import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import java.time.LocalDate
@@ -17,17 +19,26 @@ class GroupBalanceCalculatorTest {
     private fun contribution(memberId: String, amount: Long) =
         Contribution("c-$memberId", "g", memberId, amount, day, "", 0)
 
-    private fun expense(amount: Long, paidBy: String?, participants: List<String>) = GroupExpense(
-        id = "e",
-        groupId = "g",
-        title = "Sân",
-        amount = amount,
-        paidByMemberId = paidBy,
-        date = day,
-        note = "",
-        createdAt = 0,
-        shares = SplitCalculator.split(amount, participants)
-    )
+    private fun expense(
+        amount: Long,
+        paidBy: String?,
+        participants: List<String>,
+        guests: List<String> = emptyList()
+    ): GroupExpense {
+        val parts = SplitCalculator.amounts(amount, participants.size + guests.size)
+        return GroupExpense(
+            id = "e",
+            groupId = "g",
+            title = "Sân",
+            amount = amount,
+            paidByMemberId = paidBy,
+            date = day,
+            note = "",
+            createdAt = 0,
+            shares = participants.mapIndexed { i, id -> ExpenseShare(id, parts[i]) },
+            guests = guests.mapIndexed { i, name -> GuestPayment(name, parts[participants.size + i]) }
+        )
+    }
 
     @Test fun noRecordsIsZero() {
         val balance = GroupBalanceCalculator.calculate(members, emptyList(), emptyList())
@@ -57,6 +68,42 @@ class GroupBalanceCalculatorTest {
         )
         assertEquals(0L, balance.fund)
         assertEquals(mapOf("me" to 0L, "an" to 60_000L, "binh" to -30_000L, "chi" to -30_000L), balance.perMember)
+        assertEquals(balance.fund, balance.perMember.values.sum())
+    }
+
+    @Test fun guests_ac1_payIntoFund_andHaveNoBalance() {
+        val balance = GroupBalanceCalculator.calculate(
+            members,
+            members.map { contribution(it.id, 200_000) },
+            listOf(expense(400_000, paidBy = null, participants = listOf("me", "an", "binh"), guests = listOf("Dũng")))
+        )
+        assertEquals(500_000L, balance.fund)
+        assertEquals(
+            mapOf("me" to 100_000L, "an" to 100_000L, "binh" to 100_000L, "chi" to 200_000L),
+            balance.perMember
+        )
+        assertEquals(balance.fund, balance.perMember.values.sum())
+    }
+
+    @Test fun guests_ac2_twoGuests() {
+        val balance = GroupBalanceCalculator.calculate(
+            members,
+            emptyList(),
+            listOf(expense(300_000, paidBy = null, participants = listOf("an"), guests = listOf("Dũng", "Em")))
+        )
+        assertEquals(-100_000L, balance.fund)
+        assertEquals(-100_000L, balance.perMember["an"])
+        assertEquals(balance.fund, balance.perMember.values.sum())
+    }
+
+    @Test fun guests_withMemberPaying_invariantHolds() {
+        val balance = GroupBalanceCalculator.calculate(
+            members,
+            emptyList(),
+            listOf(expense(90_000, paidBy = "an", participants = listOf("an", "binh"), guests = listOf("Dũng")))
+        )
+        assertEquals(30_000L, balance.fund)
+        assertEquals(60_000L, balance.perMember["an"])
         assertEquals(balance.fund, balance.perMember.values.sum())
     }
 }

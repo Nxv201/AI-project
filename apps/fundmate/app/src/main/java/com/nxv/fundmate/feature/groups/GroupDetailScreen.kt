@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.domain.SplitCalculator
 import com.nxv.fundmate.core.model.Contribution
@@ -253,7 +254,17 @@ private fun HistoryRow(
             } ?: stringResource(R.string.group_paid_by_fund)
             val people =
                 pluralStringResource(R.plurals.group_participants_count, expense.shares.size, expense.shares.size)
-            Triple(expense.title, "$payer · $people", -expense.amount)
+            val guests = if (expense.guests.isEmpty()) {
+                null
+            } else {
+                pluralStringResource(
+                    R.plurals.group_guests_paid,
+                    expense.guests.size,
+                    expense.guests.size,
+                    VndFormatter.format(expense.guestTotal)
+                )
+            }
+            Triple(expense.title, listOfNotNull(payer, people, guests).joinToString(" · "), -expense.amount)
         }
     }
     ListItem(

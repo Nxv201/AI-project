@@ -6,8 +6,8 @@ import com.nxv.fundmate.core.model.GroupExpense
 import com.nxv.fundmate.core.model.Member
 
 /**
- * Fund = contributions − expenses paid from the fund.
- * Member balance = contributed + paid out of pocket − own shares.
+ * Fund = contributions − expenses paid from the fund + what guests paid.
+ * Member balance = contributed + paid out of pocket − own shares (guests have no balance).
  * The member balances always add up to the fund.
  */
 object GroupBalanceCalculator {
@@ -28,6 +28,7 @@ object GroupBalanceCalculator {
         }
         expenses.forEach { expense ->
             if (expense.paidByMemberId == null) fund -= expense.amount else add(expense.paidByMemberId, expense.amount)
+            fund += expense.guestTotal
             expense.shares.forEach { add(it.memberId, -it.amount) }
         }
         return GroupBalance(fund, balances)

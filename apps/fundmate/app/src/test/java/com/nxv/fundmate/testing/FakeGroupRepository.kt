@@ -4,9 +4,11 @@ import com.nxv.fundmate.core.data.GroupRepository
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.domain.SplitCalculator
 import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
 import com.nxv.fundmate.core.model.GroupSummary
+import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
@@ -73,11 +75,13 @@ class FakeGroupRepository : GroupRepository {
 
     override suspend fun addExpense(input: NewGroupExpense): String {
         val id = id()
-        val shares = SplitCalculator.split(input.amount, input.participantIds)
+        val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)
+        val shares = input.participantIds.mapIndexed { i, memberId -> ExpenseShare(memberId, parts[i]) }
+        val guests = input.guestNames.mapIndexed { i, name -> GuestPayment(name, parts[input.participantIds.size + i]) }
         expenses.update {
             it + GroupExpense(
                 id, input.groupId, input.title, input.amount, input.paidByMemberId, input.date, input.note,
-                nextId.toLong(), shares
+                nextId.toLong(), shares, guests
             )
         }
         return id

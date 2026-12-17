@@ -11,12 +11,13 @@ import com.nxv.fundmate.core.database.entity.ContributionEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
+import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 
 /**
  * v1: personal ledger. v2: groups, members, contributions, group expenses and shares, plus the
- * foreign key from a personal entry to the contribution that created it.
+ * foreign key from a personal entry to the contribution that created it. v3: guest payments.
  */
 @Database(
     entities = [
@@ -25,11 +26,15 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
         MemberEntity::class,
         ContributionEntity::class,
         GroupExpenseEntity::class,
-        ExpenseShareEntity::class
+        ExpenseShareEntity::class,
+        GuestPaymentEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)]
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3)
+    ]
 )
 abstract class FundMateDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao

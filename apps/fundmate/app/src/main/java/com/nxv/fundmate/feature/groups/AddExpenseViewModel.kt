@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.designsystem.FormLimits
 import com.nxv.fundmate.core.domain.SplitCalculator
 import com.nxv.fundmate.core.model.ExpenseShare
+import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewGroupExpense
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +33,8 @@ data class AddExpenseUiState(
     val date: LocalDate,
     val maxDate: LocalDate,
     val note: String = "",
+    /** Guests of this session, in the order entered. */
+    val guestNames: List<String> = emptyList(),
     val showAmountError: Boolean = false,
     val isSaving: Boolean = false,
     val saved: Boolean = false
@@ -41,15 +44,32 @@ data class AddExpenseUiState(
     /** Participants in member order, which decides who carries the extra đồng. */
     val participants: List<Member> get() = members.filter { selectedIds == null || it.id in selectedIds }
 
-    val preview: List<ExpenseShare>
-        get() = if (amount > 0 && participants.isNotEmpty()) {
-            SplitCalculator.split(amount, participants.map { it.id })
-        } else {
-            emptyList()
+    /** Members, then guests; at least one is needed. */
+    val headCount: Int get() = participants.size + guestNames.size
+
+    /** Indexes of guest names that are blank or repeat an earlier guest (case and spaces ignored). */
+    val guestErrors: Set<Int>
+        get() {
+            val seen = mutableSetOf<String>()
+            return guestNames.indices.filterTo(mutableSetOf()) { i ->
+                val key = guestNames[i].trim().lowercase()
+                key.isEmpty() || !seen.add(key)
+            }
         }
 
+    private val parts: List<Long>
+        get() = if (amount > 0 && headCount > 0) SplitCalculator.amounts(amount, headCount) else emptyList()
+
+    val preview: List<ExpenseShare>
+        get() = parts.take(participants.size).mapIndexed { i, share -> ExpenseShare(participants[i].id, share) }
+
+    val guestPreview: List<GuestPayment>
+        get() = parts.drop(participants.size).mapIndexed { i, share -> GuestPayment(guestNames[i], share) }
+
+    val canAddGuest: Boolean get() = guestNames.size < NewGroupExpense.MAX_GUESTS
+
     val canSave: Boolean
-        get() = title.isNotBlank() && amount > 0 && participants.isNotEmpty() && !isSaving && !saved
+        get() = title.isNotBlank() && amount > 0 && headCount > 0 && guestErrors.isEmpty() && !isSaving && !saved
 }
 
 @HiltViewModel
@@ -75,10 +95,11 @@ class AddExpenseViewModel @Inject constructor(
         combine(
             savedStateHandle.getStateFlow<ArrayList<String>?>(KEY_PARTICIPANTS, null),
             savedStateHandle.getStateFlow(KEY_DATE, today.toEpochDay()),
-            ::Pair
+            savedStateHandle.getStateFlow(KEY_GUESTS, arrayListOf<String>()),
+            ::Triple
         ),
         progress
-    ) { members, (title, amount, note), payer, (participants, epochDay), p ->
+    ) { members, (title, amount, note), payer, (participants, epochDay, guests), p ->
         AddExpenseUiState(
             members = members,
             title = title,
@@ -88,6 +109,7 @@ class AddExpenseViewModel @Inject constructor(
             date = LocalDate.ofEpochDay(epochDay),
             maxDate = today,
             note = note,
+            guestNames = guests,
             showAmountError = p.showAmountError,
             isSaving = p.isSaving,
             saved = p.saved
@@ -113,6 +135,23 @@ class AddExpenseViewModel @Inject constructor(
         val current = state.participants.map { it.id }.toMutableSet()
         if (!current.add(memberId)) current.remove(memberId)
         savedStateHandle[KEY_PARTICIPANTS] = ArrayList(state.members.map { it.id }.filter { it in current })
+    }
+
+    fun onAddGuest() {
+        if (uiState.value.canAddGuest) editGuests { it.add("") }
+    }
+
+    fun onGuestNameChange(index: Int, value: String) = editGuests {
+        if (index in it.indices) it[index] = value.take(FormLimits.MAX_MEMBER_NAME)
+    }
+
+    fun onRemoveGuest(index: Int) = editGuests {
+        if (index in it.indices) it.removeAt(index)
+    }
+
+    private fun editGuests(block: (ArrayList<String>) -> Unit) {
+        val current = savedStateHandle.get<ArrayList<String>>(KEY_GUESTS) ?: arrayListOf()
+        savedStateHandle[KEY_GUESTS] = ArrayList(current).also(block)
     }
 
     fun onDateChange(date: LocalDate) {
@@ -143,7 +182,8 @@ class AddExpenseViewModel @Inject constructor(
                     paidByMemberId = state.payerId,
                     participantIds = state.participants.map { it.id },
                     date = state.date,
-                    note = state.note
+                    note = state.note,
+                    guestNames = state.guestNames.map { it.trim() }
                 )
             )
             progress.update { it.copy(isSaving = false, saved = true) }
@@ -157,5 +197,6 @@ class AddExpenseViewModel @Inject constructor(
         const val KEY_PARTICIPANTS = "participants"
         const val KEY_DATE = "date"
         const val KEY_NOTE = "note"
+        const val KEY_GUESTS = "guests"
     }
 }

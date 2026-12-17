@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
+import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -23,13 +24,26 @@ interface GroupExpenseDao {
     )
     fun observeSharesByGroup(groupId: String): Flow<List<ExpenseShareEntity>>
 
+    @Query(
+        """
+        SELECT guest_payments.* FROM guest_payments
+        JOIN group_expenses ON group_expenses.id = guest_payments.expenseId
+        WHERE group_expenses.groupId = :groupId
+        ORDER BY guest_payments.position
+        """
+    )
+    fun observeGuestPaymentsByGroup(groupId: String): Flow<List<GuestPaymentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertGuestPayments(payments: List<GuestPaymentEntity>)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertExpense(expense: GroupExpenseEntity)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertShares(shares: List<ExpenseShareEntity>)
 
-    /** Shares are removed by CASCADE. */
+    /** Shares and guest payments are removed by CASCADE. */
     @Query("DELETE FROM group_expenses WHERE id = :id")
     suspend fun deleteById(id: String)
 }

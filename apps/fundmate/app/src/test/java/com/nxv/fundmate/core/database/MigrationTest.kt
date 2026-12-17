@@ -71,4 +71,32 @@ class MigrationTest {
             database.close()
         }
     }
+
+    @Test fun migrate2To3_keepsGroupData() {
+        helper.createDatabase(dbName, 2).use { db ->
+            db.execSQL("INSERT INTO fund_groups (id, name, createdAt, updatedAt) VALUES ('g', 'CLB', 1, 1)")
+            db.execSQL(
+                "INSERT INTO members (id, groupId, name, role, isMe, position, createdAt, updatedAt) " +
+                    "VALUES ('m', 'g', 'Tôi', 'TREASURER', 1, 0, 1, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO group_expenses (id, groupId, title, amount, paidByMemberId, epochDay, note, " +
+                    "createdAt, updatedAt) VALUES ('e', 'g', 'Sân', 100000, NULL, $day, '', 1, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO expense_shares (expenseId, memberId, position, shareAmount) VALUES ('e', 'm', 0, 100000)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 3, true).use { db ->
+            db.query("SELECT COUNT(*) FROM expense_shares").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM guest_payments").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }
