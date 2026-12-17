@@ -3,8 +3,10 @@ package com.nxv.fundmate.feature.groups
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
@@ -16,6 +18,7 @@ import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import java.time.LocalDate
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +40,7 @@ class GroupDetailScreenTest {
                 SplitCalculator.split(300_000, listOf("m0", "m1", "m2"))
             )
         )
+        var shared: String? = null
         composeRule.setContent {
             FundMateTheme(dynamicColor = false) {
                 GroupDetailScreen(
@@ -49,13 +53,18 @@ class GroupDetailScreenTest {
                     onBack = {},
                     onContribute = {},
                     onAddExpense = {},
-                    onDelete = {}
+                    onDelete = {},
+                    onShare = { shared = it.group.name }
                 )
             }
         }
 
         composeRule.onNodeWithTag(GroupTestTags.FUND).assertTextEquals("500.000đ")
         composeRule.onNodeWithText("Tôi").assertIsDisplayed()
+
+        // Fund report: AC5
+        composeRule.onNodeWithContentDescription("Chia sẻ báo cáo quỹ").performClick()
+        assertEquals("CLB cầu lông", shared)
     }
 
     @Test fun emptyGroupList_showsHint() {

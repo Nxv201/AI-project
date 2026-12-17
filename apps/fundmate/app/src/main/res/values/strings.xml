@@ -90,4 +90,17 @@
     <plurals name="group_participants_count">
         <item quantity="other">%1$d người</item>
     </plurals>
+
+    <string name="report_share">Chia sẻ báo cáo quỹ</string>
+    <string name="report_title">Quỹ %1$s (%2$s)</string>
+    <string name="report_fund">Quỹ còn: %1$s</string>
+    <string name="report_treasurer">%1$s (thủ quỹ)</string>
+    <string name="report_member">- %1$s: %2$s</string>
+    <string name="report_member_noted">- %1$s: %2$s (%3$s)</string>
+    <string name="report_contribution_line">- %1$s %2$s đóng quỹ: %3$s</string>
+    <string name="report_expense_line">- %1$s %2$s: %3$s (%4$s)</string>
+    <string name="report_footer">Gửi từ FundMate</string>
+    <plurals name="report_recent">
+        <item quantity="other">%1$d khoản gần nhất:</item>
+    </plurals>
 </resources>

@@ -103,7 +103,19 @@ Muốn hiểu workflow này được viết thế nào và tự tạo quy tắc 
 - **Đổi database** lần hai (v2 → v3): chỉ thêm bảng `guest_payments`, nên `AutoMigration` tự làm; `MigrationTest` thêm ca 2 → 3.
 - Bài học từ PR #3: **chờ CI xanh rồi mới merge**. PR #3 merge khi CI còn chạy và bị đỏ, phải sửa ở PR #4.
 
-## 8. Chạy thử app
+## 8. Ví dụ thứ tư: chia sẻ báo cáo quỹ
+
+Chọn từ danh sách "Gợi ý việc tiếp theo" vì đây là nhu cầu riêng của quỹ nhóm (thủ quỹ báo cáo cho cả nhóm). Đã gõ:
+```
+/droid-new-feature FundMate: export a group's fund report to share in Zalo (text)
+```
+- **Define**: chốt báo cáo là văn bản thuần (dán được vào Zalo, Messenger), gồm quỹ, số dư từng người, 10 khoản gần nhất.
+- **Design**: không cần `android-architect` vì không thêm module, database hay màn hình mới. Chỉ thêm một nút trên màn hình nhóm.
+- **Plan**: `apps/fundmate/docs/plans/2026-12-17-fund-report.md` (5 tiêu chí, 4 việc).
+- **Build test-first**: viết `FundReportFormatterTest` trước (chạy bằng Robolectric để đọc chuỗi tiếng Việt trong `strings.xml`), rồi mới viết `FundReportFormatter`.
+- Mở bảng chia sẻ bằng `Intent.ACTION_SEND`: không cần xin quyền, người dùng tự chọn Zalo hay app khác.
+
+## 9. Chạy thử app
 
 ### Cách nhanh nhất: cài file APK lên điện thoại Android
 
@@ -128,12 +140,12 @@ Nếu Android báo "xung đột chữ ký" khi cài đè: gỡ app cũ rồi cà
 
 Dòng lệnh (trong `apps/fundmate`): `gradlew.bat installDebug` khi điện thoại/máy ảo đang kết nối.
 
-## 9. Gợi ý việc tiếp theo
+## 10. Gợi ý việc tiếp theo
 
 ```
 /droid-new-feature FundMate: edit a personal entry, contribution or group expense
-/droid-new-feature FundMate: export a group's fund report to share in Zalo (text or image)
+/droid-new-feature FundMate: share the fund report as an image
 /droid-new-feature FundMate: monthly budget per category with a warning when over
 /droid-bug-fix <mô tả lỗi bạn gặp khi dùng thử APK>
 ```
-APK debug: xem mục 8.
+APK debug: xem mục 9.
