@@ -1,0 +1,22 @@
+package com.nxv.fundmate.core.data.di
+
+import com.nxv.fundmate.core.data.LedgerRepository
+import com.nxv.fundmate.core.data.OfflineFirstLedgerRepository
+import com.nxv.fundmate.core.data.SystemTimeProvider
+import com.nxv.fundmate.core.data.TimeProvider
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+interface DataModule {
+    @Binds
+    @Singleton
+    fun bindLedgerRepository(impl: OfflineFirstLedgerRepository): LedgerRepository
+
+    @Binds
+    fun bindTimeProvider(impl: SystemTimeProvider): TimeProvider
+}
