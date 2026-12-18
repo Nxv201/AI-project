@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.Transfer
+import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
@@ -39,27 +40,46 @@ class LedgerViewModel @Inject constructor(
     /** The month on screen, kept as "yyyy-MM" so it survives process death. */
     private val month = savedStateHandle.getStateFlow(KEY_MONTH, currentMonth.toString())
 
-    val uiState: StateFlow<LedgerUiState> = month
-        .map(YearMonth::parse)
-        .flatMapLatest { month ->
+    /** The wallet the ledger is narrowed to; null shows every wallet. */
+    private val walletFilter = savedStateHandle.getStateFlow<String?>(KEY_WALLET, null)
+
+    val uiState: StateFlow<LedgerUiState> = combine(month.map(YearMonth::parse), walletFilter, ::Pair)
+        .flatMapLatest { (month, filter) ->
             combine(
                 repository.observeMonth(month),
                 repository.observeBudgets(),
                 walletRepository.observeBalances(),
                 walletRepository.observeTransfers(month)
-            ) { items, budgets, wallets, transfers ->
+            ) { allItems, budgets, wallets, allTransfers ->
+                // A filter on a wallet that no longer exists shows everything.
+                val walletId = filter?.takeIf { id -> wallets.any { it.wallet.id == id } }
+                val items = if (walletId == null) allItems else allItems.filter { it.walletId == walletId }
+                val transfers = if (walletId == null) {
+                    allTransfers
+                } else {
+                    allTransfers.filter { it.fromWalletId == walletId || it.toWalletId == walletId }
+                }
                 val summary = MonthSummary.from(items)
                 val names = wallets.associate { it.wallet.id to it.wallet.name }
+                val onlyCash = wallets.singleOrNull()
                 LedgerUiState.Success(
                     month = month,
                     summary = summary,
                     items = items,
                     canGoNext = month < currentMonth,
-                    budgets = BudgetStatus.of(budgets, summary),
+                    // Budgets cover every wallet, so they only make sense on the unfiltered ledger.
+                    budgets = if (walletId == null) BudgetStatus.of(budgets, summary) else emptyList(),
                     walletsTotal = WalletBalance.total(wallets),
                     transfers = transfers.map {
                         TransferRow(it, names[it.fromWalletId].orEmpty(), names[it.toWalletId].orEmpty())
-                    }
+                    },
+                    walletFilter = walletId,
+                    filterWallets = wallets.map { it.wallet }
+                        .filter { !it.archived || it.id == walletId }
+                        .takeIf { it.size > 1 }
+                        .orEmpty(),
+                    walletNames = if (wallets.size > 1) names else emptyMap(),
+                    showBalanceHint = onlyCash != null && onlyCash.wallet.needsBalanceCheck && allItems.isNotEmpty()
                 )
             }
         }
@@ -88,6 +108,15 @@ class LedgerViewModel @Inject constructor(
 
     fun onUndoTransferDismissed() {
         _lastDeletedTransfer.value = null
+    }
+
+    /** Narrows the ledger to one wallet, or shows every wallet for null. */
+    fun onWalletFilter(walletId: String?) {
+        savedStateHandle[KEY_WALLET] = walletId
+    }
+
+    fun onBalanceHintDismiss() {
+        viewModelScope.launch { walletRepository.markBalanceChecked(Wallet.DEFAULT_ID) }
     }
 
     fun onPreviousMonth() = showMonth(YearMonth.parse(month.value).minusMonths(1))
@@ -119,5 +148,6 @@ class LedgerViewModel @Inject constructor(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val KEY_MONTH = "month"
+        const val KEY_WALLET = "walletFilter"
     }
 }

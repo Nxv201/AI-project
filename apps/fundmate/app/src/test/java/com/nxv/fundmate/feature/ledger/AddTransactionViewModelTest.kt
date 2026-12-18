@@ -181,4 +181,12 @@ class AddTransactionViewModelTest {
         assertTrue(vm.uiState.value.saved)
         assertTrue(repository.updated.isEmpty())
     }
+
+    @Test fun editingBalanceAdjustment_closesForm() = runTest {
+        repository.set(Transaction("adj", TransactionType.EXPENSE, 5_000, Category.ADJUSTMENT_OUT, "", today, 1))
+        val vm = viewModel(SavedStateHandle(mapOf(AddTransactionViewModel.KEY_TRANSACTION_ID to "adj")))
+
+        assertTrue(vm.uiState.value.saved)
+        assertTrue(repository.updated.isEmpty())
+    }
 }

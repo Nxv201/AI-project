@@ -79,6 +79,7 @@ fun LedgerRoute(
     onEditClick: (String) -> Unit,
     onBudgetsClick: () -> Unit,
     onWalletsClick: () -> Unit,
+    onAdjustCashClick: () -> Unit = onWalletsClick,
     viewModel: LedgerViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel()
 ) {
@@ -131,6 +132,11 @@ fun LedgerRoute(
         onBudgets = onBudgetsClick,
         onWallets = onWalletsClick,
         onDeleteTransfer = viewModel::onDeleteTransfer,
+        walletActions = LedgerWalletActions(
+            onFilter = viewModel::onWalletFilter,
+            onAdjustCash = onAdjustCashClick,
+            onDismissHint = viewModel::onBalanceHintDismiss
+        ),
         onExport = { exportLauncher.launch(backupViewModel.fileName()) },
         // Some file managers label .json files as text or octet-stream.
         onImport = { importLauncher.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) }
@@ -138,6 +144,13 @@ fun LedgerRoute(
 }
 
 private const val BACKUP_MIME = "application/json"
+
+/** Ledger callbacks about wallets: the filter chips and the one-time "check your cash" hint. */
+data class LedgerWalletActions(
+    val onFilter: (String?) -> Unit = {},
+    val onAdjustCash: () -> Unit = {},
+    val onDismissHint: () -> Unit = {}
+)
 
 private val BackupMessage.textRes: Int
     get() = when (this) {
@@ -162,7 +175,8 @@ fun LedgerScreen(
     onImport: () -> Unit = {},
     onBudgets: () -> Unit = {},
     onWallets: () -> Unit = {},
-    onDeleteTransfer: (Transfer) -> Unit = {}
+    onDeleteTransfer: (Transfer) -> Unit = {},
+    walletActions: LedgerWalletActions = LedgerWalletActions()
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -209,6 +223,7 @@ fun LedgerScreen(
                 onEdit = onEdit,
                 onWallets = onWallets,
                 onDeleteTransfer = onDeleteTransfer,
+                walletActions = walletActions,
                 modifier = Modifier.padding(padding)
             )
         }
@@ -277,6 +292,7 @@ private fun LedgerContent(
     onEdit: (Transaction) -> Unit,
     onWallets: () -> Unit,
     onDeleteTransfer: (Transfer) -> Unit,
+    walletActions: LedgerWalletActions,
     modifier: Modifier
 ) {
     LazyColumn(
@@ -284,6 +300,12 @@ private fun LedgerContent(
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
         item { WalletsTotalRow(state.walletsTotal, onWallets) }
+        if (state.showBalanceHint) {
+            item { BalanceHintCard(walletActions.onAdjustCash, walletActions.onDismissHint) }
+        }
+        if (state.filterWallets.isNotEmpty()) {
+            item { WalletFilterRow(state.filterWallets, state.walletFilter, walletActions.onFilter) }
+        }
         item { SummaryCard(state.summary) }
         if (state.budgets.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.budget_section)) }
@@ -312,7 +334,7 @@ private fun LedgerContent(
             }
         }
         items(state.items, key = { it.id }) { transaction ->
-            TransactionRow(transaction, onDelete, onEdit)
+            TransactionRow(transaction, state.walletNames[transaction.walletId], onDelete, onEdit)
             HorizontalDivider()
         }
         if (state.transfers.isNotEmpty()) {
@@ -413,7 +435,12 @@ private fun SummaryCard(summary: MonthSummary) {
 private val dayFormatter = DateTimeFormatter.ofPattern("dd/MM")
 
 @Composable
-private fun TransactionRow(transaction: Transaction, onDelete: (Transaction) -> Unit, onEdit: (Transaction) -> Unit) {
+private fun TransactionRow(
+    transaction: Transaction,
+    walletName: String?,
+    onDelete: (Transaction) -> Unit,
+    onEdit: (Transaction) -> Unit
+) {
     val signed = if (transaction.type == TransactionType.EXPENSE) -transaction.amount else transaction.amount
     val categoryLabel = categoryLabel(transaction.category)
     ListItem(
@@ -421,11 +448,12 @@ private fun TransactionRow(transaction: Transaction, onDelete: (Transaction) -> 
         supportingContent = {
             val linked = if (transaction.isLinkedToGroup) " · " + stringResource(R.string.ledger_linked) else ""
             Text(
-                listOf(transaction.date.format(dayFormatter), transaction.note).filter { it.isNotBlank() }
+                listOfNotNull(transaction.date.format(dayFormatter), walletName, transaction.note)
+                    .filter { it.isNotBlank() }
                     .joinToString(" · ") + linked
             )
         },
-        modifier = if (transaction.isLinkedToGroup) {
+        modifier = if (!transaction.isEditable) {
             Modifier
         } else {
             Modifier.clickable(onClickLabel = stringResource(R.string.edit_title)) { onEdit(transaction) }
@@ -454,6 +482,8 @@ object LedgerTestTags {
     const val BUDGET = "budget"
     const val WALLETS_TOTAL = "wallets_total"
     const val TRANSFER = "transfer"
+    const val WALLET_FILTER = "wallet_filter"
+    const val BALANCE_HINT = "balance_hint"
 
     fun wallet(id: String) = "wallet_$id"
 }

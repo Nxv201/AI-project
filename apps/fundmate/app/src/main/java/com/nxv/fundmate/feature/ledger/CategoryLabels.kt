@@ -21,6 +21,7 @@ val DefaultCategory.labelRes: Int
         DefaultCategory.SALARY -> R.string.category_salary
         DefaultCategory.BONUS -> R.string.category_bonus
         DefaultCategory.OTHER_INCOME -> R.string.category_other_income
+        DefaultCategory.ADJUSTMENT_IN, DefaultCategory.ADJUSTMENT_OUT -> R.string.category_adjustment
     }
 
 /** What the user sees for [category]: the built-in label, or the name they typed. */

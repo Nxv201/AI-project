@@ -41,6 +41,19 @@ interface WalletDao {
     )
     suspend fun countEntries(walletId: String): Int
 
+    /** Income − expense + transfers in − transfers out of one wallet, without its initial balance. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(total), 0) FROM (
+            SELECT CASE WHEN type = 'INCOME' THEN amount ELSE -amount END AS total
+            FROM transactions WHERE walletId = :walletId
+            UNION ALL SELECT amount AS total FROM transfers WHERE toWalletId = :walletId
+            UNION ALL SELECT -amount AS total FROM transfers WHERE fromWalletId = :walletId
+        )
+        """
+    )
+    suspend fun sumOf(walletId: String): Long
+
     @Query("SELECT COUNT(*) FROM wallets WHERE archived = 0")
     suspend fun countActive(): Int
 

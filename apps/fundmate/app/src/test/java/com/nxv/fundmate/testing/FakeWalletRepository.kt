@@ -69,6 +69,18 @@ class FakeWalletRepository : WalletRepository {
 
     override suspend fun restoreTransfer(transfer: Transfer) = transfers.update { it + transfer }
 
+    /** (walletId, actual balance) per call to [adjustBalance]. */
+    val adjustments = mutableListOf<Pair<String, Long>>()
+
+    override suspend fun adjustBalance(walletId: String, actualBalance: Long) {
+        adjustments += walletId to actualBalance
+        val wallet = requireNotNull(get(walletId))
+        setMoved(walletId, actualBalance - wallet.initialBalance)
+        edit(walletId) { it.copy(needsBalanceCheck = false) }
+    }
+
+    override suspend fun markBalanceChecked(walletId: String) = edit(walletId) { it.copy(needsBalanceCheck = false) }
+
     override suspend fun add(input: NewWallet): String {
         fail()
         val id = "w${nextId++}"

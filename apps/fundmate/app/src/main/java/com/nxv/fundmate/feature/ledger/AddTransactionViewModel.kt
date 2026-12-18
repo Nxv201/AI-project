@@ -105,7 +105,7 @@ class AddTransactionViewModel @Inject constructor(
 
     private suspend fun load(id: String) {
         val transaction: Transaction? = repository.getById(id)
-        if (transaction == null || transaction.isLinkedToGroup) {
+        if (transaction == null || !transaction.isEditable) {
             // Nothing to edit (deleted meanwhile, or owned by a group): close the form.
             _uiState.update { it.copy(isLoading = false, saved = true) }
             return

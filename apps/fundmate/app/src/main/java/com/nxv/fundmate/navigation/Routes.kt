@@ -27,8 +27,9 @@ data class EditTransactionRoute(val transactionId: String)
 @Serializable
 data object BudgetsRoute
 
+// WalletsViewModel reads `adjustWalletId`: when set, the screen opens on "Điều chỉnh số dư" for that wallet.
 @Serializable
-data object WalletsRoute
+data class WalletsRoute(val adjustWalletId: String? = null)
 
 @Serializable
 data object CreateGroupRoute

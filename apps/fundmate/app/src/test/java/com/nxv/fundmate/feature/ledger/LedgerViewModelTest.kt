@@ -177,4 +177,51 @@ class LedgerViewModelTest {
             assertNull(vm.lastDeletedTransfer.value)
         }
     }
+
+    /** AC24: picking a wallet narrows the list and the month totals to it; budgets hide while filtered. */
+    @Test fun ac24_walletFilter_narrowsListAndTotals() = runTest {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 0),
+            Wallet("bank", "Ngân hàng", WalletType.BANK, 0)
+        )
+        repository.set(
+            tx("cash", TransactionType.EXPENSE, 50_000),
+            tx("salary", TransactionType.INCOME, 10_000_000).copy(walletId = "bank")
+        )
+        repository.setBudget(Category.FOOD, 1_000_000)
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.test {
+            val all = awaitItem() as LedgerUiState.Success
+            assertEquals(2, all.items.size)
+            assertEquals(listOf(Wallet.DEFAULT_ID, "bank"), all.filterWallets.map { it.id })
+            assertEquals("Ngân hàng", all.walletNames["bank"])
+            assertEquals(1, all.budgets.size)
+
+            vm.onWalletFilter("bank")
+            val bank = awaitItem() as LedgerUiState.Success
+            assertEquals("bank", bank.walletFilter)
+            assertEquals(listOf("salary"), bank.items.map { it.id })
+            assertEquals(10_000_000L, bank.summary.income)
+            assertEquals(0L, bank.summary.expense)
+            assertTrue(bank.budgets.isEmpty())
+        }
+        // The filter is kept in saved state, so it survives process death.
+        assertEquals("bank", handle.get<String>("walletFilter"))
+    }
+
+    @Test fun oneWallet_noFilterNorNames_andCashHintUntilDismissed() = runTest {
+        wallets.set(Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 0, needsBalanceCheck = true))
+        repository.set(tx("e", TransactionType.EXPENSE, 10_000))
+        val vm = viewModel()
+        vm.uiState.test {
+            val state = awaitItem() as LedgerUiState.Success
+            assertTrue(state.filterWallets.isEmpty())
+            assertTrue(state.walletNames.isEmpty())
+            assertTrue(state.showBalanceHint)
+
+            vm.onBalanceHintDismiss()
+            assertFalse((awaitItem() as LedgerUiState.Success).showBalanceHint)
+        }
+    }
 }

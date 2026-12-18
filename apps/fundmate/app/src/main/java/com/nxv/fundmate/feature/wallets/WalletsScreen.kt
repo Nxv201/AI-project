@@ -54,6 +54,7 @@ import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.DateButton
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import com.nxv.fundmate.core.model.WalletRuleException.Reason
@@ -97,6 +98,7 @@ private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel
         }
     }
     uiState.editor?.let { WalletDialog(it, viewModel) }
+    uiState.adjusting?.let { AdjustDialog(it, uiState.adjust!!, viewModel) }
     uiState.transfer?.let { TransferDialog(it, uiState.active.map(WalletBalance::wallet), uiState.today, viewModel) }
 }
 
@@ -271,6 +273,9 @@ private fun WalletForm(editor: WalletEditor, viewModel: WalletsViewModel) {
         editor.error?.let {
             Text(stringResource(it.message), color = MaterialTheme.colorScheme.error)
         }
+        if (!editor.isNew && !editor.archived) {
+            TextButton(onClick = viewModel::onAdjustClick) { Text(stringResource(R.string.wallets_adjust)) }
+        }
         if (!editor.isNew) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = viewModel::onArchiveToggle) {
@@ -280,6 +285,30 @@ private fun WalletForm(editor: WalletEditor, viewModel: WalletsViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun AdjustDialog(wallet: WalletBalance, draft: AdjustDraft, viewModel: WalletsViewModel) {
+    AlertDialog(
+        onDismissRequest = viewModel::onAdjustDismiss,
+        title = { Text(stringResource(R.string.wallets_adjust) + ": " + wallet.wallet.name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.wallets_adjust_now, VndFormatter.format(wallet.balance)))
+                AmountField(
+                    digits = draft.balanceDigits,
+                    onDigitsChange = viewModel::onAdjustBalanceChange,
+                    label = stringResource(R.string.wallets_adjust_actual),
+                    modifier = Modifier.fillMaxWidth().testTag(WalletsTestTags.ADJUST)
+                )
+                SwitchRow(stringResource(R.string.wallets_negative), draft.negative, viewModel::onAdjustNegativeChange)
+            }
+        },
+        confirmButton = { TextButton(onClick = viewModel::onAdjustSave) { Text(stringResource(R.string.add_save)) } },
+        dismissButton = {
+            TextButton(onClick = viewModel::onAdjustDismiss) { Text(stringResource(R.string.add_cancel)) }
+        }
+    )
 }
 
 @Composable
@@ -315,6 +344,7 @@ private val Reason.message: Int
 
 object WalletsTestTags {
     const val NAME = "wallet_name"
+    const val ADJUST = "wallet_adjust"
 
     fun wallet(id: String) = "wallets_row_$id"
 }
