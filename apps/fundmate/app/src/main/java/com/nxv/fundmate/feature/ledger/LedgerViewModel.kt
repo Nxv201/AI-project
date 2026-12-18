@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
+import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
+import com.nxv.fundmate.core.model.WalletBalance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
 import javax.inject.Inject
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 class LedgerViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
+    walletRepository: WalletRepository,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -38,14 +41,19 @@ class LedgerViewModel @Inject constructor(
     val uiState: StateFlow<LedgerUiState> = month
         .map(YearMonth::parse)
         .flatMapLatest { month ->
-            combine(repository.observeMonth(month), repository.observeBudgets()) { items, budgets ->
+            combine(
+                repository.observeMonth(month),
+                repository.observeBudgets(),
+                walletRepository.observeBalances()
+            ) { items, budgets, wallets ->
                 val summary = MonthSummary.from(items)
                 LedgerUiState.Success(
                     month = month,
                     summary = summary,
                     items = items,
                     canGoNext = month < currentMonth,
-                    budgets = BudgetStatus.of(budgets, summary)
+                    budgets = BudgetStatus.of(budgets, summary),
+                    walletsTotal = WalletBalance.total(wallets)
                 )
             }
         }

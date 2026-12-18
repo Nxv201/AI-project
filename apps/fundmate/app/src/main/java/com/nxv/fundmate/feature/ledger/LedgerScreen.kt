@@ -77,6 +77,7 @@ fun LedgerRoute(
     onAddClick: () -> Unit,
     onEditClick: (String) -> Unit,
     onBudgetsClick: () -> Unit,
+    onWalletsClick: () -> Unit,
     viewModel: LedgerViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel()
 ) {
@@ -115,6 +116,7 @@ fun LedgerRoute(
         onPreviousMonth = viewModel::onPreviousMonth,
         onNextMonth = viewModel::onNextMonth,
         onBudgets = onBudgetsClick,
+        onWallets = onWalletsClick,
         onExport = { exportLauncher.launch(backupViewModel.fileName()) },
         // Some file managers label .json files as text or octet-stream.
         onImport = { importLauncher.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) }
@@ -144,7 +146,8 @@ fun LedgerScreen(
     onNextMonth: () -> Unit = {},
     onExport: () -> Unit = {},
     onImport: () -> Unit = {},
-    onBudgets: () -> Unit = {}
+    onBudgets: () -> Unit = {},
+    onWallets: () -> Unit = {}
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -185,7 +188,7 @@ fun LedgerScreen(
                 CircularProgressIndicator()
             }
 
-            is LedgerUiState.Success -> LedgerContent(uiState, onDelete, onEdit, Modifier.padding(padding))
+            is LedgerUiState.Success -> LedgerContent(uiState, onDelete, onEdit, onWallets, Modifier.padding(padding))
         }
     }
 
@@ -250,12 +253,14 @@ private fun LedgerContent(
     state: LedgerUiState.Success,
     onDelete: (Transaction) -> Unit,
     onEdit: (Transaction) -> Unit,
+    onWallets: () -> Unit,
     modifier: Modifier
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag(LedgerTestTags.LIST),
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
+        item { WalletsTotalRow(state.walletsTotal, onWallets) }
         item { SummaryCard(state.summary) }
         if (state.budgets.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.budget_section)) }
@@ -338,9 +343,26 @@ private fun BudgetRow(status: BudgetStatus) {
     )
 }
 
+/** "Tổng các ví 12.500.000đ  >": opens the wallets screen. */
+@Composable
+private fun WalletsTotalRow(total: Long, onWallets: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.wallets_total)) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MoneyText(total, style = MaterialTheme.typography.titleMedium)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+        },
+        modifier = Modifier
+            .clickable(onClickLabel = stringResource(R.string.wallets_open), onClick = onWallets)
+            .testTag(LedgerTestTags.WALLETS_TOTAL)
+    )
+}
+
 @Composable
 private fun SummaryCard(summary: MonthSummary) {
-    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.ledger_balance), style = MaterialTheme.typography.labelLarge)
             MoneyText(summary.balance, style = MaterialTheme.typography.headlineMedium)
@@ -400,6 +422,9 @@ object LedgerTestTags {
     const val CATEGORY_NAME = "category_name"
     const val CATEGORY_TOTAL = "category_total"
     const val BUDGET = "budget"
+    const val WALLETS_TOTAL = "wallets_total"
+
+    fun wallet(id: String) = "wallet_$id"
 }
 
 @Preview(showBackground = true)

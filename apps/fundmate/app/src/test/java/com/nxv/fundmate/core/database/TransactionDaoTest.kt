@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.dao.TransactionDao
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.model.Wallet
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ class TransactionDaoTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
+            .addCallback(SEED_DEFAULT_WALLET)
             .allowMainThreadQueries()
             .build()
         dao = db.transactionDao()
@@ -38,6 +40,7 @@ class TransactionDaoTest {
         note = "",
         epochDay = date.toEpochDay(),
         sourceContributionId = null,
+        walletId = Wallet.DEFAULT_ID,
         createdAt = createdAt,
         updatedAt = createdAt
     )

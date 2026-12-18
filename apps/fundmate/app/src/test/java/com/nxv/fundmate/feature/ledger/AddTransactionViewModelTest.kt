@@ -5,8 +5,11 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
 import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
@@ -20,10 +23,11 @@ class AddTransactionViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeLedgerRepository()
+    private val wallets = FakeWalletRepository()
     private val today = LocalDate.of(2026, 12, 17)
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        AddTransactionViewModel(handle, repository, FakeTimeProvider(today))
+        AddTransactionViewModel(handle, repository, wallets, FakeTimeProvider(today))
 
     @Test fun defaults() {
         val state = viewModel().uiState.value
@@ -56,6 +60,38 @@ class AddTransactionViewModelTest {
         )
         assertTrue(vm.uiState.value.saved)
         assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test fun wallet_startsAtDefault_andThePickedWalletIsSaved() {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 0),
+            Wallet("bank", "Vietcombank", WalletType.BANK, 0),
+            Wallet("old", "Ví cũ", WalletType.OTHER, 0, archived = true)
+        )
+        wallets.defaultId = "bank"
+        val vm = viewModel()
+        assertEquals("bank", vm.uiState.value.walletId)
+        assertEquals(listOf(Wallet.DEFAULT_ID, "bank"), vm.uiState.value.wallets.map { it.id })
+
+        vm.onWalletChange("old")
+        assertEquals("bank", vm.uiState.value.walletId)
+        vm.onWalletChange(Wallet.DEFAULT_ID)
+        vm.onAmountChange("30000")
+        vm.onSave()
+
+        assertEquals(Wallet.DEFAULT_ID, repository.added.single().walletId)
+    }
+
+    @Test fun editingEntryInArchivedWallet_keepsThatWalletInThePicker() = runTest {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 0),
+            Wallet("old", "Ví cũ", WalletType.OTHER, 0, archived = true)
+        )
+        repository.set(Transaction("t1", TransactionType.EXPENSE, 1_000, Category.FOOD, "", today, 1, walletId = "old"))
+        val vm = viewModel(SavedStateHandle(mapOf(AddTransactionViewModel.KEY_TRANSACTION_ID to "t1")))
+
+        assertEquals("old", vm.uiState.value.walletId)
+        assertEquals(listOf(Wallet.DEFAULT_ID, "old"), vm.uiState.value.wallets.map { it.id })
     }
 
     @Test fun ac4_draftSurvivesProcessDeath() {

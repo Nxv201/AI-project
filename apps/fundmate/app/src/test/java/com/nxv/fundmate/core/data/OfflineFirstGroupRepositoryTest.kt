@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.MemberRole
@@ -34,6 +35,7 @@ class OfflineFirstGroupRepositoryTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
+            .addCallback(SEED_DEFAULT_WALLET)
             .allowMainThreadQueries()
             .build()
         val time = FakeTimeProvider(today)
@@ -45,7 +47,8 @@ class OfflineFirstGroupRepositoryTest {
             db.transactionDao(),
             time
         )
-        ledger = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), time)
+        ledger =
+            OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
     }
 
     @After fun tearDown() = db.close()

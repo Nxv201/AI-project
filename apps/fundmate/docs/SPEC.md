@@ -69,8 +69,19 @@ FundMate làm thêm phần quỹ nhóm ở trên; phần cá nhân đi theo các
 |---|---|---|
 | 1 | Ghi, **sửa**, xoá giao dịch; danh mục có sẵn + **tự thêm**; tổng theo tháng (thu, chi, chênh lệch, **chi theo danh mục từ nhiều đến ít**, **chọn tháng**); **xuất/nhập sao lưu** gồm cả dữ liệu nhóm | Xong (PR #8) |
 | 2 | Ngân sách theo danh mục và cảnh báo ("gần vượt" từ 80%, "vượt ngân sách X") | Xong (PR #10) |
-| 3 | Theo dõi nợ và cho vay, gộp với số dư của "tôi" trong các quỹ nhóm (tab Nợ) | Đang làm. Tiêu chí đề xuất trong `docs/plans/2026-12-17-personal-release-3.md` |
-| 4 | Mục tiêu tiết kiệm (tab Tiết kiệm, gửi thêm / rút ra) | Đang làm. Tiêu chí đề xuất trong `docs/plans/2026-12-17-personal-release-4.md` |
+| 3 | Theo dõi nợ và cho vay, gộp với số dư của "tôi" trong các quỹ nhóm (tab Nợ) | Xong (PR #11) |
+| 4 | Mục tiêu tiết kiệm (tab Tiết kiệm, gửi thêm / rút ra) | Xong (PR #12) |
+
+## Nguồn tiền (ví), giống Money Lover
+
+Thiết kế người dùng duyệt ngày 18/12/2026. Mỗi giao dịch cá nhân thuộc đúng một ví (Tiền mặt, Ngân hàng, Ví điện tử, Khác).
+Số dư ví = số dư ban đầu + thu − chi (± chuyển khoản từ đợt V2). Thẻ tín dụng, nối nợ/tiết kiệm vào ví: để đợt sau.
+
+| Đợt | Nội dung | Trạng thái |
+|---|---|---|
+| V1 | Ví, gắn ví vào giao dịch, màn hình Ví, "Tổng các ví" ở Sổ | Đang làm. Tiêu chí AC17-AC21, AC25 trong `docs/plans/2026-12-18-wallets-1.md` |
+| V2 | Chuyển tiền giữa các ví | Chưa làm (AC22) |
+| V3 | Điều chỉnh số dư, lọc Sổ theo ví | Chưa làm (AC23, AC24) |
 
 Tiêu chí chấp nhận: dùng nguyên văn mục 1-5 (đợt 1) và 6-8 (đợt 2) của SPEC cá nhân; chi tiết kiểm thử trong `docs/plans/`.
 Sao lưu là một file JSON chứa **toàn bộ** dữ liệu (giao dịch, danh mục, nhóm, thành viên, đóng góp, chi tiêu, khách). Nhập file sẽ **thay** dữ liệu hiện có sau khi người dùng xác nhận; file hỏng thì báo lỗi và giữ nguyên dữ liệu.

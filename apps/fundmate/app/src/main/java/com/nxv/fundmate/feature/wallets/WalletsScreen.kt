@@ -1,0 +1,249 @@
+package com.nxv.fundmate.feature.wallets
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nxv.fundmate.R
+import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletBalance
+import com.nxv.fundmate.core.model.WalletRuleException.Reason
+import com.nxv.fundmate.core.model.WalletType
+
+@Composable
+fun WalletsRoute(onBack: () -> Unit, viewModel: WalletsViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    WalletsScreen(uiState, onBack, viewModel)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel: WalletsViewModel) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.wallets_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = viewModel::onAddClick) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.wallets_add))
+            }
+        }
+    ) { padding ->
+        if (uiState.isLoading) {
+            Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            WalletList(uiState, viewModel::onSelect, Modifier.padding(padding))
+        }
+    }
+    uiState.editor?.let { WalletDialog(it, viewModel) }
+}
+
+@Composable
+private fun WalletList(state: WalletsUiState, onSelect: (Wallet) -> Unit, modifier: Modifier) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        item {
+            Card(Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.wallets_total), style = MaterialTheme.typography.labelLarge)
+                    MoneyText(state.total, style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+        }
+        items(state.active, key = { it.wallet.id }) { WalletRow(it, onSelect) }
+        if (state.archived.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.wallets_archived),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            items(state.archived, key = { it.wallet.id }) { WalletRow(it, onSelect) }
+        }
+    }
+}
+
+@Composable
+private fun WalletRow(item: WalletBalance, onSelect: (Wallet) -> Unit) {
+    val wallet = item.wallet
+    ListItem(
+        leadingContent = { Icon(wallet.type.icon, contentDescription = null) },
+        headlineContent = { Text(wallet.name) },
+        supportingContent = if (wallet.excludeFromTotal) {
+            { Text(stringResource(R.string.wallets_excluded)) }
+        } else {
+            null
+        },
+        trailingContent = { MoneyText(item.balance) },
+        modifier = Modifier
+            .clickable(onClickLabel = stringResource(R.string.wallets_edit)) { onSelect(wallet) }
+            .testTag(WalletsTestTags.wallet(wallet.id))
+    )
+    HorizontalDivider()
+}
+
+@Composable
+private fun WalletDialog(editor: WalletEditor, viewModel: WalletsViewModel) {
+    if (editor.confirmDelete) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismiss,
+            title = { Text(stringResource(R.string.wallets_delete_title)) },
+            text = { Text(stringResource(R.string.wallets_delete_text)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::onDeleteConfirm) { Text(stringResource(R.string.group_delete)) }
+            },
+            dismissButton = { TextButton(onClick = viewModel::onDismiss) { Text(stringResource(R.string.add_cancel)) } }
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = viewModel::onDismiss,
+        title = { Text(stringResource(if (editor.isNew) R.string.wallets_add else R.string.wallets_edit)) },
+        text = { WalletForm(editor, viewModel) },
+        confirmButton = { TextButton(onClick = viewModel::onSave) { Text(stringResource(R.string.add_save)) } },
+        dismissButton = { TextButton(onClick = viewModel::onDismiss) { Text(stringResource(R.string.add_cancel)) } }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WalletForm(editor: WalletEditor, viewModel: WalletsViewModel) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        OutlinedTextField(
+            value = editor.name,
+            onValueChange = viewModel::onNameChange,
+            label = { Text(stringResource(R.string.wallets_name)) },
+            isError = editor.nameError,
+            supportingText = if (editor.nameError) {
+                { Text(stringResource(R.string.wallets_name_error)) }
+            } else {
+                null
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag(WalletsTestTags.NAME)
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WalletType.entries.forEach { type ->
+                FilterChip(
+                    selected = editor.type == type,
+                    onClick = { viewModel.onTypeChange(type) },
+                    label = { Text(stringResource(type.label)) },
+                    leadingIcon = { Icon(type.icon, contentDescription = null) }
+                )
+            }
+        }
+        AmountField(
+            digits = editor.balanceDigits,
+            onDigitsChange = viewModel::onBalanceChange,
+            label = stringResource(if (editor.isNew) R.string.wallets_balance_now else R.string.wallets_initial),
+            modifier = Modifier.fillMaxWidth()
+        )
+        SwitchRow(stringResource(R.string.wallets_negative), editor.negative, viewModel::onNegativeChange)
+        SwitchRow(stringResource(R.string.wallets_exclude), editor.excludeFromTotal, viewModel::onExcludeChange)
+        editor.error?.let {
+            Text(stringResource(it.message), color = MaterialTheme.colorScheme.error)
+        }
+        if (!editor.isNew) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = viewModel::onArchiveToggle) {
+                    Text(stringResource(if (editor.archived) R.string.wallets_unarchive else R.string.wallets_archive))
+                }
+                TextButton(onClick = viewModel::onDeleteRequest) { Text(stringResource(R.string.wallets_delete)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+private val WalletType.icon: ImageVector
+    get() = when (this) {
+        WalletType.CASH -> Icons.Outlined.Payments
+        WalletType.BANK -> Icons.Outlined.AccountBalance
+        WalletType.E_WALLET -> Icons.Outlined.PhoneAndroid
+        WalletType.OTHER -> Icons.Outlined.AccountBalanceWallet
+    }
+
+private val WalletType.label: Int
+    get() = when (this) {
+        WalletType.CASH -> R.string.wallet_type_cash
+        WalletType.BANK -> R.string.wallet_type_bank
+        WalletType.E_WALLET -> R.string.wallet_type_e_wallet
+        WalletType.OTHER -> R.string.wallet_type_other
+    }
+
+private val Reason.message: Int
+    get() = when (this) {
+        Reason.NAME_TAKEN -> R.string.wallets_error_name_taken
+        Reason.LAST_WALLET -> R.string.wallets_error_last
+        Reason.HAS_ENTRIES -> R.string.wallets_error_has_entries
+    }
+
+object WalletsTestTags {
+    const val NAME = "wallet_name"
+
+    fun wallet(id: String) = "wallets_row_$id"
+}

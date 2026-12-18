@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.backup.BackupSerializer
 import com.nxv.fundmate.core.backup.InvalidBackupException
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.MemberRole
@@ -15,7 +16,10 @@ import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.NewWallet
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeTimeProvider
 import java.time.LocalDate
 import java.time.YearMonth
@@ -35,7 +39,9 @@ class BackupRepositoryTest {
     private val opened = mutableListOf<FundMateDatabase>()
 
     private class App(val db: FundMateDatabase, time: FakeTimeProvider) {
-        val ledger = OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), time)
+        val ledger =
+            OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
+        val wallets = OfflineFirstWalletRepository(db, db.walletDao(), time)
         val groups = OfflineFirstGroupRepository(
             db,
             db.groupDao(),
@@ -51,6 +57,7 @@ class BackupRepositoryTest {
 
     private fun newApp(): App {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
+            .addCallback(SEED_DEFAULT_WALLET)
             .allowMainThreadQueries()
             .build()
         opened += db
@@ -168,6 +175,13 @@ class BackupRepositoryTest {
             JSONObject(good.toString()).apply {
                 getJSONArray("transactions").getJSONObject(0).put("category", "MISSING")
             }.toString(),
+            JSONObject(good.toString()).apply {
+                getJSONArray("transactions").getJSONObject(0).put("walletId", "ghost")
+            }.toString(),
+            JSONObject(good.toString()).apply {
+                getJSONArray("wallets").getJSONObject(0).put("type", "GOLD")
+            }.toString(),
+            JSONObject(good.toString()).apply { remove("wallets") }.toString(),
             // Valid shape, but a contribution points at a member that is not in the file: fails mid-write.
             JSONObject(good.toString()).apply {
                 getJSONArray("contributions").getJSONObject(0).put("memberId", "ghost")
@@ -241,5 +255,40 @@ class BackupRepositoryTest {
 
         assertEquals(1, target.debts.observeDebts().first().size)
         assertTrue(target.savings.observeGoals().first().isEmpty())
+    }
+
+    /** AC25: wallets, which entry is in which wallet, and so every balance come back. */
+    @Test fun ac25_walletsAndBalances_roundTrip() = runTest {
+        val source = newApp().apply { fill() }
+        val bank = source.wallets.add(NewWallet("Vietcombank", WalletType.BANK, 5_000_000, excludeFromTotal = true))
+        source.ledger.add(NewTransaction(TransactionType.EXPENSE, 200_000, Category.FOOD, "", today, bank))
+        source.wallets.setArchived(bank, archived = true)
+
+        val target = newApp()
+        target.backup.import(source.backup.export())
+
+        assertEquals(source.wallets.observeBalances().first(), target.wallets.observeBalances().first())
+        val restored = target.wallets.observeBalances().first().single { it.wallet.id == bank }
+        assertEquals(4_800_000L, restored.balance)
+        assertTrue(restored.wallet.archived)
+    }
+
+    /** AC25: a file from before wallets puts every entry into "Tiền mặt". */
+    @Test fun ac25_releaseFourFile_putsEntriesIntoCash() = runTest {
+        val v5 = JSONObject(newApp().apply { fill() }.backup.export())
+        val v4 = JSONObject(v5.toString()).put("formatVersion", 4).apply {
+            remove("wallets")
+            val entries = getJSONArray("transactions")
+            for (i in 0 until entries.length()) entries.getJSONObject(i).remove("walletId")
+        }
+        val target = newApp()
+        target.wallets.add(NewWallet("Momo", WalletType.E_WALLET, 0))
+
+        target.backup.import(v4.toString())
+
+        val wallets = target.wallets.observeBalances().first()
+        assertEquals(listOf(Wallet.DEFAULT_ID), wallets.map { it.wallet.id })
+        // 10.000.000 salary − 60.000 racket − 200.000 contributed by "me".
+        assertEquals(9_740_000L, wallets.single().balance)
     }
 }

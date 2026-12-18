@@ -9,6 +9,7 @@ import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
 import java.time.LocalDate
 import java.time.YearMonth
@@ -24,6 +25,7 @@ class LedgerViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeLedgerRepository()
+    private val wallets = FakeWalletRepository()
     private val today = LocalDate.of(2026, 12, 17)
 
     private fun tx(id: String, type: TransactionType, amount: Long, date: LocalDate = today, linked: Boolean = false) =
@@ -39,7 +41,7 @@ class LedgerViewModelTest {
         )
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        LedgerViewModel(handle, repository, FakeTimeProvider(today))
+        LedgerViewModel(handle, repository, wallets, FakeTimeProvider(today))
 
     @Test fun emptyLedger_isSuccessWithZeroSummary() = runTest {
         viewModel().uiState.test {

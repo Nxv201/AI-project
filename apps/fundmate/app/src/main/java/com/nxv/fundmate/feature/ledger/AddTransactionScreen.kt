@@ -63,7 +63,8 @@ fun AddTransactionRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: AddT
         onAddCategory = viewModel::onAddCategory,
         onNoteChange = viewModel::onNoteChange,
         onDateChange = viewModel::onDateChange,
-        onSave = viewModel::onSave
+        onSave = viewModel::onSave,
+        onWalletChange = viewModel::onWalletChange
     )
 }
 
@@ -79,7 +80,8 @@ fun AddTransactionScreen(
     onDateChange: (LocalDate) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddCategory: (String) -> Unit = {}
+    onAddCategory: (String) -> Unit = {},
+    onWalletChange: (String) -> Unit = {}
 ) {
     var showAddCategory by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -124,6 +126,8 @@ fun AddTransactionScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            WalletPicker(uiState, onWalletChange)
+
             CategoryPicker(uiState, onCategoryChange, onAddClick = { showAddCategory = true })
 
             OutlinedTextField(
@@ -151,6 +155,23 @@ fun AddTransactionScreen(
                 showAddCategory = false
             }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WalletPicker(uiState: AddTransactionUiState, onWalletChange: (String) -> Unit) {
+    if (uiState.wallets.isEmpty()) return
+    Text(stringResource(R.string.add_wallet), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        uiState.wallets.forEach { wallet ->
+            FilterChip(
+                selected = uiState.walletId == wallet.id,
+                onClick = { onWalletChange(wallet.id) },
+                label = { Text(wallet.name) },
+                modifier = Modifier.testTag(LedgerTestTags.wallet(wallet.id))
+            )
+        }
     }
 }
 

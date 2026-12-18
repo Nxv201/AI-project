@@ -179,4 +179,30 @@
     <plurals name="report_recent">
         <item quantity="other">%1$d khoản gần nhất:</item>
     </plurals>
+    <string name="add_wallet">Ví</string>
+    <string name="wallets_title">Ví</string>
+    <string name="wallets_total">Tổng các ví</string>
+    <string name="wallets_open">mở danh sách ví</string>
+    <string name="wallets_add">Thêm ví</string>
+    <string name="wallets_edit">Sửa ví</string>
+    <string name="wallets_archived">Đã lưu trữ</string>
+    <string name="wallets_excluded">Không tính vào tổng</string>
+    <string name="wallets_name">Tên ví</string>
+    <string name="wallets_name_error">Nhập tên ví</string>
+    <string name="wallets_balance_now">Số dư hiện có</string>
+    <string name="wallets_initial">Số dư ban đầu</string>
+    <string name="wallets_negative">Số dư âm (thấu chi, đang nợ)</string>
+    <string name="wallets_exclude">Không tính vào tổng các ví</string>
+    <string name="wallets_archive">Lưu trữ</string>
+    <string name="wallets_unarchive">Bỏ lưu trữ</string>
+    <string name="wallets_delete">Xóa ví</string>
+    <string name="wallets_delete_title">Xóa ví này?</string>
+    <string name="wallets_delete_text">Ví chưa có giao dịch nào nên xóa sẽ không mất dữ liệu.</string>
+    <string name="wallets_error_name_taken">Đã có ví trùng tên</string>
+    <string name="wallets_error_last">Cần giữ ít nhất một ví đang dùng</string>
+    <string name="wallets_error_has_entries">Ví đã có giao dịch nên chỉ lưu trữ được, không xóa được</string>
+    <string name="wallet_type_cash">Tiền mặt</string>
+    <string name="wallet_type_bank">Ngân hàng</string>
+    <string name="wallet_type_e_wallet">Ví điện tử</string>
+    <string name="wallet_type_other">Khác</string>
 </resources>

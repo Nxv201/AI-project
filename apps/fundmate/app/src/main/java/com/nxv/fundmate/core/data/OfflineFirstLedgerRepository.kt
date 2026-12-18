@@ -3,6 +3,7 @@ package com.nxv.fundmate.core.data
 import com.nxv.fundmate.core.database.dao.BudgetDao
 import com.nxv.fundmate.core.database.dao.CategoryDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.dao.WalletDao
 import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
@@ -24,6 +25,7 @@ class OfflineFirstLedgerRepository @Inject constructor(
     private val dao: TransactionDao,
     private val categoryDao: CategoryDao,
     private val budgetDao: BudgetDao,
+    private val walletDao: WalletDao,
     private val timeProvider: TimeProvider
 ) : LedgerRepository {
 
@@ -40,6 +42,7 @@ class OfflineFirstLedgerRepository @Inject constructor(
 
     override suspend fun add(input: NewTransaction): String {
         validate(input)
+        requireActiveWallet(input.walletId)
         val now = timeProvider.nowMillis()
         val id = UUID.randomUUID().toString()
         dao.upsert(
@@ -51,6 +54,7 @@ class OfflineFirstLedgerRepository @Inject constructor(
                 note = input.note.trim(),
                 epochDay = input.date.toEpochDay(),
                 sourceContributionId = null,
+                walletId = input.walletId,
                 createdAt = now,
                 updatedAt = now
             )
@@ -62,6 +66,8 @@ class OfflineFirstLedgerRepository @Inject constructor(
         validate(input)
         val existing = requireNotNull(dao.getById(id)) { "No entry $id" }
         check(existing.sourceContributionId == null) { "Linked entries are edited from the group" }
+        // An entry may stay in its archived wallet, but cannot be moved into another archived one.
+        if (input.walletId != existing.walletId) requireActiveWallet(input.walletId)
         dao.upsert(
             existing.copy(
                 type = input.type.name,
@@ -69,6 +75,7 @@ class OfflineFirstLedgerRepository @Inject constructor(
                 category = input.category.id,
                 note = input.note.trim(),
                 epochDay = input.date.toEpochDay(),
+                walletId = input.walletId,
                 updatedAt = timeProvider.nowMillis()
             )
         )
@@ -121,6 +128,11 @@ class OfflineFirstLedgerRepository @Inject constructor(
         require(input.category.type == input.type) { "Category ${input.category.id} is not a ${input.type}" }
         require(observeCategories().first().any { it.id == input.category.id }) { "Unknown category" }
     }
+
+    private suspend fun requireActiveWallet(walletId: String) {
+        val wallet = requireNotNull(walletDao.getById(walletId)) { "Unknown wallet $walletId" }
+        require(!wallet.archived) { "Wallet $walletId is archived" }
+    }
 }
 
 private fun categoriesById(custom: List<CategoryEntity>): Map<String, Category> =
@@ -139,7 +151,8 @@ private fun TransactionEntity.toModel(categories: Map<String, Category>): Transa
         note = note,
         date = LocalDate.ofEpochDay(epochDay),
         createdAt = createdAt,
-        sourceContributionId = sourceContributionId
+        sourceContributionId = sourceContributionId,
+        walletId = walletId
     )
 }
 
@@ -151,6 +164,7 @@ private fun Transaction.toEntity(updatedAt: Long) = TransactionEntity(
     note = note,
     epochDay = date.toEpochDay(),
     sourceContributionId = sourceContributionId,
+    walletId = walletId,
     createdAt = createdAt,
     updatedAt = updatedAt
 )
