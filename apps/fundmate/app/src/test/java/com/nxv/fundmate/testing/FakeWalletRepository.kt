@@ -1,20 +1,26 @@
 package com.nxv.fundmate.testing
 
 import com.nxv.fundmate.core.data.WalletRepository
+import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
+import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import com.nxv.fundmate.core.model.WalletRuleException
 import com.nxv.fundmate.core.model.WalletType
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** Starts with the "Tiền mặt" wallet. Balances are the initial balance plus whatever [setMoved] says. */
 class FakeWalletRepository : WalletRepository {
     private val wallets = MutableStateFlow(listOf(Wallet(Wallet.DEFAULT_ID, Wallet.DEFAULT_NAME, WalletType.CASH, 0)))
     private val moved = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val transfers = MutableStateFlow<List<Transfer>>(emptyList())
+    val addedTransfers = mutableListOf<NewTransfer>()
     private var nextId = 1
     var defaultId: String = Wallet.DEFAULT_ID
 
@@ -27,9 +33,41 @@ class FakeWalletRepository : WalletRepository {
 
     fun get(id: String): Wallet? = wallets.value.find { it.id == id }
 
-    override fun observeBalances(): Flow<List<WalletBalance>> = combine(wallets, moved) { list, sums ->
-        list.map { WalletBalance(it, it.initialBalance + (sums[it.id] ?: 0L)) }
+    override fun observeBalances(): Flow<List<WalletBalance>> = combine(wallets, moved, transfers) {
+            list,
+            sums,
+            moves
+        ->
+        list.map { wallet ->
+            val transferred = moves.sumOf {
+                when (wallet.id) {
+                    it.toWalletId -> it.amount
+                    it.fromWalletId -> -it.amount
+                    else -> 0L
+                }
+            }
+            WalletBalance(wallet, wallet.initialBalance + (sums[wallet.id] ?: 0L) + transferred)
+        }
     }
+
+    fun setTransfers(vararg items: Transfer) = transfers.update { items.toList() }
+
+    override fun observeTransfers(month: YearMonth): Flow<List<Transfer>> =
+        transfers.map { list -> list.filter { YearMonth.from(it.date) == month }.sortedByDescending { it.date } }
+
+    override suspend fun addTransfer(input: NewTransfer): String {
+        require(input.fromWalletId != input.toWalletId && input.amount > 0)
+        addedTransfers += input
+        val id = "t${nextId++}"
+        transfers.update {
+            it + Transfer(id, input.fromWalletId, input.toWalletId, input.amount, input.date, input.note, 0)
+        }
+        return id
+    }
+
+    override suspend fun deleteTransfer(id: String) = transfers.update { list -> list.filterNot { it.id == id } }
+
+    override suspend fun restoreTransfer(transfer: Transfer) = transfers.update { it + transfer }
 
     override suspend fun add(input: NewWallet): String {
         fail()

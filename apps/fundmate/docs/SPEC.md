@@ -80,7 +80,7 @@ Số dư ví = số dư ban đầu + thu − chi (± chuyển khoản từ đợ
 | Đợt | Nội dung | Trạng thái |
 |---|---|---|
 | V1 | Ví, gắn ví vào giao dịch, màn hình Ví, "Tổng các ví" ở Sổ | Đang làm. Tiêu chí AC17-AC21, AC25 trong `docs/plans/2026-12-18-wallets-1.md` |
-| V2 | Chuyển tiền giữa các ví | Chưa làm (AC22) |
+| V2 | Chuyển tiền giữa các ví | Đang làm. Tiêu chí AC22 trong `docs/plans/2026-12-18-wallets-2.md` |
 | V3 | Điều chỉnh số dư, lọc Sổ theo ví | Chưa làm (AC23, AC24) |
 
 Tiêu chí chấp nhận: dùng nguyên văn mục 1-5 (đợt 1) và 6-8 (đợt 2) của SPEC cá nhân; chi tiết kiểm thử trong `docs/plans/`.

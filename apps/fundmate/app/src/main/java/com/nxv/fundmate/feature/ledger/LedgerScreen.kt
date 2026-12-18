@@ -66,6 +66,7 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.feature.backup.BackupMessage
 import com.nxv.fundmate.feature.backup.BackupViewModel
 import java.time.LocalDate
@@ -83,6 +84,8 @@ fun LedgerRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastDeleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
+    val lastDeletedTransfer by viewModel.lastDeletedTransfer.collectAsStateWithLifecycle()
+    val transferDeletedMessage = stringResource(R.string.ledger_transfer_deleted)
     val backupMessage by backupViewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.ledger_deleted)
@@ -93,6 +96,16 @@ fun LedgerRoute(
         if (lastDeleted == null) return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) viewModel.onUndoDelete() else viewModel.onUndoDismissed()
+    }
+    LaunchedEffect(lastDeletedTransfer) {
+        if (lastDeletedTransfer == null) return@LaunchedEffect
+        val result =
+            snackbarHostState.showSnackbar(transferDeletedMessage, undoLabel, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.onUndoDeleteTransfer()
+        } else {
+            viewModel.onUndoTransferDismissed()
+        }
     }
     LaunchedEffect(backupText) {
         if (backupText == null) return@LaunchedEffect
@@ -117,6 +130,7 @@ fun LedgerRoute(
         onNextMonth = viewModel::onNextMonth,
         onBudgets = onBudgetsClick,
         onWallets = onWalletsClick,
+        onDeleteTransfer = viewModel::onDeleteTransfer,
         onExport = { exportLauncher.launch(backupViewModel.fileName()) },
         // Some file managers label .json files as text or octet-stream.
         onImport = { importLauncher.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) }
@@ -147,7 +161,8 @@ fun LedgerScreen(
     onExport: () -> Unit = {},
     onImport: () -> Unit = {},
     onBudgets: () -> Unit = {},
-    onWallets: () -> Unit = {}
+    onWallets: () -> Unit = {},
+    onDeleteTransfer: (Transfer) -> Unit = {}
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -188,7 +203,14 @@ fun LedgerScreen(
                 CircularProgressIndicator()
             }
 
-            is LedgerUiState.Success -> LedgerContent(uiState, onDelete, onEdit, onWallets, Modifier.padding(padding))
+            is LedgerUiState.Success -> LedgerContent(
+                state = uiState,
+                onDelete = onDelete,
+                onEdit = onEdit,
+                onWallets = onWallets,
+                onDeleteTransfer = onDeleteTransfer,
+                modifier = Modifier.padding(padding)
+            )
         }
     }
 
@@ -254,6 +276,7 @@ private fun LedgerContent(
     onDelete: (Transaction) -> Unit,
     onEdit: (Transaction) -> Unit,
     onWallets: () -> Unit,
+    onDeleteTransfer: (Transfer) -> Unit,
     modifier: Modifier
 ) {
     LazyColumn(
@@ -291,6 +314,13 @@ private fun LedgerContent(
         items(state.items, key = { it.id }) { transaction ->
             TransactionRow(transaction, onDelete, onEdit)
             HorizontalDivider()
+        }
+        if (state.transfers.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.ledger_transfers)) }
+            items(state.transfers, key = { "transfer-${it.transfer.id}" }) { row ->
+                TransferRowItem(row, onDeleteTransfer)
+                HorizontalDivider()
+            }
         }
     }
 }
@@ -423,6 +453,7 @@ object LedgerTestTags {
     const val CATEGORY_TOTAL = "category_total"
     const val BUDGET = "budget"
     const val WALLETS_TOTAL = "wallets_total"
+    const val TRANSFER = "transfer"
 
     fun wallet(id: String) = "wallet_$id"
 }

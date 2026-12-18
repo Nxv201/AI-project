@@ -205,4 +205,11 @@
     <string name="wallet_type_bank">Ngân hàng</string>
     <string name="wallet_type_e_wallet">Ví điện tử</string>
     <string name="wallet_type_other">Khác</string>
+    <string name="transfer_title">Chuyển tiền giữa các ví</string>
+    <string name="transfer_from">Từ ví</string>
+    <string name="transfer_to">Đến ví</string>
+    <string name="transfer_wallet_error">Chọn hai ví khác nhau</string>
+    <string name="ledger_transfers">Chuyển giữa các ví</string>
+    <string name="ledger_transfer_row">%1$s → %2$s</string>
+    <string name="ledger_transfer_deleted">Đã xoá lần chuyển tiền</string>
 </resources>

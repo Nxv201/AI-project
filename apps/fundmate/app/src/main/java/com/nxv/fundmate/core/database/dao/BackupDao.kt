@@ -17,6 +17,7 @@ import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.SavingsGoalEntity
 import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
 
 /** Whole-table reads and writes for backup export and import. Call the writes inside one transaction. */
@@ -43,6 +44,9 @@ interface BackupDao {
 
     @Query("SELECT * FROM wallets ORDER BY sortOrder, createdAt, id")
     suspend fun wallets(): List<WalletEntity>
+
+    @Query("SELECT * FROM transfers ORDER BY epochDay, createdAt, id")
+    suspend fun transfers(): List<TransferEntity>
 
     @Query("SELECT * FROM transactions ORDER BY epochDay, createdAt, id")
     suspend fun transactions(): List<TransactionEntity>
@@ -87,6 +91,9 @@ interface BackupDao {
     suspend fun insertWallets(items: List<WalletEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertTransfers(items: List<TransferEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTransactions(items: List<TransactionEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -113,6 +120,9 @@ interface BackupDao {
 
     @Query("DELETE FROM wallets")
     suspend fun clearWallets()
+
+    @Query("DELETE FROM transfers")
+    suspend fun clearTransfers()
 
     @Query("DELETE FROM guest_payments")
     suspend fun clearGuestPayments()
