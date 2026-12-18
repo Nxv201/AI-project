@@ -29,7 +29,8 @@ class BackupRepository @Inject constructor(
                 debts = dao.debts(),
                 debtPayments = dao.debtPayments(),
                 savingsGoals = dao.savingsGoals(),
-                savingsMoves = dao.savingsMoves()
+                savingsMoves = dao.savingsMoves(),
+                wallets = dao.wallets()
             )
         }
         return BackupSerializer.encode(data, exportedAt = timeProvider.nowMillis())
@@ -53,6 +54,7 @@ class BackupRepository @Inject constructor(
                 dao.insertGroupExpenses(data.groupExpenses)
                 dao.insertExpenseShares(data.expenseShares)
                 dao.insertGuestPayments(data.guestPayments)
+                dao.insertWallets(data.wallets)
                 dao.insertTransactions(data.transactions)
                 dao.insertDebts(data.debts)
                 dao.insertDebtPayments(data.debtPayments)
@@ -71,6 +73,7 @@ class BackupRepository @Inject constructor(
         dao.clearDebtPayments()
         dao.clearDebts()
         dao.clearTransactions()
+        dao.clearWallets()
         dao.clearGuestPayments()
         dao.clearExpenseShares()
         dao.clearGroupExpenses()

@@ -11,7 +11,8 @@ data class Transaction(
     val note: String,
     val date: LocalDate,
     val createdAt: Long,
-    val sourceContributionId: String? = null
+    val sourceContributionId: String? = null,
+    val walletId: String = Wallet.DEFAULT_ID
 ) {
     /** Entries created from a group contribution can only be removed from the group side. */
     val isLinkedToGroup: Boolean get() = sourceContributionId != null
@@ -23,5 +24,6 @@ data class NewTransaction(
     val amount: Long,
     val category: Category,
     val note: String,
-    val date: LocalDate
+    val date: LocalDate,
+    val walletId: String = Wallet.DEFAULT_ID
 )

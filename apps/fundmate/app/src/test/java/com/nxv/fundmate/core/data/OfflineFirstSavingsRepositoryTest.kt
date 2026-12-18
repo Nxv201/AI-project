@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.testing.FakeTimeProvider
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -22,6 +23,7 @@ class OfflineFirstSavingsRepositoryTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FundMateDatabase::class.java)
+            .addCallback(SEED_DEFAULT_WALLET)
             .allowMainThreadQueries()
             .build()
         repository = OfflineFirstSavingsRepository(db, db.savingsDao(), FakeTimeProvider(LocalDate.of(2026, 12, 17)))

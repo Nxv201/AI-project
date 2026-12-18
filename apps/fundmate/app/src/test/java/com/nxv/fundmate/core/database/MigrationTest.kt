@@ -5,6 +5,8 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nxv.fundmate.core.database.entity.WalletSum
+import com.nxv.fundmate.core.model.Wallet
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -62,7 +64,7 @@ class MigrationTest {
             ApplicationProvider.getApplicationContext(),
             FundMateDatabase::class.java,
             dbName
-        ).allowMainThreadQueries().build()
+        ).addMigrations(MIGRATION_7_8).allowMainThreadQueries().build()
         try {
             val rows = database.transactionDao().observeBetween(day, day).first()
             assertEquals(listOf("a"), rows.map { it.id })
@@ -185,6 +187,65 @@ class MigrationTest {
                 cursor.moveToFirst()
                 assertEquals(0, cursor.getInt(0))
             }
+        }
+    }
+
+    /** AC17: after updating, old entries are all in "Tiền mặt" and the month's totals are unchanged. */
+    @Test fun ac17_migrate7To8_putsEntriesIntoCashWallet() {
+        helper.createDatabase(dbName, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('a', 'EXPENSE', 50000, 'FOOD', 'Phở', $day, NULL, 1, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('b', 'INCOME', 100000, 'SALARY', '', $day, NULL, 2, 2)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 8, true, MIGRATION_7_8).use { db ->
+            db.query("SELECT id, name, type, initialBalance, archived FROM wallets").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals(Wallet.DEFAULT_ID, cursor.getString(0))
+                assertEquals(Wallet.DEFAULT_NAME, cursor.getString(1))
+                assertEquals("CASH", cursor.getString(2))
+                assertEquals(0L, cursor.getLong(3))
+                assertEquals(0, cursor.getInt(4))
+            }
+            db.query("SELECT id, walletId, note FROM transactions ORDER BY id").use { cursor ->
+                val rows = buildList {
+                    while (cursor.moveToNext()) {
+                        add(
+                            Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2))
+                        )
+                    }
+                }
+                assertEquals(
+                    listOf(Triple("a", Wallet.DEFAULT_ID, "Phở"), Triple("b", Wallet.DEFAULT_ID, "")),
+                    rows
+                )
+            }
+        }
+    }
+
+    @Test fun roomOpensDatabaseFromVersion7_withWalletBalance() = runTest {
+        helper.createDatabase(dbName, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "createdAt, updatedAt) VALUES ('a', 'EXPENSE', 50000, 'FOOD', '', $day, NULL, 1, 1)"
+            )
+        }
+        val database = Room.databaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            FundMateDatabase::class.java,
+            dbName
+        ).addMigrations(MIGRATION_7_8).addCallback(SEED_DEFAULT_WALLET).allowMainThreadQueries().build()
+        try {
+            val sums = database.walletDao().observeSums().first()
+            assertEquals(listOf(WalletSum(Wallet.DEFAULT_ID, -50_000)), sums)
+        } finally {
+            database.close()
         }
     }
 }

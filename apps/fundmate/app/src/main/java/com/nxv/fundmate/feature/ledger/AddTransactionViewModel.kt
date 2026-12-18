@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
+import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 class AddTransactionViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
+    private val walletRepository: WalletRepository,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -40,8 +42,18 @@ class AddTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             repository.observeCategories().collect { all -> _uiState.update { it.copy(allCategories = all) } }
         }
+        viewModelScope.launch {
+            walletRepository.observeBalances().collect { balances ->
+                _uiState.update { state -> state.copy(allWallets = balances.map { it.wallet }) }
+            }
+        }
         if (editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true) {
             viewModelScope.launch { load(editingId) }
+        } else if (_uiState.value.walletId == null) {
+            viewModelScope.launch {
+                val id = walletRepository.defaultWalletId()
+                edit { if (it.walletId == null) it.copy(walletId = id) else it }
+            }
         }
     }
 
@@ -67,20 +79,25 @@ class AddTransactionViewModel @Inject constructor(
         }
     }
 
+    fun onWalletChange(walletId: String) = edit { state ->
+        if (state.wallets.any { it.id == walletId }) state.copy(walletId = walletId) else state
+    }
+
     fun onNoteChange(note: String) = edit { it.copy(note = note.take(MAX_NOTE_LENGTH)) }
 
     fun onDateChange(date: LocalDate) = edit { it.copy(date = minOf(date, today)) }
 
     fun onSave() {
         val state = _uiState.value
-        if (state.isSaving || state.saved || state.isLoading) return
+        val walletId = state.walletId
+        if (state.isBusy || walletId == null) return
         if (state.amount <= 0) {
             _uiState.update { it.copy(showAmountError = true) }
             return
         }
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            val input = NewTransaction(state.type, state.amount, state.category, state.note, state.date)
+            val input = NewTransaction(state.type, state.amount, state.category, state.note, state.date, walletId)
             if (editingId == null) repository.add(input) else repository.update(editingId, input)
             _uiState.update { it.copy(isSaving = false, saved = true) }
         }
@@ -101,6 +118,7 @@ class AddTransactionViewModel @Inject constructor(
                 categoryId = transaction.category.id,
                 note = transaction.note,
                 date = transaction.date,
+                walletId = transaction.walletId,
                 isLoading = false
             )
         }
@@ -118,6 +136,7 @@ class AddTransactionViewModel @Inject constructor(
             amountText = savedStateHandle[KEY_AMOUNT] ?: "",
             categoryId = savedStateHandle[KEY_CATEGORY] ?: Category.defaultFor(type).id,
             note = savedStateHandle[KEY_NOTE] ?: "",
+            walletId = savedStateHandle[KEY_WALLET],
             date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: today,
             maxDate = today,
             isEditing = editingId != null,
@@ -131,6 +150,7 @@ class AddTransactionViewModel @Inject constructor(
         savedStateHandle[KEY_CATEGORY] = state.categoryId
         savedStateHandle[KEY_NOTE] = state.note
         savedStateHandle[KEY_DATE] = state.date.toEpochDay()
+        savedStateHandle[KEY_WALLET] = state.walletId
     }
 
     companion object {
@@ -145,5 +165,6 @@ class AddTransactionViewModel @Inject constructor(
         private const val KEY_CATEGORY = "category"
         private const val KEY_NOTE = "note"
         private const val KEY_DATE = "date"
+        private const val KEY_WALLET = "wallet"
     }
 }

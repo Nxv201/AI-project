@@ -13,10 +13,13 @@ import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.SavingsGoalEntity
 import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.database.entity.WalletEntity
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -35,7 +38,8 @@ data class BackupData(
     val debts: List<DebtEntity> = emptyList(),
     val debtPayments: List<DebtPaymentEntity> = emptyList(),
     val savingsGoals: List<SavingsGoalEntity> = emptyList(),
-    val savingsMoves: List<SavingsMoveEntity> = emptyList()
+    val savingsMoves: List<SavingsMoveEntity> = emptyList(),
+    val wallets: List<WalletEntity> = emptyList()
 )
 
 /** The file is not a FundMate backup this version can read. Nothing was changed. */
@@ -44,18 +48,20 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
 /**
  * Backup file format: one JSON object with `app`, `formatVersion` and one array per table.
  * Version 1 (release 1) has no `budgets`; version 2 adds them; version 3 adds `debts` and
- * `debtPayments`; version 4 adds `savingsGoals` and `savingsMoves`. All can be read; missing
- * tables come back empty.
+ * `debtPayments`; version 4 adds `savingsGoals` and `savingsMoves`; version 5 adds `wallets` and a
+ * `walletId` on every entry. All can be read; missing tables come back empty, and a file older than
+ * version 5 gets the "Tiền mặt" wallet holding all its entries.
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 4
+    const val FORMAT_VERSION = 5
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
     private const val SAVINGS_VERSION = 4
+    private const val WALLETS_VERSION = 5
     private const val INDENT = 2
 
     fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
@@ -75,6 +81,7 @@ object BackupSerializer {
         .put("debtPayments", data.debtPayments.toJson { it.toJson() })
         .put("savingsGoals", data.savingsGoals.toJson { it.toJson() })
         .put("savingsMoves", data.savingsMoves.toJson { it.toJson() })
+        .put("wallets", data.wallets.toJson { it.toJson() })
         .toString(INDENT)
 
     fun decode(text: String): BackupData {
@@ -85,7 +92,7 @@ object BackupSerializer {
             if (version !in FIRST_VERSION..FORMAT_VERSION) invalid("Unsupported format version $version")
             BackupData(
                 categories = root.list("categories") { it.toCategory() },
-                transactions = root.list("transactions") { it.toTransaction() },
+                transactions = root.list("transactions") { it.toTransaction(version) },
                 groups = root.list("groups") { it.toGroup() },
                 members = root.list("members") { it.toMember() },
                 contributions = root.list("contributions") { it.toContribution() },
@@ -96,7 +103,12 @@ object BackupSerializer {
                 debts = root.listSince(version, DEBTS_VERSION, "debts") { it.toDebt() },
                 debtPayments = root.listSince(version, DEBTS_VERSION, "debtPayments") { it.toDebtPayment() },
                 savingsGoals = root.listSince(version, SAVINGS_VERSION, "savingsGoals") { it.toSavingsGoal() },
-                savingsMoves = root.listSince(version, SAVINGS_VERSION, "savingsMoves") { it.toSavingsMove() }
+                savingsMoves = root.listSince(version, SAVINGS_VERSION, "savingsMoves") { it.toSavingsMove() },
+                wallets = if (version < WALLETS_VERSION) {
+                    listOf(defaultWallet())
+                } else {
+                    root.list("wallets") { it.toWallet() }
+                }
             )
         } catch (e: JSONException) {
             invalid("Malformed backup: ${e.message}", e)
@@ -104,8 +116,29 @@ object BackupSerializer {
             invalid("Invalid value: ${e.message}", e)
         }
         checkCategories(data)
+        checkWallets(data)
         return data
     }
+
+    private fun checkWallets(data: BackupData) {
+        if (data.wallets.none { !it.archived }) invalid("No wallet that is not archived")
+        val ids = data.wallets.map { it.id }.toSet()
+        data.transactions.forEach {
+            if (it.walletId !in ids) invalid("Entry ${it.id} has unknown wallet ${it.walletId}")
+        }
+    }
+
+    private fun defaultWallet() = WalletEntity(
+        id = Wallet.DEFAULT_ID,
+        name = Wallet.DEFAULT_NAME,
+        type = WalletType.CASH.name,
+        initialBalance = 0,
+        excludeFromTotal = false,
+        archived = false,
+        sortOrder = 0,
+        createdAt = 0,
+        updatedAt = 0
+    )
 
     private fun checkCategories(data: BackupData) {
         val types = DefaultCategory.entries.associate { it.name to it.type.name } +
@@ -210,9 +243,9 @@ object BackupSerializer {
     private fun TransactionEntity.toJson() = JSONObject()
         .put("id", id).put("type", type).put("amount", amount).put("category", category).put("note", note)
         .put("epochDay", epochDay).put("sourceContributionId", sourceContributionId ?: JSONObject.NULL)
-        .put("createdAt", createdAt).put("updatedAt", updatedAt)
+        .put("walletId", walletId).put("createdAt", createdAt).put("updatedAt", updatedAt)
 
-    private fun JSONObject.toTransaction() = TransactionEntity(
+    private fun JSONObject.toTransaction(version: Int) = TransactionEntity(
         id = getString("id"),
         type = transactionType(getString("type")),
         amount = amount("amount"),
@@ -220,6 +253,7 @@ object BackupSerializer {
         note = getString("note"),
         epochDay = getLong("epochDay"),
         sourceContributionId = nullableString("sourceContributionId"),
+        walletId = if (version < WALLETS_VERSION) Wallet.DEFAULT_ID else getString("walletId"),
         createdAt = getLong("createdAt"),
         updatedAt = getLong("updatedAt")
     )
@@ -288,4 +322,21 @@ object BackupSerializer {
 
     private fun JSONObject.toGuestPayment() =
         GuestPaymentEntity(getString("expenseId"), getInt("position"), getString("name"), amount("amount"))
+
+    private fun WalletEntity.toJson() = JSONObject()
+        .put("id", id).put("name", name).put("type", type).put("initialBalance", initialBalance)
+        .put("excludeFromTotal", excludeFromTotal).put("archived", archived).put("sortOrder", sortOrder)
+        .put("createdAt", createdAt).put("updatedAt", updatedAt)
+
+    private fun JSONObject.toWallet() = WalletEntity(
+        id = getString("id"),
+        name = getString("name").also { require(it.isNotBlank()) { "Wallet name is blank" } },
+        type = WalletType.valueOf(getString("type")).name,
+        initialBalance = getLong("initialBalance"),
+        excludeFromTotal = getBoolean("excludeFromTotal"),
+        archived = getBoolean("archived"),
+        sortOrder = getInt("sortOrder"),
+        createdAt = getLong("createdAt"),
+        updatedAt = getLong("updatedAt")
+    )
 }

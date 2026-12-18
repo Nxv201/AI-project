@@ -6,6 +6,7 @@ import com.nxv.fundmate.core.database.dao.ContributionDao
 import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.dao.defaultWalletId
 import com.nxv.fundmate.core.database.entity.ContributionEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupEntity
@@ -121,6 +122,7 @@ class OfflineFirstGroupRepository @Inject constructor(
                         note = "Đóng quỹ ${group.name}",
                         epochDay = input.date.toEpochDay(),
                         sourceContributionId = id,
+                        walletId = database.walletDao().defaultWalletId(),
                         createdAt = now,
                         updatedAt = now
                     )

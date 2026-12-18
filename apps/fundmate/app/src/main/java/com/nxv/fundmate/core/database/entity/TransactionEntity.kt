@@ -14,11 +14,19 @@ import androidx.room.PrimaryKey
             parentColumns = ["id"],
             childColumns = ["sourceContributionId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        // A wallet with entries cannot be deleted, only archived.
+        ForeignKey(
+            entity = WalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["walletId"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index("epochDay"),
-        Index(value = ["sourceContributionId"], unique = true)
+        Index(value = ["sourceContributionId"], unique = true),
+        Index("walletId")
     ]
 )
 data class TransactionEntity(
@@ -32,6 +40,8 @@ data class TransactionEntity(
     val epochDay: Long,
     /** Set when this entry was created from a group contribution. */
     val sourceContributionId: String?,
+    /** The wallet the money came from or went into: a `wallets.id`. */
+    val walletId: String,
     val createdAt: Long,
     val updatedAt: Long
 )

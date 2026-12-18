@@ -12,6 +12,7 @@ import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
 import com.nxv.fundmate.core.database.dao.SavingsDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.dao.WalletDao
 import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.ContributionEntity
@@ -25,12 +26,14 @@ import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.SavingsGoalEntity
 import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.database.entity.WalletEntity
 
 /**
  * v1: personal ledger. v2: groups, members, contributions, group expenses and shares, plus the
  * foreign key from a personal entry to the contribution that created it. v3: guest payments.
  * v4: categories the user added. v5: monthly budgets per expense category.
  * v6: personal debts and their repayments. v7: savings goals and money moved in or out.
+ * v8: wallets; every personal entry belongs to one ([MIGRATION_7_8] moves old entries to "Tiền mặt").
  */
 @Database(
     entities = [
@@ -46,9 +49,10 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
         DebtEntity::class,
         DebtPaymentEntity::class,
         SavingsGoalEntity::class,
-        SavingsMoveEntity::class
+        SavingsMoveEntity::class,
+        WalletEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -77,6 +81,8 @@ abstract class FundMateDatabase : RoomDatabase() {
     abstract fun debtDao(): DebtDao
 
     abstract fun savingsDao(): SavingsDao
+
+    abstract fun walletDao(): WalletDao
 
     companion object {
         const val NAME = "fundmate.db"

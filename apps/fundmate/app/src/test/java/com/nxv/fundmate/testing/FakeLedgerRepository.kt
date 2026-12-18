@@ -34,7 +34,16 @@ class FakeLedgerRepository : LedgerRepository {
         added += input
         val id = "id${nextId++}"
         items.update {
-            it + Transaction(id, input.type, input.amount, input.category, input.note, input.date, nextId.toLong())
+            it + Transaction(
+                id,
+                input.type,
+                input.amount,
+                input.category,
+                input.note,
+                input.date,
+                nextId.toLong(),
+                walletId = input.walletId
+            )
         }
         return id
     }
@@ -49,7 +58,8 @@ class FakeLedgerRepository : LedgerRepository {
                         amount = input.amount,
                         category = input.category,
                         note = input.note,
-                        date = input.date
+                        date = input.date,
+                        walletId = input.walletId
                     )
                 } else {
                     it

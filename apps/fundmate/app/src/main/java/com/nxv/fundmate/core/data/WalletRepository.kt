@@ -1,0 +1,120 @@
+package com.nxv.fundmate.core.data
+
+import androidx.room.withTransaction
+import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.dao.WalletDao
+import com.nxv.fundmate.core.database.dao.defaultWalletId
+import com.nxv.fundmate.core.database.entity.WalletEntity
+import com.nxv.fundmate.core.model.NewWallet
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletBalance
+import com.nxv.fundmate.core.model.WalletRuleException
+import com.nxv.fundmate.core.model.WalletRuleException.Reason
+import com.nxv.fundmate.core.model.WalletType
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+interface WalletRepository {
+    /** Every wallet, archived ones included, in display order, with what each holds now. */
+    fun observeBalances(): Flow<List<WalletBalance>>
+
+    /** Adds a wallet at the end of the list and returns its id. Throws [WalletRuleException] on a taken name. */
+    suspend fun add(input: NewWallet): String
+
+    /** Changes name, type, initial balance and "exclude from total". Throws [WalletRuleException] on a taken name. */
+    suspend fun update(id: String, input: NewWallet)
+
+    /** Archives or brings back a wallet. The last wallet that is not archived cannot be archived. */
+    suspend fun setArchived(id: String, archived: Boolean)
+
+    /** Deletes a wallet without entries. Throws [WalletRuleException] if it has entries or is the last one. */
+    suspend fun delete(id: String)
+
+    /** The wallet a new entry starts in: the one used last, if not archived, else the first. */
+    suspend fun defaultWalletId(): String
+}
+
+class OfflineFirstWalletRepository @Inject constructor(
+    private val database: FundMateDatabase,
+    private val dao: WalletDao,
+    private val timeProvider: TimeProvider
+) : WalletRepository {
+
+    override fun observeBalances(): Flow<List<WalletBalance>> = combine(dao.observeAll(), dao.observeSums()) {
+            wallets,
+            sums
+        ->
+        val totals = sums.associate { it.walletId to it.total }
+        wallets.map { WalletBalance(it.toModel(), it.initialBalance + (totals[it.id] ?: 0L)) }
+    }
+
+    override suspend fun add(input: NewWallet): String = database.withTransaction {
+        val name = validName(input.name, exceptId = null)
+        val now = timeProvider.nowMillis()
+        val id = UUID.randomUUID().toString()
+        dao.insert(
+            WalletEntity(
+                id = id,
+                name = name,
+                type = input.type.name,
+                initialBalance = input.initialBalance,
+                excludeFromTotal = input.excludeFromTotal,
+                archived = false,
+                sortOrder = dao.maxSortOrder() + 1,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        id
+    }
+
+    override suspend fun update(id: String, input: NewWallet) = database.withTransaction {
+        val existing = requireNotNull(dao.getById(id)) { "No wallet $id" }
+        dao.update(
+            existing.copy(
+                name = validName(input.name, exceptId = id),
+                type = input.type.name,
+                initialBalance = input.initialBalance,
+                excludeFromTotal = input.excludeFromTotal,
+                updatedAt = timeProvider.nowMillis()
+            )
+        )
+    }
+
+    override suspend fun setArchived(id: String, archived: Boolean) = database.withTransaction {
+        val existing = requireNotNull(dao.getById(id)) { "No wallet $id" }
+        if (existing.archived == archived) return@withTransaction
+        if (archived && dao.countActive() <= 1) throw WalletRuleException(Reason.LAST_WALLET)
+        dao.update(existing.copy(archived = archived, updatedAt = timeProvider.nowMillis()))
+    }
+
+    override suspend fun delete(id: String) = database.withTransaction {
+        val existing = dao.getById(id) ?: return@withTransaction
+        if (dao.countEntries(id) > 0) throw WalletRuleException(Reason.HAS_ENTRIES)
+        if (!existing.archived && dao.countActive() <= 1) throw WalletRuleException(Reason.LAST_WALLET)
+        dao.delete(id)
+    }
+
+    override suspend fun defaultWalletId(): String = dao.defaultWalletId()
+
+    private suspend fun validName(name: String, exceptId: String?): String {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty() && trimmed.length <= Wallet.MAX_NAME_LENGTH) { "Invalid name" }
+        val taken = dao.getAll().any { it.id != exceptId && it.name.equals(trimmed, ignoreCase = true) }
+        if (taken) throw WalletRuleException(Reason.NAME_TAKEN)
+        return trimmed
+    }
+}
+
+private fun WalletEntity.toModel() = Wallet(
+    id = id,
+    name = name,
+    type = WalletType.valueOf(type),
+    initialBalance = initialBalance,
+    excludeFromTotal = excludeFromTotal,
+    archived = archived,
+    sortOrder = sortOrder,
+    createdAt = createdAt
+)

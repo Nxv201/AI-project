@@ -15,6 +15,8 @@ sealed interface LedgerUiState {
         /** False on the current month: the ledger does not go into the future. */
         val canGoNext: Boolean = false,
         /** Every budget with this month's spending, including categories with nothing spent. */
-        val budgets: List<BudgetStatus> = emptyList()
+        val budgets: List<BudgetStatus> = emptyList(),
+        /** "Tổng các ví": what the wallets that count in the total hold now. */
+        val walletsTotal: Long = 0
     ) : LedgerUiState
 }
