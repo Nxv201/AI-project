@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.feature.budget.BudgetRoute
 import com.nxv.fundmate.feature.debts.AddDebtRoute as AddDebtScreenRoute
 import com.nxv.fundmate.feature.debts.DebtsRoute as DebtsScreenRoute
@@ -26,7 +27,8 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
                 onAddClick = { navController.navigate(AddTransactionRoute) },
                 onEditClick = { navController.navigate(EditTransactionRoute(it)) },
                 onBudgetsClick = { navController.navigate(BudgetsRoute) },
-                onWalletsClick = { navController.navigate(WalletsRoute) }
+                onWalletsClick = { navController.navigate(WalletsRoute()) },
+                onAdjustCashClick = { navController.navigate(WalletsRoute(adjustWalletId = Wallet.DEFAULT_ID)) }
             )
         }
         composable<WalletsRoute> {

@@ -66,6 +66,9 @@ class OfflineFirstLedgerRepository @Inject constructor(
         validate(input)
         val existing = requireNotNull(dao.getById(id)) { "No entry $id" }
         check(existing.sourceContributionId == null) { "Linked entries are edited from the group" }
+        check(!Category(existing.category, TransactionType.valueOf(existing.type)).isAdjustment) {
+            "Balance adjustments cannot be edited"
+        }
         // An entry may stay in its archived wallet, but cannot be moved into another archived one.
         if (input.walletId != existing.walletId) requireActiveWallet(input.walletId)
         dao.upsert(
@@ -136,7 +139,7 @@ class OfflineFirstLedgerRepository @Inject constructor(
 }
 
 private fun categoriesById(custom: List<CategoryEntity>): Map<String, Category> =
-    (Category.defaults + custom.map { it.toModel() }).associateBy { it.id }
+    (Category.builtIn + custom.map { it.toModel() }).associateBy { it.id }
 
 private fun CategoryEntity.toModel() = Category(id, TransactionType.valueOf(type), name)
 

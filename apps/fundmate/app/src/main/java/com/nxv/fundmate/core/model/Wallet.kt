@@ -16,7 +16,9 @@ data class Wallet(
     val excludeFromTotal: Boolean = false,
     val archived: Boolean = false,
     val sortOrder: Int = 0,
-    val createdAt: Long = 0
+    val createdAt: Long = 0,
+    /** True for "Tiền mặt" until its balance was checked once (edited, adjusted, or the hint dismissed). */
+    val needsBalanceCheck: Boolean = false
 ) {
     companion object {
         /** The wallet every entry from before wallets existed was moved into. */

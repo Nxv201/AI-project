@@ -2,6 +2,7 @@ package com.nxv.fundmate.core.model
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MonthSummaryTest {
@@ -61,5 +62,25 @@ class MonthSummaryTest {
             ),
             totals
         )
+    }
+
+    @Test fun balanceAdjustments_areLeftOut() {
+        val day = LocalDate.of(2026, 12, 18)
+        val items = listOf(
+            Transaction("a", TransactionType.EXPENSE, 50_000, Category.FOOD, "", day, 1),
+            Transaction("b", TransactionType.EXPENSE, 20_000, Category.ADJUSTMENT_OUT, "", day, 2),
+            Transaction("c", TransactionType.INCOME, 30_000, Category.ADJUSTMENT_IN, "", day, 3)
+        )
+
+        val summary = MonthSummary.from(items)
+
+        assertEquals(0L, summary.income)
+        assertEquals(50_000L, summary.expense)
+        assertEquals(listOf(CategoryTotal(Category.FOOD, 50_000)), summary.expenseByCategory)
+    }
+
+    @Test fun adjustmentCategories_areNotPickable() {
+        assertTrue(Category.defaults.none { it.isAdjustment })
+        assertTrue(Category.ADJUSTMENT_IN in Category.builtIn && Category.ADJUSTMENT_OUT in Category.builtIn)
     }
 }

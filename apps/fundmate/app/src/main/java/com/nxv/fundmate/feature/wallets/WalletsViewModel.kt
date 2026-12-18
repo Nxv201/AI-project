@@ -62,6 +62,16 @@ data class TransferDraft(
     val isValid: Boolean get() = fromWalletId != null && toWalletId != null && fromWalletId != toWalletId && amount > 0
 }
 
+/** "Điều chỉnh số dư": the balance the wallet really holds. */
+data class AdjustDraft(
+    val walletId: String,
+    /** Digits only, without the sign. */
+    val balanceDigits: String = "",
+    val negative: Boolean = false
+) {
+    val actualBalance: Long get() = (balanceDigits.toLongOrNull() ?: 0L).let { if (negative) -it else it }
+}
+
 data class WalletsUiState(
     val isLoading: Boolean = true,
     val active: List<WalletBalance> = emptyList(),
@@ -69,8 +79,12 @@ data class WalletsUiState(
     val total: Long = 0,
     val editor: WalletEditor? = null,
     val transfer: TransferDraft? = null,
+    val adjust: AdjustDraft? = null,
     val today: LocalDate = LocalDate.MIN
-)
+) {
+    /** The wallet being adjusted and what the app says it holds. */
+    val adjusting: WalletBalance? get() = adjust?.let { draft -> active.find { it.wallet.id == draft.walletId } }
+}
 
 /** Wallets screen: the list with balances, and one dialog to add, edit, archive or delete a wallet. */
 @HiltViewModel
@@ -84,9 +98,10 @@ class WalletsViewModel @Inject constructor(
     private val today = timeProvider.today()
     private val editor = MutableStateFlow(restore())
     private val transfer = MutableStateFlow(restoreTransfer())
+    private val adjust = MutableStateFlow(restoreAdjust())
 
     val uiState: StateFlow<WalletsUiState> =
-        combine(repository.observeBalances(), editor, transfer) { balances, editor, transfer ->
+        combine(repository.observeBalances(), editor, transfer, adjust) { balances, editor, transfer, adjust ->
             WalletsUiState(
                 isLoading = false,
                 active = balances.filterNot { it.wallet.archived },
@@ -94,6 +109,7 @@ class WalletsViewModel @Inject constructor(
                 total = WalletBalance.total(balances),
                 editor = editor,
                 transfer = transfer,
+                adjust = adjust,
                 today = today
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, WalletsUiState(today = today))
@@ -197,6 +213,58 @@ class WalletsViewModel @Inject constructor(
 
     fun onTransferDismiss() = setTransfer(null)
 
+    /** Opens "Điều chỉnh số dư" for the wallet in the edit dialog. */
+    fun onAdjustClick() {
+        val id = editor.value?.walletId ?: return
+        set(null)
+        setAdjust(AdjustDraft(id))
+    }
+
+    fun onAdjustBalanceChange(text: String) = changeAdjust {
+        it.copy(balanceDigits = text.filter(Char::isDigit).trimStart('0').take(MAX_AMOUNT_DIGITS))
+    }
+
+    fun onAdjustNegativeChange(negative: Boolean) = changeAdjust { it.copy(negative = negative) }
+
+    fun onAdjustSave() {
+        val draft = adjust.value ?: return
+        viewModelScope.launch {
+            repository.adjustBalance(draft.walletId, draft.actualBalance)
+            setAdjust(null)
+        }
+    }
+
+    fun onAdjustDismiss() = setAdjust(null)
+
+    private fun changeAdjust(transform: (AdjustDraft) -> AdjustDraft) {
+        adjust.value?.let { setAdjust(transform(it)) }
+    }
+
+    private fun setAdjust(value: AdjustDraft?) {
+        adjust.update { value }
+        savedStateHandle[KEY_A_ID] = value?.walletId
+        savedStateHandle[KEY_A_BALANCE] = value?.balanceDigits
+        savedStateHandle[KEY_A_NEGATIVE] = value?.negative
+    }
+
+    /** The open dialog after process death, or the one the route asked for on first open. */
+    private fun restoreAdjust(): AdjustDraft? {
+        val fromRoute = if (savedStateHandle.get<Boolean>(KEY_A_ROUTE_USED) != true) {
+            savedStateHandle[KEY_A_ROUTE_USED] = true
+            savedStateHandle.get<String>(KEY_ROUTE_ADJUST)
+        } else {
+            null
+        }
+        val id = fromRoute ?: savedStateHandle.get<String>(KEY_A_ID)
+        return id?.let {
+            AdjustDraft(
+                walletId = it,
+                balanceDigits = if (fromRoute != null) "" else savedStateHandle[KEY_A_BALANCE] ?: "",
+                negative = fromRoute == null && (savedStateHandle.get<Boolean>(KEY_A_NEGATIVE) ?: false)
+            )
+        }
+    }
+
     /** Runs [block]; closes the dialog on success, shows the rule on [WalletRuleException]. */
     private fun act(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -276,6 +344,13 @@ class WalletsViewModel @Inject constructor(
         const val MAX_AMOUNT_DIGITS = 12
         const val MAX_NOTE_LENGTH = 200
         const val KEY_T_OPEN = "transferOpen"
+
+        /** Route property of `WalletsRoute`. */
+        const val KEY_ROUTE_ADJUST = "adjustWalletId"
+        const val KEY_A_ROUTE_USED = "adjustRouteUsed"
+        const val KEY_A_ID = "adjustId"
+        const val KEY_A_BALANCE = "adjustBalance"
+        const val KEY_A_NEGATIVE = "adjustNegative"
         const val KEY_T_FROM = "transferFrom"
         const val KEY_T_TO = "transferTo"
         const val KEY_T_AMOUNT = "transferAmount"

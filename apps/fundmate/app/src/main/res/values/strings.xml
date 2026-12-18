@@ -212,4 +212,11 @@
     <string name="ledger_transfers">Chuyển giữa các ví</string>
     <string name="ledger_transfer_row">%1$s → %2$s</string>
     <string name="ledger_transfer_deleted">Đã xoá lần chuyển tiền</string>
+    <string name="category_adjustment">Điều chỉnh số dư</string>
+    <string name="ledger_all_wallets">Tất cả ví</string>
+    <string name="ledger_balance_hint">Giao dịch cũ đã vào ví Tiền mặt. Số dư ví có khớp với tiền bạn đang có không?</string>
+    <string name="ledger_balance_hint_later">Để sau</string>
+    <string name="wallets_adjust">Điều chỉnh số dư</string>
+    <string name="wallets_adjust_actual">Số dư thực tế</string>
+    <string name="wallets_adjust_now">Số dư trên app: %1$s</string>
 </resources>

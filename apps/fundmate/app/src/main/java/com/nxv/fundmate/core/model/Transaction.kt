@@ -16,6 +16,9 @@ data class Transaction(
 ) {
     /** Entries created from a group contribution can only be removed from the group side. */
     val isLinkedToGroup: Boolean get() = sourceContributionId != null
+
+    /** Group-linked entries and balance adjustments are not edited in the entry form. */
+    val isEditable: Boolean get() = !isLinkedToGroup && !category.isAdjustment
 }
 
 /** Input for a new entry; ids and timestamps are assigned by the repository. */

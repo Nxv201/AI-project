@@ -4,8 +4,10 @@ import androidx.room.withTransaction
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.dao.WalletDao
 import com.nxv.fundmate.core.database.dao.defaultWalletId
+import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
+import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
 import com.nxv.fundmate.core.model.Transfer
@@ -18,6 +20,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -51,6 +54,15 @@ interface WalletRepository {
 
     /** Puts back a transfer removed by [deleteTransfer] (undo). */
     suspend fun restoreTransfer(transfer: Transfer)
+
+    /**
+     * Makes the wallet hold [actualBalance] by adding a "Điều chỉnh số dư" entry for the difference,
+     * dated today. Nothing is added when there is no difference. The wallet must not be archived.
+     */
+    suspend fun adjustBalance(walletId: String, actualBalance: Long)
+
+    /** The user has seen and dismissed the "check your cash balance" hint. */
+    suspend fun markBalanceChecked(walletId: String)
 }
 
 class OfflineFirstWalletRepository @Inject constructor(
@@ -116,6 +128,37 @@ class OfflineFirstWalletRepository @Inject constructor(
 
     override suspend fun defaultWalletId(): String = dao.defaultWalletId()
 
+    override suspend fun adjustBalance(walletId: String, actualBalance: Long) = database.withTransaction {
+        val wallet = requireNotNull(dao.getById(walletId)) { "No wallet $walletId" }
+        require(!wallet.archived) { "Wallet $walletId is archived" }
+        val current = wallet.initialBalance + dao.sumOf(walletId)
+        val difference = actualBalance - current
+        val now = timeProvider.nowMillis()
+        if (difference != 0L) {
+            val category = if (difference > 0) Category.ADJUSTMENT_IN else Category.ADJUSTMENT_OUT
+            database.transactionDao().upsert(
+                TransactionEntity(
+                    id = UUID.randomUUID().toString(),
+                    type = category.type.name,
+                    amount = abs(difference),
+                    category = category.id,
+                    note = "",
+                    epochDay = timeProvider.today().toEpochDay(),
+                    sourceContributionId = null,
+                    walletId = walletId,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+        dao.update(wallet.copy(updatedAt = now))
+    }
+
+    override suspend fun markBalanceChecked(walletId: String) = database.withTransaction {
+        val wallet = dao.getById(walletId) ?: return@withTransaction
+        dao.update(wallet.copy(updatedAt = timeProvider.nowMillis()))
+    }
+
     override fun observeTransfers(month: YearMonth): Flow<List<Transfer>> =
         database.transferDao().observeTransfersBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
             .map { list -> list.map { it.toModel() } }
@@ -176,7 +219,8 @@ private fun WalletEntity.toModel() = Wallet(
     excludeFromTotal = excludeFromTotal,
     archived = archived,
     sortOrder = sortOrder,
-    createdAt = createdAt
+    createdAt = createdAt,
+    needsBalanceCheck = id == Wallet.DEFAULT_ID && updatedAt == 0L
 )
 
 private fun TransferEntity.toModel() = Transfer(

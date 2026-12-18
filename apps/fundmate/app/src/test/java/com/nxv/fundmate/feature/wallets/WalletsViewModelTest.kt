@@ -157,4 +157,34 @@ class WalletsViewModelTest {
         assertEquals(50_000L, draft.amount)
         assertEquals(today, draft.date)
     }
+
+    /** AC23: the route can open "Điều chỉnh số dư" straight away; saving sets the real balance. */
+    @Test fun ac23_adjustFromRoute_setsActualBalance() {
+        repository.set(Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 500_000))
+        val handle = SavedStateHandle(mapOf("adjustWalletId" to Wallet.DEFAULT_ID))
+        val vm = viewModel(handle)
+        assertEquals(500_000L, vm.uiState.value.adjusting!!.balance)
+
+        vm.onAdjustBalanceChange("450.000")
+        vm.onAdjustSave()
+
+        assertEquals(listOf(Wallet.DEFAULT_ID to 450_000L), repository.adjustments)
+        assertNull(vm.uiState.value.adjust)
+        assertEquals(450_000L, vm.uiState.value.total)
+        // Coming back to the screen (same saved state) does not open the dialog again.
+        assertNull(viewModel(handle).uiState.value.adjust)
+    }
+
+    @Test fun adjustFromEditDialog_allowsNegativeBalance() {
+        val vm = viewModel()
+        vm.onSelect(repository.get(Wallet.DEFAULT_ID)!!)
+        vm.onAdjustClick()
+        assertNull(vm.uiState.value.editor)
+
+        vm.onAdjustBalanceChange("20000")
+        vm.onAdjustNegativeChange(true)
+        vm.onAdjustSave()
+
+        assertEquals(listOf(Wallet.DEFAULT_ID to -20_000L), repository.adjustments)
+    }
 }

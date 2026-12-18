@@ -13,10 +13,12 @@ data class MonthSummary(val income: Long, val expense: Long, val expenseByCatego
     companion object {
         val EMPTY = MonthSummary(0, 0)
 
+        /** Balance adjustments are left out: they fix a wallet's balance, they are not income or spending. */
         fun from(transactions: List<Transaction>): MonthSummary {
-            val expenses = transactions.filter { it.type == TransactionType.EXPENSE }
+            val counted = transactions.filterNot { it.category.isAdjustment }
+            val expenses = counted.filter { it.type == TransactionType.EXPENSE }
             return MonthSummary(
-                income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
+                income = counted.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
                 expense = expenses.sumOf { it.amount },
                 expenseByCategory = expenses.groupBy { it.category }
                     .map { (category, items) -> CategoryTotal(category, items.sumOf { it.amount }) }

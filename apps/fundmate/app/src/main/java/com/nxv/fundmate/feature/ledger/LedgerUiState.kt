@@ -4,6 +4,7 @@ import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.Transfer
+import com.nxv.fundmate.core.model.Wallet
 import java.time.YearMonth
 
 sealed interface LedgerUiState {
@@ -20,7 +21,15 @@ sealed interface LedgerUiState {
         /** "Tổng các ví": what the wallets that count in the total hold now. */
         val walletsTotal: Long = 0,
         /** The month's transfers between wallets, newest first. Not part of [summary]. */
-        val transfers: List<TransferRow> = emptyList()
+        val transfers: List<TransferRow> = emptyList(),
+        /** The wallet the list is narrowed to, or null for every wallet. */
+        val walletFilter: String? = null,
+        /** Wallets to filter by: those in use, plus the selected one. Empty when there is only one. */
+        val filterWallets: List<Wallet> = emptyList(),
+        /** Wallet name per id, shown on each entry when there is more than one wallet. */
+        val walletNames: Map<String, String> = emptyMap(),
+        /** "Is your cash balance right?": shown once while "Tiền mặt" is the only wallet. */
+        val showBalanceHint: Boolean = false
     ) : LedgerUiState
 }
 

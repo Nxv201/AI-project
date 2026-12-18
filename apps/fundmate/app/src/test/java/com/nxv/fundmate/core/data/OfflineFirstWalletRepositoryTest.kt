@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
+import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.MonthSummary
@@ -247,5 +248,77 @@ class OfflineFirstWalletRepositoryTest {
         wallets.restoreTransfer(transfer)
         assertEquals(600_000L, balanceOf(Wallet.DEFAULT_ID))
         assertEquals(listOf(transfer), wallets.observeTransfers(YearMonth.from(today)).first())
+    }
+
+    /** AC23: adjusting to the real balance adds one "Điều chỉnh số dư" entry, outside month totals and budgets. */
+    @Test fun ac23_adjustBalance_addsAdjustment_withoutTouchingMonthOrBudgets() = runTest {
+        wallets.update(Wallet.DEFAULT_ID, NewWallet(Wallet.DEFAULT_NAME, WalletType.CASH, 500_000))
+        ledger.setBudget(Category.FOOD, 1_000_000)
+        expense(100_000, Wallet.DEFAULT_ID)
+        val month = YearMonth.from(today)
+        val before = MonthSummary.from(ledger.observeMonth(month).first())
+
+        wallets.adjustBalance(Wallet.DEFAULT_ID, 350_000)
+
+        assertEquals(350_000L, balanceOf(Wallet.DEFAULT_ID))
+        val entries = ledger.observeMonth(month).first()
+        val adjustment = entries.single { it.category.isAdjustment }
+        assertEquals(Category.ADJUSTMENT_OUT, adjustment.category)
+        assertEquals(TransactionType.EXPENSE, adjustment.type)
+        assertEquals(50_000L, adjustment.amount)
+        assertEquals(today, adjustment.date)
+        assertEquals(before, MonthSummary.from(entries))
+        val food = BudgetStatus.of(ledger.observeBudgets().first(), MonthSummary.from(entries)).single()
+        assertEquals(100_000L, food.spent)
+    }
+
+    @Test fun adjustBalance_upwards_orWithNoDifference() = runTest {
+        wallets.adjustBalance(Wallet.DEFAULT_ID, 0)
+        assertTrue(ledger.observeMonth(YearMonth.from(today)).first().isEmpty())
+
+        wallets.adjustBalance(Wallet.DEFAULT_ID, 200_000)
+
+        val adjustment = ledger.observeMonth(YearMonth.from(today)).first().single()
+        assertEquals(Category.ADJUSTMENT_IN, adjustment.category)
+        assertEquals(200_000L, balanceOf(Wallet.DEFAULT_ID))
+    }
+
+    @Test fun adjustmentEntry_cannotBeEdited_butCanBeDeleted() = runTest {
+        wallets.adjustBalance(Wallet.DEFAULT_ID, -30_000)
+        val adjustment = ledger.observeMonth(YearMonth.from(today)).first().single()
+        assertFalse(adjustment.isEditable)
+
+        try {
+            ledger.update(adjustment.id, NewTransaction(TransactionType.EXPENSE, 1, Category.FOOD, "", today))
+            fail("Adjustment was edited")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().isNotEmpty())
+        }
+        ledger.delete(adjustment.id)
+        assertEquals(0L, balanceOf(Wallet.DEFAULT_ID))
+    }
+
+    @Test fun adjustingArchivedWallet_isRefused() = runTest {
+        val old = wallets.add(NewWallet("Ví cũ", WalletType.OTHER, 0))
+        wallets.setArchived(old, archived = true)
+
+        try {
+            wallets.adjustBalance(old, 10)
+            fail("Archived wallet adjusted")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("archived"))
+        }
+    }
+
+    @Test fun cashNeedsBalanceCheck_untilAdjustedOrDismissed() = runTest {
+        suspend fun needsCheck() = wallets.observeBalances().first().single { it.wallet.id == Wallet.DEFAULT_ID }
+            .wallet.needsBalanceCheck
+        assertTrue(needsCheck())
+
+        wallets.markBalanceChecked(Wallet.DEFAULT_ID)
+        assertFalse(needsCheck())
+
+        val bank = wallets.add(NewWallet("Bank", WalletType.BANK, 0))
+        assertFalse(wallets.observeBalances().first().single { it.wallet.id == bank }.wallet.needsBalanceCheck)
     }
 }
