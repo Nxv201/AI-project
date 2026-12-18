@@ -3,13 +3,16 @@ package com.nxv.fundmate.feature.wallets
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
+import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import com.nxv.fundmate.core.model.WalletRuleException
 import com.nxv.fundmate.core.model.WalletType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,12 +46,30 @@ data class WalletEditor(
     fun toInput() = NewWallet(name, type, initialBalance, excludeFromTotal)
 }
 
+/** The "Chuyển tiền" dialog. Wallet ids are null until picked. */
+data class TransferDraft(
+    val fromWalletId: String? = null,
+    val toWalletId: String? = null,
+    /** Digits only. */
+    val amountDigits: String = "",
+    val note: String = "",
+    val date: LocalDate,
+    val showErrors: Boolean = false
+) {
+    val amount: Long get() = amountDigits.toLongOrNull() ?: 0L
+    val walletError: Boolean get() = showErrors && (fromWalletId == null || toWalletId == null)
+    val amountError: Boolean get() = showErrors && amount <= 0
+    val isValid: Boolean get() = fromWalletId != null && toWalletId != null && fromWalletId != toWalletId && amount > 0
+}
+
 data class WalletsUiState(
     val isLoading: Boolean = true,
     val active: List<WalletBalance> = emptyList(),
     val archived: List<WalletBalance> = emptyList(),
     val total: Long = 0,
-    val editor: WalletEditor? = null
+    val editor: WalletEditor? = null,
+    val transfer: TransferDraft? = null,
+    val today: LocalDate = LocalDate.MIN
 )
 
 /** Wallets screen: the list with balances, and one dialog to add, edit, archive or delete a wallet. */
@@ -56,20 +77,26 @@ data class WalletsUiState(
 @Suppress("TooManyFunctions") // One handler per dialog field and action.
 class WalletsViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val repository: WalletRepository
+    private val repository: WalletRepository,
+    timeProvider: TimeProvider
 ) : ViewModel() {
 
+    private val today = timeProvider.today()
     private val editor = MutableStateFlow(restore())
+    private val transfer = MutableStateFlow(restoreTransfer())
 
-    val uiState: StateFlow<WalletsUiState> = combine(repository.observeBalances(), editor) { balances, editor ->
-        WalletsUiState(
-            isLoading = false,
-            active = balances.filterNot { it.wallet.archived },
-            archived = balances.filter { it.wallet.archived },
-            total = WalletBalance.total(balances),
-            editor = editor
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, WalletsUiState())
+    val uiState: StateFlow<WalletsUiState> =
+        combine(repository.observeBalances(), editor, transfer) { balances, editor, transfer ->
+            WalletsUiState(
+                isLoading = false,
+                active = balances.filterNot { it.wallet.archived },
+                archived = balances.filter { it.wallet.archived },
+                total = WalletBalance.total(balances),
+                editor = editor,
+                transfer = transfer,
+                today = today
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, WalletsUiState(today = today))
 
     fun onAddClick() = set(WalletEditor())
 
@@ -124,6 +151,52 @@ class WalletsViewModel @Inject constructor(
 
     fun onDismiss() = set(null)
 
+    /** Opens "Chuyển tiền", starting from the first wallet in use. */
+    fun onTransferClick() =
+        setTransfer(TransferDraft(fromWalletId = uiState.value.active.firstOrNull()?.wallet?.id, date = today))
+
+    /** Picking the wallet already on the other side swaps the two. */
+    fun onTransferFromChange(walletId: String) = changeTransfer {
+        it.copy(fromWalletId = walletId, toWalletId = if (it.toWalletId == walletId) it.fromWalletId else it.toWalletId)
+    }
+
+    fun onTransferToChange(walletId: String) = changeTransfer {
+        it.copy(
+            toWalletId = walletId,
+            fromWalletId = if (it.fromWalletId ==
+                walletId
+            ) {
+                it.toWalletId
+            } else {
+                it.fromWalletId
+            }
+        )
+    }
+
+    fun onTransferAmountChange(text: String) =
+        changeTransfer { it.copy(amountDigits = text.filter(Char::isDigit).trimStart('0').take(MAX_AMOUNT_DIGITS)) }
+
+    fun onTransferNoteChange(note: String) = changeTransfer { it.copy(note = note.take(MAX_NOTE_LENGTH)) }
+
+    fun onTransferDateChange(date: LocalDate) = changeTransfer { it.copy(date = minOf(date, today)) }
+
+    /** Missing wallets or amount show errors and save nothing. */
+    fun onTransferSave() {
+        val draft = transfer.value ?: return
+        val from = draft.fromWalletId
+        val to = draft.toWalletId
+        if (!draft.isValid || from == null || to == null) {
+            setTransfer(draft.copy(showErrors = true))
+            return
+        }
+        viewModelScope.launch {
+            repository.addTransfer(NewTransfer(from, to, draft.amount, draft.date, draft.note))
+            setTransfer(null)
+        }
+    }
+
+    fun onTransferDismiss() = setTransfer(null)
+
     /** Runs [block]; closes the dialog on success, shows the rule on [WalletRuleException]. */
     private fun act(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -144,6 +217,33 @@ class WalletsViewModel @Inject constructor(
     private fun set(value: WalletEditor?) {
         editor.update { value }
         persist(value)
+    }
+
+    private fun changeTransfer(transform: (TransferDraft) -> TransferDraft) {
+        transfer.value?.let { setTransfer(transform(it)) }
+    }
+
+    private fun setTransfer(value: TransferDraft?) {
+        transfer.update { value }
+        savedStateHandle[KEY_T_OPEN] = value != null
+        savedStateHandle[KEY_T_FROM] = value?.fromWalletId
+        savedStateHandle[KEY_T_TO] = value?.toWalletId
+        savedStateHandle[KEY_T_AMOUNT] = value?.amountDigits
+        savedStateHandle[KEY_T_NOTE] = value?.note
+        savedStateHandle[KEY_T_DATE] = value?.date?.toEpochDay()
+        savedStateHandle[KEY_T_ERRORS] = value?.showErrors
+    }
+
+    private fun restoreTransfer(): TransferDraft? {
+        if (savedStateHandle.get<Boolean>(KEY_T_OPEN) != true) return null
+        return TransferDraft(
+            fromWalletId = savedStateHandle[KEY_T_FROM],
+            toWalletId = savedStateHandle[KEY_T_TO],
+            amountDigits = savedStateHandle[KEY_T_AMOUNT] ?: "",
+            note = savedStateHandle[KEY_T_NOTE] ?: "",
+            date = savedStateHandle.get<Long>(KEY_T_DATE)?.let(LocalDate::ofEpochDay) ?: today,
+            showErrors = savedStateHandle[KEY_T_ERRORS] ?: false
+        )
     }
 
     private fun restore(): WalletEditor? {
@@ -174,6 +274,14 @@ class WalletsViewModel @Inject constructor(
 
     private companion object {
         const val MAX_AMOUNT_DIGITS = 12
+        const val MAX_NOTE_LENGTH = 200
+        const val KEY_T_OPEN = "transferOpen"
+        const val KEY_T_FROM = "transferFrom"
+        const val KEY_T_TO = "transferTo"
+        const val KEY_T_AMOUNT = "transferAmount"
+        const val KEY_T_NOTE = "transferNote"
+        const val KEY_T_DATE = "transferDate"
+        const val KEY_T_ERRORS = "transferErrors"
         const val KEY_OPEN = "open"
         const val KEY_ID = "walletId"
         const val KEY_NAME = "name"

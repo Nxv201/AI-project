@@ -7,6 +7,9 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Transfer
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.FakeWalletRepository
@@ -147,6 +150,31 @@ class LedgerViewModelTest {
             val budget = (awaitItem() as LedgerUiState.Success).budgets.single()
             assertEquals(BudgetLevel.OVER, budget.level)
             assertEquals(1L, budget.overBy)
+        }
+    }
+
+    /** AC22: a transfer shows with both wallet names, outside income and expense; deleting it can be undone. */
+    @Test fun ac22_transferIsListedApart_andDeleteCanBeUndone() = runTest {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 1_000_000),
+            Wallet("bank", "Ngân hàng", WalletType.BANK, 0)
+        )
+        val transfer = Transfer("t", Wallet.DEFAULT_ID, "bank", 300_000, today, "", 1)
+        wallets.setTransfers(transfer)
+        val vm = viewModel()
+        vm.uiState.test {
+            val state = awaitItem() as LedgerUiState.Success
+            assertEquals(listOf(TransferRow(transfer, "Tiền mặt", "Ngân hàng")), state.transfers)
+            assertEquals(MonthSummary.EMPTY, state.summary)
+            assertEquals(1_000_000L, state.walletsTotal)
+
+            vm.onDeleteTransfer(transfer)
+            assertTrue((awaitItem() as LedgerUiState.Success).transfers.isEmpty())
+            assertEquals(transfer, vm.lastDeletedTransfer.value)
+
+            vm.onUndoDeleteTransfer()
+            assertEquals(1, (awaitItem() as LedgerUiState.Success).transfers.size)
+            assertNull(vm.lastDeletedTransfer.value)
         }
     }
 }

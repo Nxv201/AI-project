@@ -248,4 +248,24 @@ class MigrationTest {
             database.close()
         }
     }
+
+    @Test fun migrate8To9_keepsWallets_andAddsEmptyTransfers() {
+        helper.createDatabase(dbName, 8).use { db ->
+            db.execSQL(
+                "INSERT INTO wallets (id, name, type, initialBalance, excludeFromTotal, archived, sortOrder, " +
+                    "createdAt, updatedAt) VALUES ('cash-default', 'Tiền mặt', 'CASH', 500000, 0, 0, 0, 0, 0)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 9, true).use { db ->
+            db.query("SELECT initialBalance FROM wallets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(500_000L, cursor.getLong(0))
+            }
+            db.query("SELECT COUNT(*) FROM transfers").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }

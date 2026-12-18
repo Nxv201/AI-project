@@ -7,10 +7,12 @@ import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
@@ -183,5 +185,67 @@ class OfflineFirstWalletRepositoryTest {
         groups.addContribution(NewContribution(groupId, me.id, 200_000, today, ""))
 
         assertEquals(790_000L, balanceOf(bank))
+    }
+
+    private suspend fun cashAndBank(): String {
+        wallets.update(Wallet.DEFAULT_ID, NewWallet(Wallet.DEFAULT_NAME, WalletType.CASH, 1_000_000))
+        return wallets.add(NewWallet("Ngân hàng", WalletType.BANK, 0))
+    }
+
+    /** AC22: a transfer changes both wallets, but not the total or the month's income and expense. */
+    @Test fun ac22_transfer_movesMoney_withoutTouchingTotalsOrMonth() = runTest {
+        val bank = cashAndBank()
+
+        wallets.addTransfer(NewTransfer(Wallet.DEFAULT_ID, bank, 300_000, today, " ATM "))
+
+        assertEquals(700_000L, balanceOf(Wallet.DEFAULT_ID))
+        assertEquals(300_000L, balanceOf(bank))
+        assertEquals(1_000_000L, WalletBalance.total(wallets.observeBalances().first()))
+        assertEquals(MonthSummary.EMPTY, MonthSummary.from(ledger.observeMonth(YearMonth.from(today)).first()))
+        val transfer = wallets.observeTransfers(YearMonth.from(today)).first().single()
+        assertEquals("ATM", transfer.note)
+        assertEquals(today, transfer.date)
+    }
+
+    @Test fun transfer_toSameWallet_zeroAmount_orArchivedWallet_isRefused() = runTest {
+        val bank = cashAndBank()
+        val old = wallets.add(NewWallet("Ví cũ", WalletType.OTHER, 0))
+        wallets.setArchived(old, archived = true)
+
+        listOf(
+            NewTransfer(bank, bank, 1_000, today),
+            NewTransfer(Wallet.DEFAULT_ID, bank, 0, today),
+            NewTransfer(Wallet.DEFAULT_ID, old, 1_000, today),
+            NewTransfer(old, bank, 1_000, today),
+            NewTransfer(Wallet.DEFAULT_ID, "ghost", 1_000, today)
+        ).forEach { input ->
+            try {
+                wallets.addTransfer(input)
+                fail("Accepted $input")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().isNotEmpty())
+            }
+        }
+        assertTrue(wallets.observeTransfers(YearMonth.from(today)).first().isEmpty())
+    }
+
+    @Test fun walletWithOnlyTransfers_cannotBeDeleted() = runTest {
+        val bank = cashAndBank()
+        wallets.addTransfer(NewTransfer(Wallet.DEFAULT_ID, bank, 1_000, today))
+
+        assertRule(Reason.HAS_ENTRIES) { wallets.delete(bank) }
+    }
+
+    @Test fun deleteTransfer_thenRestore_bringsBalancesBack() = runTest {
+        val bank = cashAndBank()
+        wallets.addTransfer(NewTransfer(Wallet.DEFAULT_ID, bank, 400_000, today))
+        val transfer = wallets.observeTransfers(YearMonth.from(today)).first().single()
+
+        wallets.deleteTransfer(transfer.id)
+        assertEquals(1_000_000L, balanceOf(Wallet.DEFAULT_ID))
+
+        wallets.restoreTransfer(transfer)
+        assertEquals(600_000L, balanceOf(Wallet.DEFAULT_ID))
+        assertEquals(listOf(transfer), wallets.observeTransfers(YearMonth.from(today)).first())
     }
 }

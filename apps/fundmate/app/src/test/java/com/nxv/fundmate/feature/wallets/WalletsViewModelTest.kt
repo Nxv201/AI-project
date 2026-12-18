@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletRuleException.Reason
 import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -17,7 +19,10 @@ class WalletsViewModelTest {
 
     private val repository = FakeWalletRepository()
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = WalletsViewModel(handle, repository)
+    private val today = LocalDate.of(2026, 12, 18)
+
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
+        WalletsViewModel(handle, repository, FakeTimeProvider(today))
 
     @Test fun addWallet_withNegativeBalance() {
         val vm = viewModel()
@@ -85,5 +90,71 @@ class WalletsViewModelTest {
         assertEquals(Wallet.DEFAULT_ID, editor.walletId)
         assertEquals("Ví tiền", editor.name)
         assertEquals(500_000L, editor.initialBalance)
+    }
+
+    private fun twoWallets() = repository.set(
+        Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 1_000_000),
+        Wallet("bank", "Ngân hàng", WalletType.BANK, 0)
+    )
+
+    /** AC22: moving 300.000đ from cash to the bank changes both wallets but not the total. */
+    @Test fun ac22_transfer_movesMoneyBetweenWallets() {
+        twoWallets()
+        val vm = viewModel()
+        vm.onTransferClick()
+        assertEquals(Wallet.DEFAULT_ID, vm.uiState.value.transfer!!.fromWalletId)
+        vm.onTransferToChange("bank")
+        vm.onTransferAmountChange("300.000")
+        vm.onTransferNoteChange("Gửi tiết kiệm")
+        vm.onTransferSave()
+
+        assertNull(vm.uiState.value.transfer)
+        val balances = vm.uiState.value.active.associate { it.wallet.id to it.balance }
+        assertEquals(700_000L, balances[Wallet.DEFAULT_ID])
+        assertEquals(300_000L, balances["bank"])
+        assertEquals(1_000_000L, vm.uiState.value.total)
+        assertEquals("Gửi tiết kiệm", repository.addedTransfers.single().note)
+        assertEquals(today, repository.addedTransfers.single().date)
+    }
+
+    @Test fun transfer_pickingTheOtherSidesWallet_swapsThem() {
+        twoWallets()
+        val vm = viewModel()
+        vm.onTransferClick()
+        vm.onTransferToChange("bank")
+
+        vm.onTransferFromChange("bank")
+
+        assertEquals("bank", vm.uiState.value.transfer!!.fromWalletId)
+        assertEquals(Wallet.DEFAULT_ID, vm.uiState.value.transfer!!.toWalletId)
+    }
+
+    @Test fun transfer_withoutTargetOrAmount_showsErrorsAndSavesNothing() {
+        twoWallets()
+        val vm = viewModel()
+        vm.onTransferClick()
+        vm.onTransferSave()
+
+        val draft = vm.uiState.value.transfer!!
+        assertTrue(draft.walletError)
+        assertTrue(draft.amountError)
+        assertTrue(repository.addedTransfers.isEmpty())
+    }
+
+    @Test fun transferDraft_survivesProcessDeath_andFutureDateIsClamped() {
+        twoWallets()
+        val handle = SavedStateHandle()
+        viewModel(handle).apply {
+            onTransferClick()
+            onTransferToChange("bank")
+            onTransferAmountChange("50000")
+            onTransferDateChange(today.plusDays(5))
+        }
+
+        val draft = viewModel(handle).uiState.value.transfer!!
+
+        assertEquals("bank", draft.toWalletId)
+        assertEquals(50_000L, draft.amount)
+        assertEquals(today, draft.date)
     }
 }

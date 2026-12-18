@@ -17,11 +17,14 @@ interface WalletDao {
     @Query("SELECT * FROM wallets ORDER BY sortOrder, createdAt, id")
     suspend fun getAll(): List<WalletEntity>
 
-    /** Income minus expense per wallet, for wallets that have entries. */
+    /** Income − expense + transfers in − transfers out, per wallet that has any of them. */
     @Query(
         """
-        SELECT walletId, SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END) AS total
-        FROM transactions GROUP BY walletId
+        SELECT walletId, SUM(total) AS total FROM (
+            SELECT walletId, CASE WHEN type = 'INCOME' THEN amount ELSE -amount END AS total FROM transactions
+            UNION ALL SELECT toWalletId AS walletId, amount AS total FROM transfers
+            UNION ALL SELECT fromWalletId AS walletId, -amount AS total FROM transfers
+        ) GROUP BY walletId
         """
     )
     fun observeSums(): Flow<List<WalletSum>>
@@ -29,7 +32,13 @@ interface WalletDao {
     @Query("SELECT * FROM wallets WHERE id = :id")
     suspend fun getById(id: String): WalletEntity?
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId")
+    /** Entries and transfers that use the wallet. */
+    @Query(
+        """
+        SELECT (SELECT COUNT(*) FROM transactions WHERE walletId = :walletId)
+            + (SELECT COUNT(*) FROM transfers WHERE fromWalletId = :walletId OR toWalletId = :walletId)
+        """
+    )
     suspend fun countEntries(walletId: String): Int
 
     @Query("SELECT COUNT(*) FROM wallets WHERE archived = 0")

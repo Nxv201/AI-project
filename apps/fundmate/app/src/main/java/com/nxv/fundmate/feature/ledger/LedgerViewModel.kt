@@ -9,6 +9,7 @@ import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
+import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.WalletBalance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
 class LedgerViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
-    walletRepository: WalletRepository,
+    private val walletRepository: WalletRepository,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -44,16 +45,21 @@ class LedgerViewModel @Inject constructor(
             combine(
                 repository.observeMonth(month),
                 repository.observeBudgets(),
-                walletRepository.observeBalances()
-            ) { items, budgets, wallets ->
+                walletRepository.observeBalances(),
+                walletRepository.observeTransfers(month)
+            ) { items, budgets, wallets, transfers ->
                 val summary = MonthSummary.from(items)
+                val names = wallets.associate { it.wallet.id to it.wallet.name }
                 LedgerUiState.Success(
                     month = month,
                     summary = summary,
                     items = items,
                     canGoNext = month < currentMonth,
                     budgets = BudgetStatus.of(budgets, summary),
-                    walletsTotal = WalletBalance.total(wallets)
+                    walletsTotal = WalletBalance.total(wallets),
+                    transfers = transfers.map {
+                        TransferRow(it, names[it.fromWalletId].orEmpty(), names[it.toWalletId].orEmpty())
+                    }
                 )
             }
         }
@@ -62,6 +68,27 @@ class LedgerViewModel @Inject constructor(
     /** The last deleted entry, shown in an "Undo" snackbar until consumed. */
     private val _lastDeleted = MutableStateFlow<Transaction?>(null)
     val lastDeleted: StateFlow<Transaction?> = _lastDeleted.asStateFlow()
+
+    /** The last deleted transfer, shown in an "Undo" snackbar until consumed. */
+    private val _lastDeletedTransfer = MutableStateFlow<Transfer?>(null)
+    val lastDeletedTransfer: StateFlow<Transfer?> = _lastDeletedTransfer.asStateFlow()
+
+    fun onDeleteTransfer(transfer: Transfer) {
+        viewModelScope.launch {
+            walletRepository.deleteTransfer(transfer.id)
+            _lastDeletedTransfer.value = transfer
+        }
+    }
+
+    fun onUndoDeleteTransfer() {
+        val transfer = _lastDeletedTransfer.value ?: return
+        _lastDeletedTransfer.value = null
+        viewModelScope.launch { walletRepository.restoreTransfer(transfer) }
+    }
+
+    fun onUndoTransferDismissed() {
+        _lastDeletedTransfer.value = null
+    }
 
     fun onPreviousMonth() = showMonth(YearMonth.parse(month.value).minusMonths(1))
 

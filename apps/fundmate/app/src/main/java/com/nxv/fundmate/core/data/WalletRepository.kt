@@ -4,17 +4,23 @@ import androidx.room.withTransaction
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.dao.WalletDao
 import com.nxv.fundmate.core.database.dao.defaultWalletId
+import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
+import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
+import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import com.nxv.fundmate.core.model.WalletRuleException
 import com.nxv.fundmate.core.model.WalletRuleException.Reason
 import com.nxv.fundmate.core.model.WalletType
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 interface WalletRepository {
     /** Every wallet, archived ones included, in display order, with what each holds now. */
@@ -34,6 +40,17 @@ interface WalletRepository {
 
     /** The wallet a new entry starts in: the one used last, if not archived, else the first. */
     suspend fun defaultWalletId(): String
+
+    /** The month's transfers, newest first. */
+    fun observeTransfers(month: YearMonth): Flow<List<Transfer>>
+
+    /** Moves money between two different wallets that are not archived. Returns the transfer's id. */
+    suspend fun addTransfer(input: NewTransfer): String
+
+    suspend fun deleteTransfer(id: String)
+
+    /** Puts back a transfer removed by [deleteTransfer] (undo). */
+    suspend fun restoreTransfer(transfer: Transfer)
 }
 
 class OfflineFirstWalletRepository @Inject constructor(
@@ -99,6 +116,49 @@ class OfflineFirstWalletRepository @Inject constructor(
 
     override suspend fun defaultWalletId(): String = dao.defaultWalletId()
 
+    override fun observeTransfers(month: YearMonth): Flow<List<Transfer>> =
+        database.transferDao().observeTransfersBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
+            .map { list -> list.map { it.toModel() } }
+
+    override suspend fun addTransfer(input: NewTransfer): String = database.withTransaction {
+        require(input.amount > 0) { "Amount must be positive" }
+        require(input.fromWalletId != input.toWalletId) { "Transfer needs two different wallets" }
+        listOf(input.fromWalletId, input.toWalletId).forEach { id ->
+            val wallet = requireNotNull(dao.getById(id)) { "Unknown wallet $id" }
+            require(!wallet.archived) { "Wallet $id is archived" }
+        }
+        val now = timeProvider.nowMillis()
+        val id = UUID.randomUUID().toString()
+        database.transferDao().insertTransfer(
+            TransferEntity(
+                id = id,
+                fromWalletId = input.fromWalletId,
+                toWalletId = input.toWalletId,
+                amount = input.amount,
+                epochDay = input.date.toEpochDay(),
+                note = input.note.trim(),
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        id
+    }
+
+    override suspend fun deleteTransfer(id: String) = database.transferDao().deleteTransfer(id)
+
+    override suspend fun restoreTransfer(transfer: Transfer) = database.transferDao().insertTransfer(
+        TransferEntity(
+            id = transfer.id,
+            fromWalletId = transfer.fromWalletId,
+            toWalletId = transfer.toWalletId,
+            amount = transfer.amount,
+            epochDay = transfer.date.toEpochDay(),
+            note = transfer.note,
+            createdAt = transfer.createdAt,
+            updatedAt = timeProvider.nowMillis()
+        )
+    )
+
     private suspend fun validName(name: String, exceptId: String?): String {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty() && trimmed.length <= Wallet.MAX_NAME_LENGTH) { "Invalid name" }
@@ -116,5 +176,15 @@ private fun WalletEntity.toModel() = Wallet(
     excludeFromTotal = excludeFromTotal,
     archived = archived,
     sortOrder = sortOrder,
+    createdAt = createdAt
+)
+
+private fun TransferEntity.toModel() = Transfer(
+    id = id,
+    fromWalletId = fromWalletId,
+    toWalletId = toWalletId,
+    amount = amount,
+    date = LocalDate.ofEpochDay(epochDay),
+    note = note,
     createdAt = createdAt
 )

@@ -16,6 +16,7 @@ import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
@@ -182,6 +183,12 @@ class BackupRepositoryTest {
                 getJSONArray("wallets").getJSONObject(0).put("type", "GOLD")
             }.toString(),
             JSONObject(good.toString()).apply { remove("wallets") }.toString(),
+            JSONObject(good.toString()).apply {
+                getJSONArray("transfers").put(
+                    JSONObject().put("id", "x").put("fromWalletId", Wallet.DEFAULT_ID).put("toWalletId", "ghost")
+                        .put("amount", 1).put("epochDay", 0).put("note", "").put("createdAt", 0).put("updatedAt", 0)
+                )
+            }.toString(),
             // Valid shape, but a contribution points at a member that is not in the file: fails mid-write.
             JSONObject(good.toString()).apply {
                 getJSONArray("contributions").getJSONObject(0).put("memberId", "ghost")
@@ -262,6 +269,7 @@ class BackupRepositoryTest {
         val source = newApp().apply { fill() }
         val bank = source.wallets.add(NewWallet("Vietcombank", WalletType.BANK, 5_000_000, excludeFromTotal = true))
         source.ledger.add(NewTransaction(TransactionType.EXPENSE, 200_000, Category.FOOD, "", today, bank))
+        source.wallets.addTransfer(NewTransfer(Wallet.DEFAULT_ID, bank, 100_000, today))
         source.wallets.setArchived(bank, archived = true)
 
         val target = newApp()
@@ -269,7 +277,12 @@ class BackupRepositoryTest {
 
         assertEquals(source.wallets.observeBalances().first(), target.wallets.observeBalances().first())
         val restored = target.wallets.observeBalances().first().single { it.wallet.id == bank }
-        assertEquals(4_800_000L, restored.balance)
+        // 5.000.000 − 200.000 spent + 100.000 moved in.
+        assertEquals(4_900_000L, restored.balance)
+        assertEquals(
+            source.wallets.observeTransfers(YearMonth.from(today)).first(),
+            target.wallets.observeTransfers(YearMonth.from(today)).first()
+        )
         assertTrue(restored.wallet.archived)
     }
 
@@ -278,6 +291,7 @@ class BackupRepositoryTest {
         val v5 = JSONObject(newApp().apply { fill() }.backup.export())
         val v4 = JSONObject(v5.toString()).put("formatVersion", 4).apply {
             remove("wallets")
+            remove("transfers")
             val entries = getJSONArray("transactions")
             for (i in 0 until entries.length()) entries.getJSONObject(i).remove("walletId")
         }

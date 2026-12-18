@@ -12,6 +12,7 @@ import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
 import com.nxv.fundmate.core.database.dao.SavingsDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
+import com.nxv.fundmate.core.database.dao.TransferDao
 import com.nxv.fundmate.core.database.dao.WalletDao
 import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
@@ -26,6 +27,7 @@ import com.nxv.fundmate.core.database.entity.MemberEntity
 import com.nxv.fundmate.core.database.entity.SavingsGoalEntity
 import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
+import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
 
 /**
@@ -34,6 +36,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
  * v4: categories the user added. v5: monthly budgets per expense category.
  * v6: personal debts and their repayments. v7: savings goals and money moved in or out.
  * v8: wallets; every personal entry belongs to one ([MIGRATION_7_8] moves old entries to "Tiền mặt").
+ * v9: transfers between wallets.
  */
 @Database(
     entities = [
@@ -50,9 +53,10 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         DebtPaymentEntity::class,
         SavingsGoalEntity::class,
         SavingsMoveEntity::class,
-        WalletEntity::class
+        WalletEntity::class,
+        TransferEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -60,7 +64,8 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7)
+        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 8, to = 9)
     ]
 )
 abstract class FundMateDatabase : RoomDatabase() {
@@ -83,6 +88,8 @@ abstract class FundMateDatabase : RoomDatabase() {
     abstract fun savingsDao(): SavingsDao
 
     abstract fun walletDao(): WalletDao
+
+    abstract fun transferDao(): TransferDao
 
     companion object {
         const val NAME = "fundmate.db"

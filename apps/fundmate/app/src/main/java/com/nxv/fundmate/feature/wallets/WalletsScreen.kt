@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.DateButton
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
@@ -74,6 +76,11 @@ private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
                     }
+                },
+                actions = {
+                    IconButton(onClick = viewModel::onTransferClick, enabled = uiState.active.size >= 2) {
+                        Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.transfer_title))
+                    }
                 }
             )
         },
@@ -90,6 +97,70 @@ private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel
         }
     }
     uiState.editor?.let { WalletDialog(it, viewModel) }
+    uiState.transfer?.let { TransferDialog(it, uiState.active.map(WalletBalance::wallet), uiState.today, viewModel) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransferDialog(
+    draft: TransferDraft,
+    wallets: List<Wallet>,
+    today: java.time.LocalDate,
+    viewModel: WalletsViewModel
+) {
+    AlertDialog(
+        onDismissRequest = viewModel::onTransferDismiss,
+        title = { Text(stringResource(R.string.transfer_title)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                WalletChoice(R.string.transfer_from, wallets, draft.fromWalletId, viewModel::onTransferFromChange)
+                WalletChoice(R.string.transfer_to, wallets, draft.toWalletId, viewModel::onTransferToChange)
+                if (draft.walletError) {
+                    Text(stringResource(R.string.transfer_wallet_error), color = MaterialTheme.colorScheme.error)
+                }
+                AmountField(
+                    digits = draft.amountDigits,
+                    onDigitsChange = viewModel::onTransferAmountChange,
+                    label = stringResource(R.string.add_amount),
+                    errorText = if (draft.amountError) stringResource(R.string.add_amount_error) else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = draft.note,
+                    onValueChange = viewModel::onTransferNoteChange,
+                    label = { Text(stringResource(R.string.add_note)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                DateButton(date = draft.date, maxDate = today, onDateChange = viewModel::onTransferDateChange)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = viewModel::onTransferSave) { Text(stringResource(R.string.add_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = viewModel::onTransferDismiss) { Text(stringResource(R.string.add_cancel)) }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WalletChoice(label: Int, wallets: List<Wallet>, selectedId: String?, onSelect: (String) -> Unit) {
+    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        wallets.forEach { wallet ->
+            FilterChip(
+                selected = wallet.id == selectedId,
+                onClick = { onSelect(wallet.id) },
+                label = { Text(wallet.name) },
+                leadingIcon = { Icon(wallet.type.icon, contentDescription = null) }
+            )
+        }
+    }
 }
 
 @Composable
