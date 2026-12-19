@@ -25,9 +25,6 @@
 
     <string name="debts_title">Nợ và cho vay</string>
     <string name="debts_add">Ghi nợ / cho vay</string>
-    <string name="debts_empty">Chưa có khoản nợ nào.\nBấm + để ghi khi bạn cho ai vay hoặc vay của ai.</string>
-    <string name="debts_owed_to_me">Người khác nợ tôi</string>
-    <string name="debts_i_owe">Tôi nợ</string>
     <string name="debts_open">Đang nợ</string>
     <string name="debts_groups">Với quỹ nhóm</string>
     <string name="debts_settled">Đã xong</string>
@@ -126,7 +123,6 @@
     <string name="category_other_income">Thu khác</string>
 
     <string name="groups_title">Nhóm của tôi</string>
-    <string name="groups_empty">Chưa có nhóm nào.\nBấm + để tạo nhóm, ví dụ CLB cầu lông.</string>
     <string name="groups_create">Tạo nhóm</string>
     <string name="groups_fund">Quỹ</string>
     <string name="groups_not_found">Không tìm thấy nhóm này.</string>
@@ -140,14 +136,12 @@
     <string name="create_group_duplicate">Tên bị trùng</string>
 
     <string name="group_members_balance">Số dư thành viên</string>
-    <string name="group_history">Lịch sử</string>
     <string name="group_history_empty">Chưa có khoản đóng quỹ hay chi tiêu nào.</string>
     <string name="group_me_suffix">%1$s (tôi)</string>
     <string name="group_role_treasurer">Thủ quỹ</string>
     <string name="group_balance_credit">đang dư</string>
     <string name="group_balance_owes">đang nợ</string>
-    <string name="group_contribute">Đóng quỹ</string>
-    <string name="group_add_expense">Ghi chi</string>
+    <string name="group_balance_even">không dư không nợ</string>
     <string name="group_contribution_row">%1$s đóng quỹ</string>
     <string name="group_paid_by_fund">Trả từ quỹ</string>
     <string name="group_paid_by_member">%1$s trả</string>
@@ -258,4 +252,21 @@
     <string name="chart_month_cd">Tháng %1$d/%2$d: thu %3$s, chi %4$s</string>
     <string name="chart_month_short">T%1$d</string>
     <string name="ring_cd">%1$s: %2$d%%</string>
+    <string name="group_hero_label">Số dư quỹ</string>
+    <string name="group_hero_contribute">Nộp quỹ</string>
+    <string name="group_hero_expense">Khoản chi</string>
+    <plurals name="group_hero_members">
+        <item quantity="other">%1$d thành viên</item>
+    </plurals>
+    <string name="group_split_legend">thiếu ← | → dư</string>
+    <string name="group_recent">Gần đây</string>
+    <string name="group_kind_income">Thu</string>
+    <string name="group_kind_expense">Chi</string>
+    <string name="group_split_cd">%1$s %2$s</string>
+    <string name="groups_empty_title">Chưa có nhóm nào</string>
+    <string name="groups_empty_message">Bấm + để tạo nhóm, ví dụ CLB cầu lông.</string>
+    <string name="debts_lending">Tôi cho vay</string>
+    <string name="debts_borrowing">Tôi đang nợ</string>
+    <string name="debts_empty_title">Chưa có khoản nợ nào</string>
+    <string name="debts_empty_message">Bấm + để ghi khi bạn cho ai vay hoặc vay của ai.</string>
 </resources>

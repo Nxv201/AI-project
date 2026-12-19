@@ -2,11 +2,14 @@
 
 package com.nxv.fundmate.core.designsystem
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /** Colours that Material 3's ColorScheme has no slot for. Read via [FundMateTheme.colors]. */
 @Immutable
@@ -124,3 +127,18 @@ internal val DarkColors = darkColorScheme(
     errorContainer = Color(0xFF93000F),
     onErrorContainer = Color(0xFFFFDAD9)
 )
+
+/** Gradient of the group fund card (teal); both ends keep white text above 4.5:1. */
+val LightGroupGradient = listOf(Color(0xFF0F766E), Color(0xFF0D8379))
+val DarkGroupGradient = listOf(Color(0xFF0C4F49), Color(0xFF11756C))
+
+private const val DARK_BACKGROUND_LUMINANCE = 0.5f
+
+/** Group fund gradient for the current theme. */
+@Composable
+fun groupFundGradient(): List<Color> =
+    if (MaterialTheme.colorScheme.background.luminance() < DARK_BACKGROUND_LUMINANCE) {
+        DarkGroupGradient
+    } else {
+        LightGroupGradient
+    }

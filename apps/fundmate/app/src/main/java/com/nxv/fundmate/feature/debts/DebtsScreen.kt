@@ -11,17 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,17 +27,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.EmptyState
+import com.nxv.fundmate.core.designsystem.FabCorner
+import com.nxv.fundmate.core.designsystem.GroupedCard
+import com.nxv.fundmate.core.designsystem.InitialAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.model.Debt
 import com.nxv.fundmate.core.model.DebtDirection
@@ -84,7 +87,7 @@ fun DebtsScreen(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text(stringResource(R.string.debts_title)) }) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddClick) {
+            FloatingActionButton(onClick = onAddClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.debts_add))
             }
         }
@@ -102,23 +105,31 @@ fun DebtsScreen(
 
 @Composable
 private fun DebtsContent(state: DebtsUiState, onSelect: (Debt) -> Unit, modifier: Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-        item { TotalsCard(state) }
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { TotalsCards(state) }
         val empty = state.open.isEmpty() && state.groups.isEmpty() && state.settled.isEmpty()
         if (empty) {
             item {
-                Text(
-                    stringResource(R.string.debts_empty),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp).testTag(DebtsTestTags.EMPTY)
+                EmptyState(
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    title = stringResource(R.string.debts_empty_title),
+                    message = stringResource(R.string.debts_empty_message),
+                    modifier = Modifier.testTag(DebtsTestTags.EMPTY)
                 )
             }
         }
         debtSection(R.string.debts_open, state.open, onSelect)
         if (state.groups.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.debts_groups)) }
-            items(state.groups, key = { "group-${it.group.id}" }) { GroupRow(it) }
+            item { SectionHeader(stringResource(R.string.debts_groups)) }
+            item {
+                GroupedCard {
+                    state.groups.forEach { key(it.group.id) { GroupRow(it) } }
+                }
+            }
         }
         debtSection(R.string.debts_settled, state.settled, onSelect)
     }
@@ -126,36 +137,49 @@ private fun DebtsContent(state: DebtsUiState, onSelect: (Debt) -> Unit, modifier
 
 private fun LazyListScope.debtSection(title: Int, debts: List<Debt>, onSelect: (Debt) -> Unit) {
     if (debts.isEmpty()) return
-    item { SectionTitle(stringResource(title)) }
-    items(debts, key = { it.id }) { debt ->
-        DebtRow(debt, onSelect)
-        HorizontalDivider()
-    }
-}
-
-@Composable
-private fun TotalsCard(state: DebtsUiState) {
-    Card(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column {
-                Text(stringResource(R.string.debts_owed_to_me), style = MaterialTheme.typography.labelMedium)
-                MoneyText(state.totals.owedToMe, modifier = Modifier.testTag(DebtsTestTags.OWED_TO_ME))
-            }
-            Column {
-                Text(stringResource(R.string.debts_i_owe), style = MaterialTheme.typography.labelMedium)
-                MoneyText(-state.totals.iOwe, modifier = Modifier.testTag(DebtsTestTags.I_OWE))
-            }
+    item { SectionHeader(stringResource(title)) }
+    item {
+        GroupedCard {
+            debts.forEach { debt -> key(debt.id) { DebtRow(debt, onSelect) } }
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
-    )
+private fun TotalsCards(state: DebtsUiState) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TotalCard(
+            label = R.string.debts_lending,
+            amount = state.totals.owedToMe,
+            tag = DebtsTestTags.OWED_TO_ME,
+            modifier = Modifier.weight(1f)
+        )
+        TotalCard(
+            label = R.string.debts_borrowing,
+            amount = -state.totals.iOwe,
+            tag = DebtsTestTags.I_OWE,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun TotalCard(label: Int, amount: Long, tag: String, modifier: Modifier) {
+    GroupedCard(modifier) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            MoneyText(
+                amount,
+                style = MaterialTheme.typography.titleLarge,
+                showArrow = true,
+                modifier = Modifier.testTag(tag)
+            )
+        }
+    }
 }
 
 @Composable
@@ -169,33 +193,48 @@ private fun DebtRow(debt: Debt, onSelect: (Debt) -> Unit) {
         VndFormatter.format(debt.paid),
         VndFormatter.format(debt.amount)
     )
-    ListItem(
-        headlineContent = { Text(headline) },
-        supportingContent = { Text(listOf(progress, debt.note).filter { it.isNotBlank() }.joinToString(" · ")) },
-        trailingContent = {
-            if (debt.isSettled) {
-                Text(stringResource(R.string.debts_done), style = MaterialTheme.typography.labelLarge)
-            } else {
-                MoneyText(if (debt.direction == DebtDirection.LENT) debt.remaining else -debt.remaining)
-            }
-        },
-        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.debts_open_dialog)) { onSelect(debt) }
-    )
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.debts_open_dialog)) { onSelect(debt) }
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InitialAvatar(debt.person)
+        Column(Modifier.weight(1f)) {
+            Text(headline, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                listOf(progress, debt.note).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (debt.isSettled) {
+            Text(stringResource(R.string.debts_done), style = MaterialTheme.typography.labelLarge)
+        } else {
+            MoneyText(if (debt.direction == DebtDirection.LENT) debt.remaining else -debt.remaining)
+        }
+    }
 }
 
 @Composable
 private fun GroupRow(balance: MyGroupBalance) {
-    ListItem(
-        headlineContent = {
-            Text(
-                stringResource(
-                    if (balance.balance < 0) R.string.debts_i_owe_group else R.string.debts_group_holds,
-                    balance.group.name
-                )
-            )
-        },
-        trailingContent = { MoneyText(balance.balance) }
-    )
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InitialAvatar(balance.group.name)
+        Text(
+            stringResource(
+                if (balance.balance < 0) R.string.debts_i_owe_group else R.string.debts_group_holds,
+                balance.group.name
+            ),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge
+        )
+        MoneyText(balance.balance)
+    }
 }
 
 @Composable
