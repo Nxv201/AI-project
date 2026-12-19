@@ -156,7 +156,7 @@ danh mục chỉ có chữ, không có chuyển động. Các `@Preview` đang g
 | Vai trò | Sáng | Tối | Dùng cho |
 |---|---|---|---|
 | Primary (xanh ngọc) | `#0E8A5F` | `#5FD9A6` | Nút chính, tab đang chọn, số dương |
-| Gradient thẻ số dư | `#0B6E4F → #1DB980` | `#0F5A42 → #138C63` | Thẻ số dư, thẻ quỹ nhóm |
+| Gradient thẻ số dư | `#0B6E4F → #0D8259` | `#0F5A42 → #118560` | Thẻ số dư, thẻ quỹ nhóm |
 | Thu (income) | `#12A150` | `#6EE7A0` | Số tiền thu, mũi tên lên |
 | Chi (expense) | `#E5484D` | `#FF8A8D` | Số tiền chi, mũi tên xuống, vượt ngân sách |
 | Cảnh báo | `#F5A524` | `#FFC75F` | Ngân sách từ 80% |
@@ -427,8 +427,8 @@ Mỗi PR thêm một dòng: bước, link PR, ngày, ghi chú quan trọng (quy�
 | Bước | PR | Ngày | Ghi chú |
 |---|---|---|---|
 | 1 | [#17](https://github.com/Nxv201/AI-project/pull/17) | 2026-12-19 | Thêm Color/Type/Shape, `dynamicColor` mặc định `false`, `MoneyText` có `showSign`/`showArrow` và "đ" nhỏ hơn, font Be Vietnam Pro, `values-night`. Không sửa test cũ. Chữ trắng trên đầu sáng của gradient (#1DB980) chưa đạt 4.5:1 → dùng chữ lớn/đậm hoặc làm tối gradient ở bước 3. |
-| 2 | (đang mở PR từ nhánh `ui-a/2-category-visuals`) | 2026-12-19 | Thêm `CategoryVisual.kt` (hàm thuần `categoryVisual`, `when` đủ 13 `DefaultCategory`, danh mục tự tạo: icon `Label`, màu theo `floorMod(id.hashCode(), 10)`) và `CategoryAvatar.kt` trong `core/designsystem`; áp vào dòng giao dịch, "Chi theo danh mục", `BudgetRow` (Sổ), `BudgetScreen` và chip chọn danh mục. Màu danh mục tách thành `val` có tên trong `Color.kt`. Version 0.2.0 (versionCode 2). Không sửa test cũ; thêm `CategoryVisualsTest`. |
-| 3 | | | |
+| 2 | [#18](https://github.com/Nxv201/AI-project/pull/18) | 2026-12-19 | Thêm `CategoryVisual.kt` (hàm thuần `categoryVisual`, `when` đủ 13 `DefaultCategory`, danh mục tự tạo: icon `Label`, màu theo `floorMod(id.hashCode(), 10)`) và `CategoryAvatar.kt` trong `core/designsystem`; áp vào dòng giao dịch, "Chi theo danh mục", `BudgetRow` (Sổ), `BudgetScreen` và chip chọn danh mục. Màu danh mục tách thành `val` có tên trong `Color.kt`. Version 0.2.0 (versionCode 2). Không sửa test cũ; thêm `CategoryVisualsTest`. |
+| 3 | (đang mở PR từ nhánh `ui-a/3-components`) | 2026-12-19 | Thêm `HeroBalanceCard`, `SectionHeader`, `GroupedCard`, `EmptyState`, `DonutChart`, `RingProgress`, `MonthBarChart`, `BudgetBar` và `ChartMath.kt` (hàm thuần) trong `core/designsystem`; chưa màn nào dùng. Làm tối đầu sáng gradient (`#1DB980 → #0D8259`, tối `#138C63 → #118560`) để chữ trắng đạt 4.5:1 (4.82 và 4.62). `MoneyText` thêm tham số `color`. `BudgetBar` nhận `BudgetStatus` thay vì `(spent, limit)` để dùng lại `level`/`progress`. Version 0.3.0. Không sửa test cũ. |
 | 4 | | | |
 | 5 | | | |
 | 6 | | | |

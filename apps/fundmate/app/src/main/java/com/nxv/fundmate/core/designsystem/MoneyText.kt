@@ -51,6 +51,7 @@ fun moneyParts(amount: Long, showSign: Boolean = false): MoneyParts {
 /**
  * Shows a signed VND amount: positive as income, negative as expense, zero neutral. The text is a single node
  * ("−50.000đ"); the unit is drawn smaller and lighter. [showArrow] adds an up/down arrow for income/expense.
+ * [color] overrides the income/expense colour (e.g. white on the hero gradient).
  */
 @Composable
 fun MoneyText(
@@ -58,16 +59,18 @@ fun MoneyText(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     showSign: Boolean = false,
-    showArrow: Boolean = false
+    showArrow: Boolean = false,
+    color: Color = Color.Unspecified
 ) {
     val colors = FundMateTheme.colors
-    val color = when {
+    val signColor = when {
         amount > 0 -> colors.income
         amount < 0 -> colors.expense
         else -> Color.Unspecified
     }
+    val textColor = if (color.isSpecified) color else signColor
     val parts = moneyParts(amount, showSign)
-    val unitColor = if (color.isSpecified) color.copy(alpha = UNIT_ALPHA) else Color.Unspecified
+    val unitColor = if (textColor.isSpecified) textColor.copy(alpha = UNIT_ALPHA) else Color.Unspecified
     val text = buildAnnotatedString {
         append(parts.number)
         withStyle(SpanStyle(fontSize = UNIT_SIZE_EM.em, color = unitColor)) {
@@ -83,13 +86,13 @@ fun MoneyText(
                 contentDescription = stringResource(
                     if (income) R.string.money_income_cd else R.string.money_expense_cd
                 ),
-                tint = color,
+                tint = textColor,
                 modifier = Modifier.size(ArrowSize)
             )
-            Text(text = text, modifier = Modifier.padding(start = ArrowGap), color = color, style = textStyle)
+            Text(text = text, modifier = Modifier.padding(start = ArrowGap), color = textColor, style = textStyle)
         }
     } else {
-        Text(text = text, modifier = modifier, color = color, style = textStyle)
+        Text(text = text, modifier = modifier, color = textColor, style = textStyle)
     }
 }
 
