@@ -17,6 +17,8 @@ data class FundMateColors(
     val income: Color,
     val expense: Color,
     val warning: Color,
+    /** Readable text in the warning hue, e.g. "Gần vượt ngân sách". */
+    val warningText: Color,
     val heroGradientStart: Color,
     val heroGradientEnd: Color,
     /** Text/icon colour to use on the hero gradient. */
@@ -27,8 +29,9 @@ internal val LightFundMateColors = FundMateColors(
     income = Color(0xFF12A150),
     expense = Color(0xFFE5484D),
     warning = Color(0xFFF5A524),
+    warningText = Color(0xFF9A6200),
     heroGradientStart = Color(0xFF0B6E4F),
-    heroGradientEnd = Color(0xFF0D8259),
+    heroGradientEnd = Color(0xFF149E6C),
     onHero = Color.White
 )
 
@@ -36,6 +39,7 @@ internal val DarkFundMateColors = FundMateColors(
     income = Color(0xFF6EE7A0),
     expense = Color(0xFFFF8A8D),
     warning = Color(0xFFFFC75F),
+    warningText = Color(0xFFFFC75F),
     heroGradientStart = Color(0xFF0F5A42),
     heroGradientEnd = Color(0xFF118560),
     onHero = Color.White

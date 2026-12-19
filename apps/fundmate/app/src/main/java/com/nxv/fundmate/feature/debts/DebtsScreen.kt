@@ -43,7 +43,9 @@ import com.nxv.fundmate.core.designsystem.GroupedCard
 import com.nxv.fundmate.core.designsystem.InitialAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.SectionHeader
+import com.nxv.fundmate.core.designsystem.TopLevelTitle
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.model.Debt
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.MyGroupBalance
@@ -85,7 +87,9 @@ fun DebtsScreen(
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.debts_title)) }) },
+        topBar = {
+            TopAppBar(title = { TopLevelTitle(stringResource(R.string.debts_title)) }, colors = fundMateTopBarColors())
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.debts_add))

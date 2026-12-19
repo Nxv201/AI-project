@@ -1,24 +1,41 @@
 package com.nxv.fundmate.feature.ledger
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -29,13 +46,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,17 +65,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DateButton
+import com.nxv.fundmate.core.designsystem.FormLimits
 import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.designsystem.RoundIconButton
+import com.nxv.fundmate.core.designsystem.TABULAR_NUMBERS
+import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.TransactionType
@@ -101,59 +131,50 @@ fun AddTransactionScreen(
     onWalletChange: (String) -> Unit = {}
 ) {
     var showAddCategory by rememberSaveable { mutableStateOf(false) }
+    var showNote by rememberSaveable { mutableStateOf(false) }
+    val accent = if (uiState.type == TransactionType.EXPENSE) {
+        FundMateTheme.colors.expense
+    } else {
+        FundMateTheme.colors.income
+    }
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (uiState.isEditing) R.string.edit_title else R.string.add_title)) },
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        stringResource(if (uiState.isEditing) R.string.edit_title else R.string.add_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
+                    RoundIconButton(onClick = onBack) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.add_close))
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
-        }
+        },
+        bottomBar = { KeypadAndSave(uiState.amountText, onAmountChange, uiState.canSave, onSave) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            val accent = if (uiState.type == TransactionType.EXPENSE) {
-                FundMateTheme.colors.expense
-            } else {
-                FundMateTheme.colors.income
-            }
             TypeSwitch(uiState.type, accent, onTypeChange)
-
-            AmountField(
-                digits = uiState.amountText,
-                onDigitsChange = onAmountChange,
-                label = stringResource(R.string.add_amount),
-                errorText = if (uiState.showAmountError) stringResource(R.string.add_amount_error) else null,
-                textStyle = MaterialTheme.typography.displaySmall.copy(color = accent, textAlign = TextAlign.Center),
-                modifier = Modifier.fillMaxWidth()
+            AmountDisplay(uiState, accent)
+            CategoryGrid(uiState, accent, onCategoryChange)
+            DetailChips(
+                uiState = uiState,
+                onDateChange = onDateChange,
+                onWalletChange = onWalletChange,
+                onNoteClick = { showNote = true },
+                onAddCategory = { showAddCategory = true }
             )
-
-            WalletPicker(uiState, onWalletChange)
-
-            CategoryPicker(uiState, accent, onCategoryChange, onAddClick = { showAddCategory = true })
-
-            OutlinedTextField(
-                value = uiState.note,
-                onValueChange = onNoteChange,
-                label = { Text(stringResource(R.string.add_note)) },
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            DateButton(date = uiState.date, maxDate = uiState.maxDate, onDateChange = onDateChange, asChip = true)
-
-            Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.add_save))
-            }
         }
     }
 
@@ -168,124 +189,13 @@ fun AddTransactionScreen(
             }
         )
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WalletPicker(uiState: AddTransactionUiState, onWalletChange: (String) -> Unit) {
-    if (uiState.wallets.isEmpty()) return
-    Text(stringResource(R.string.add_wallet), style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        uiState.wallets.forEach { wallet ->
-            FilterChip(
-                selected = uiState.walletId == wallet.id,
-                onClick = { onWalletChange(wallet.id) },
-                label = { Text(wallet.name) },
-                modifier = Modifier.testTag(LedgerTestTags.wallet(wallet.id))
-            )
-        }
+    if (showNote) {
+        NoteDialog(uiState.note, onDismiss = { showNote = false }, onConfirm = {
+            onNoteChange(it)
+            showNote = false
+        })
     }
 }
-
-/** Chi / Thu: the selected side is outlined and tinted in [accent] (red for expense, green for income). */
-@Composable
-private fun TypeSwitch(selected: TransactionType, accent: Color, onTypeChange: (TransactionType) -> Unit) {
-    val types = listOf(
-        TransactionType.EXPENSE to R.string.ledger_expense,
-        TransactionType.INCOME to R.string.ledger_income
-    )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        types.forEachIndexed { index, (type, label) ->
-            SegmentedButton(
-                selected = selected == type,
-                onClick = { onTypeChange(type) },
-                shape = SegmentedButtonDefaults.itemShape(index, types.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = accent.copy(alpha = ACCENT_TINT),
-                    activeContentColor = MaterialTheme.colorScheme.onSurface,
-                    activeBorderColor = accent
-                )
-            ) { Text(stringResource(label)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CategoryPicker(
-    uiState: AddTransactionUiState,
-    accent: Color,
-    onCategoryChange: (Category) -> Unit,
-    onAddClick: () -> Unit
-) {
-    Text(stringResource(R.string.add_category), style = MaterialTheme.typography.labelLarge)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        uiState.categories.forEach { category ->
-            CategoryCell(
-                selected = uiState.category == category,
-                accent = accent,
-                onClick = { onCategoryChange(category) },
-                icon = { CategoryAvatar(category) },
-                label = categoryLabel(category)
-            )
-        }
-        CategoryCell(
-            selected = false,
-            accent = accent,
-            onClick = onAddClick,
-            icon = {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(AddCellIconSize)
-                )
-            },
-            label = stringResource(R.string.category_add)
-        )
-    }
-}
-
-/** One tile of the category grid: avatar over name; the chosen one gets an [accent] outline. */
-@Composable
-private fun CategoryCell(
-    selected: Boolean,
-    accent: Color,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-    label: String
-) {
-    val shape = MaterialTheme.shapes.medium
-    val border = if (selected) accent else Color.Transparent
-    Column(
-        modifier = Modifier
-            .width(CellWidth)
-            .clip(shape)
-            .border(SelectedBorder, border, shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Box(Modifier.size(CellIconBox), contentAlignment = Alignment.Center) { icon() }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-private val CellWidth = 76.dp
-private val CellIconBox = 40.dp
-private val AddCellIconSize = 24.dp
-private val SelectedBorder = 2.dp
-private const val ACCENT_TINT = 0.16f
 
 /** Asks for a new category name; [taken] holds the lower-case labels already in use. */
 @Composable

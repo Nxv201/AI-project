@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -26,17 +27,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
@@ -46,12 +55,15 @@ import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DonutChart
 import com.nxv.fundmate.core.designsystem.DonutSlice
 import com.nxv.fundmate.core.designsystem.EmptyState
+import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.GroupedCard
 import com.nxv.fundmate.core.designsystem.HeroBalanceCard
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.SectionHeader
+import com.nxv.fundmate.core.designsystem.TABULAR_NUMBERS
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.categoryVisual
+import com.nxv.fundmate.core.designsystem.percentages
 import com.nxv.fundmate.core.model.BudgetLevel
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.CategoryTotal
@@ -65,7 +77,6 @@ import java.time.format.DateTimeFormatter
 internal val SectionGap = 12.dp
 private val RowPadding = 16.dp
 private val SmallGap = 4.dp
-private const val MIN_CATEGORIES_FOR_DONUT = 2
 
 /** One day's entries with the day's net amount (income minus expense). */
 internal data class DayGroup(val date: LocalDate, val items: List<Transaction>) {
@@ -100,7 +111,11 @@ internal fun DayHeader(group: DayGroup, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        MoneyText(group.total, style = MaterialTheme.typography.labelLarge)
+        MoneyText(
+            group.total,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -172,14 +187,31 @@ private fun TransactionRowContent(
     } else {
         Modifier
     }
+    val deleteLabel = stringResource(R.string.ledger_delete) + " " + label
+    val deleteAction = if (deletable) {
+        Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(deleteLabel) {
+                    onDelete(transaction)
+                    true
+                }
+            )
+        }
+    } else {
+        Modifier
+    }
     Row(
-        modifier = clickModifier.fillMaxWidth().padding(start = RowPadding, top = SmallGap, bottom = SmallGap),
+        modifier = clickModifier
+            .then(deleteAction)
+            .fillMaxWidth()
+            .heightIn(min = RowMinHeight)
+            .padding(horizontal = RowPadding, vertical = RowVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(RowPadding)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CategoryAvatar(transaction.category)
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
             Text(
                 text = listOfNotNull(transaction.date.format(dayFormatter), walletName, transaction.note)
                     .filter { it.isNotBlank() }
@@ -188,85 +220,9 @@ private fun TransactionRowContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        MoneyText(signed, style = MaterialTheme.typography.bodyLarge)
-        if (deletable) {
-            IconButton(onClick = { onDelete(transaction) }) {
-                Icon(
-                    Icons.Outlined.Delete,
-                    contentDescription = stringResource(R.string.ledger_delete) + " " + label
-                )
-            }
-        } else {
-            Box(Modifier.padding(end = RowPadding))
-        }
+        MoneyText(signed, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
-/** The month's budgets as rows of one card: category, "spent / limit", a bar, and a warning when close or over. */
-@Composable
-internal fun BudgetsCard(budgets: List<BudgetStatus>) {
-    GroupedCard {
-        Column(Modifier.padding(vertical = SmallGap)) {
-            budgets.forEach { BudgetRow(it) }
-        }
-    }
-}
-
-@Composable
-private fun BudgetRow(status: BudgetStatus) {
-    val warning = when (status.level) {
-        BudgetLevel.OK -> null
-        BudgetLevel.NEAR -> stringResource(R.string.budget_near)
-        BudgetLevel.OVER -> stringResource(R.string.budget_over, VndFormatter.format(status.overBy))
-    }
-    val warningColor = if (status.level == BudgetLevel.OVER) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(RowPadding).testTag(LedgerTestTags.BUDGET),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CategoryAvatar(status.budget.category)
-            Text(categoryLabel(status.budget.category), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(
-                    R.string.budget_spent_of,
-                    VndFormatter.format(status.spent),
-                    VndFormatter.format(status.budget.amount)
-                ),
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        BudgetBar(status)
-        if (warning != null) Text(warning, color = warningColor, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-/** "Chi theo danh mục": a donut (from two categories up) over one row per category. */
-@Composable
-internal fun CategoryTotalsCard(totals: List<CategoryTotal>) {
-    val slices = totals.map {
-        DonutSlice(it.category.id, categoryLabel(it.category), it.amount, categoryVisual(it.category).color)
-    }
-    GroupedCard {
-        Column(Modifier.padding(vertical = SmallGap), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (totals.size >= MIN_CATEGORIES_FOR_DONUT) {
-                DonutChart(slices, stringResource(R.string.chart_total), Modifier.padding(RowPadding))
-            }
-            totals.forEach { total ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(RowPadding).testTag(LedgerTestTags.CATEGORY_TOTAL),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CategoryAvatar(total.category)
-                    Text(categoryLabel(total.category), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    MoneyText(-total.amount, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
-    }
-}
+private val RowMinHeight = 60.dp
+private val RowVerticalPadding = 10.dp

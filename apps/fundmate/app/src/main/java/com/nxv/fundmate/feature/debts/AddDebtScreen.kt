@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.DateButton
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.DebtDirection
 
@@ -47,6 +48,7 @@ fun AddDebtRoute(onBack: () -> Unit, viewModel: AddDebtViewModel = hiltViewModel
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = fundMateTopBarColors(),
                 title = { Text(stringResource(R.string.debts_add)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -26,8 +26,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
 import kotlin.math.atan2
@@ -36,6 +38,10 @@ import kotlin.math.min
 
 private val DonutDefaultSize = 200.dp
 private val DonutPadding = 16.dp
+private val CompactPadding = 4.dp
+private val CompactBelow = 160.dp
+private val CenterPadding = 40.dp
+private val CompactCenterPadding = 20.dp
 private const val RING_WIDTH_RATIO = 0.16f
 private const val SELECTED_EXTRA = 1.35f
 private const val SLICE_GAP_DEG = 2f
@@ -51,7 +57,13 @@ private const val HIT_OUTER = 1.15f
  * tap again or in the centre to go back to [centerLabel] and the total.
  */
 @Composable
-fun DonutChart(slices: List<DonutSlice>, centerLabel: String, modifier: Modifier = Modifier) {
+fun DonutChart(
+    slices: List<DonutSlice>,
+    centerLabel: String,
+    modifier: Modifier = Modifier,
+    diameter: Dp = DonutDefaultSize
+) {
+    val compact = diameter < CompactBelow
     val otherLabel = stringResource(R.string.chart_other)
     val resources = LocalResources.current
     val merged = remember(slices, otherLabel) { mergeSmallSlices(slices, otherLabel, CategorySlate) }
@@ -73,7 +85,7 @@ fun DonutChart(slices: List<DonutSlice>, centerLabel: String, modifier: Modifier
     val track = MaterialTheme.colorScheme.surfaceVariant
     val draw = rememberDrawProgress()
     Box(
-        modifier = modifier.size(DonutDefaultSize).aspectRatio(1f).clearAndSetSemantics {
+        modifier = modifier.size(diameter).aspectRatio(1f).clearAndSetSemantics {
             contentDescription = description
         },
         contentAlignment = Alignment.Center
@@ -81,7 +93,7 @@ fun DonutChart(slices: List<DonutSlice>, centerLabel: String, modifier: Modifier
         Canvas(
             Modifier
                 .fillMaxSize()
-                .padding(DonutPadding)
+                .padding(if (compact) CompactPadding else DonutPadding)
                 .pointerInput(sweeps) {
                     detectTapGestures { tap ->
                         selected = hitSlice(tap, Size(size.width.toFloat(), size.height.toFloat()), sweeps)
@@ -112,7 +124,7 @@ fun DonutChart(slices: List<DonutSlice>, centerLabel: String, modifier: Modifier
                 start += sweeps[i]
             }
         }
-        DonutCenter(merged.getOrNull(selected ?: -1), centerLabel, total)
+        DonutCenter(merged.getOrNull(selected ?: -1), centerLabel, total, compact)
     }
 }
 
@@ -128,18 +140,23 @@ private fun hitSlice(tap: Offset, size: Size, sweeps: List<Float>): Int? {
 }
 
 @Composable
-private fun DonutCenter(slice: DonutSlice?, centerLabel: String, total: Long) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 40.dp)) {
+private fun DonutCenter(slice: DonutSlice?, centerLabel: String, total: Long, compact: Boolean) {
+    val amount = slice?.amount ?: total
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = if (compact) CompactCenterPadding else CenterPadding)
+    ) {
         Text(
             text = slice?.label ?: centerLabel,
-            style = MaterialTheme.typography.labelMedium,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1
         )
         Text(
-            text = VndFormatter.format(slice?.amount ?: total),
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TABULAR_NUMBERS),
+            text = if (compact) VndFormatter.short(amount) else VndFormatter.format(amount),
+            style = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                .copy(fontWeight = FontWeight.Bold, fontFeatureSettings = TABULAR_NUMBERS),
             textAlign = TextAlign.Center,
             maxLines = 1
         )

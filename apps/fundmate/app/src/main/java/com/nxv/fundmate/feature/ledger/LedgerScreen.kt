@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,7 +29,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,16 +54,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.EmptyState
-import com.nxv.fundmate.core.designsystem.FabCorner
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.HeroBalanceCard
-import com.nxv.fundmate.core.designsystem.SectionHeader
+import com.nxv.fundmate.core.designsystem.RoundIconButton
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.MonthSummary
@@ -187,31 +189,23 @@ fun LedgerScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            val success = uiState as? LedgerUiState.Success
-            TopAppBar(
-                title = {
-                    Text(
-                        if (success != null) {
-                            stringResource(R.string.ledger_title, success.month.monthValue, success.month.year)
-                        } else {
-                            ""
-                        }
-                    )
-                },
-                actions = {
-                    LedgerActions(
-                        success = success,
-                        onPreviousMonth = onPreviousMonth,
-                        onNextMonth = onNextMonth,
-                        onBudgets = onBudgets,
-                        onExport = onExport,
-                        onImport = { confirmImport = true }
-                    )
-                }
+            LedgerTopBar(
+                success = uiState as? LedgerUiState.Success,
+                onPreviousMonth = onPreviousMonth,
+                onNextMonth = onNextMonth,
+                onBudgets = onBudgets,
+                onExport = onExport,
+                onImport = { confirmImport = true }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddClick, shape = RoundedCornerShape(FabCorner)) {
+            FloatingActionButton(
+                onClick = onAddClick,
+                shape = RoundedCornerShape(LedgerFabCorner),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(LedgerFabSize)
+            ) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.ledger_add))
             }
         },
@@ -254,6 +248,49 @@ fun LedgerScreen(
     }
 }
 
+/** "Xin chào" over the month in bold, with round white buttons for the previous/next month and the menu. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LedgerTopBar(
+    success: LedgerUiState.Success?,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onBudgets: () -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    stringResource(R.string.ledger_greeting),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    if (success != null) {
+                        stringResource(R.string.ledger_title, success.month.monthValue, success.month.year)
+                    } else {
+                        ""
+                    },
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        },
+        colors = fundMateTopBarColors(),
+        actions = {
+            LedgerActions(
+                success = success,
+                onPreviousMonth = onPreviousMonth,
+                onNextMonth = onNextMonth,
+                onBudgets = onBudgets,
+                onExport = onExport,
+                onImport = onImport
+            )
+        }
+    )
+}
+
 @Composable
 private fun LedgerActions(
     success: LedgerUiState.Success?,
@@ -264,14 +301,14 @@ private fun LedgerActions(
     onImport: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    IconButton(onClick = onPreviousMonth, enabled = success != null) {
+    RoundIconButton(onClick = onPreviousMonth, enabled = success != null) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.ledger_previous))
     }
-    IconButton(onClick = onNextMonth, enabled = success?.canGoNext == true) {
+    RoundIconButton(onClick = onNextMonth, enabled = success?.canGoNext == true) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.ledger_next))
     }
     Box {
-        IconButton(onClick = { menuOpen = true }) {
+        RoundIconButton(onClick = { menuOpen = true }) {
             Icon(Icons.Filled.MoreVert, stringResource(R.string.ledger_more))
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -316,25 +353,13 @@ private fun LedgerContent(
         if (state.filterWallets.isNotEmpty()) {
             item(key = "filter") { WalletFilterRow(state.filterWallets, state.walletFilter, walletActions.onFilter) }
         }
-        if (state.budgets.isNotEmpty()) {
-            item(key = "budgets") {
-                Column(Modifier.padding(bottom = SectionGap)) {
-                    SectionHeader(
-                        title = stringResource(R.string.budget_section),
-                        actionLabel = stringResource(R.string.section_see_all),
-                        onAction = onBudgets
-                    )
-                    BudgetsCard(state.budgets)
-                }
-            }
-        }
         if (state.summary.expenseByCategory.isNotEmpty()) {
             item(key = "categories") {
-                Column(Modifier.padding(bottom = SectionGap)) {
-                    SectionHeader(stringResource(R.string.ledger_by_category))
-                    CategoryTotalsCard(state.summary.expenseByCategory)
-                }
+                CategoryTotalsCard(state.summary.expenseByCategory, Modifier.padding(bottom = SectionGap))
             }
+        }
+        if (state.budgets.isNotEmpty()) {
+            item(key = "budgets") { BudgetsCard(state.budgets, onBudgets, Modifier.padding(bottom = SectionGap)) }
         }
         transactionSection(state, days, onDelete, onEdit)
         transferSection(state.transfers, onDeleteTransfer)
@@ -345,6 +370,8 @@ private fun LedgerContent(
 data class BalanceCardState(val hidden: Boolean = false, val onToggle: () -> Unit = {})
 
 private val ScreenMargin = 16.dp
+private val LedgerFabSize = 60.dp
+private val LedgerFabCorner = 20.dp
 
 object LedgerTestTags {
     const val LIST = "ledger_list"

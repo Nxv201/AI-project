@@ -33,7 +33,8 @@ class HeroBalanceCardTest {
     @Test fun visible_showsBalanceAndFlows() {
         setContent(hidden = false)
         composeRule.onNodeWithText("1.250.000đ").assertIsDisplayed()
-        composeRule.onNodeWithText("3.000.000đ").assertIsDisplayed()
+        // The month's income carries a "+" in its pill, as in the mockup ("+15.000.000").
+        composeRule.onNodeWithText("+3.000.000đ").assertIsDisplayed()
         composeRule.onNodeWithText("\u22121.750.000đ").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Ẩn số dư").assertIsDisplayed()
     }

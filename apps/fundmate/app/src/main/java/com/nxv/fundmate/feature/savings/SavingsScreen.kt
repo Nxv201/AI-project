@@ -64,8 +64,10 @@ import com.nxv.fundmate.core.designsystem.HeroCardCorner
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.RingProgress
 import com.nxv.fundmate.core.designsystem.SectionHeader
+import com.nxv.fundmate.core.designsystem.TopLevelTitle
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.avatarColor
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.designsystem.rememberCountUp
 import com.nxv.fundmate.core.designsystem.rememberDrawProgress
 import com.nxv.fundmate.core.model.SavingsGoal
@@ -80,7 +82,11 @@ fun SavingsRoute(viewModel: SavingsViewModel = hiltViewModel()) {
 @Composable
 private fun SavingsScreen(uiState: SavingsUiState, viewModel: SavingsViewModel) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.savings_title)) }) },
+        topBar = {
+            TopAppBar(title = {
+                TopLevelTitle(stringResource(R.string.savings_title))
+            }, colors = fundMateTopBarColors())
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = viewModel::onCreateClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.savings_add))

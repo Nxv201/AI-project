@@ -70,8 +70,10 @@ import com.nxv.fundmate.core.designsystem.GroupedCard
 import com.nxv.fundmate.core.designsystem.HeroCardCorner
 import com.nxv.fundmate.core.designsystem.InitialAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.RoundIconButton
 import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.designsystem.groupFundGradient
 import com.nxv.fundmate.core.designsystem.splitBar
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
@@ -131,6 +133,7 @@ fun GroupDetailScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                colors = fundMateTopBarColors(),
                 title = {
                     Text(
                         (uiState as? GroupDetailUiState.Success)?.group?.name.orEmpty(),
@@ -138,13 +141,13 @@ fun GroupDetailScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, colors = roundIconColors()) {
+                    RoundIconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
                     }
                 },
                 actions = {
                     if (uiState is GroupDetailUiState.Success) {
-                        IconButton(onClick = { onShare(uiState) }, colors = roundIconColors()) {
+                        RoundIconButton(onClick = { onShare(uiState) }) {
                             Icon(Icons.Filled.Share, stringResource(R.string.report_share))
                         }
                     }
@@ -426,7 +429,7 @@ private val StackOverlap = (-8).dp
 private const val MAX_STACKED = 5
 private val ActionHeight = 44.dp
 private val ActionCorner = 14.dp
-private val ActionScrim = Color.Black.copy(alpha = 0.22f)
+private val ActionScrim = Color.White.copy(alpha = 0.18f)
 private val RowAvatarSize = 32.dp
 private val NameWidth = 76.dp
 private val AmountWidth = 84.dp
@@ -466,9 +469,3 @@ private fun GroupDetailPreview() {
         )
     }
 }
-
-@Composable
-private fun roundIconColors() = IconButtonDefaults.iconButtonColors(
-    containerColor = MaterialTheme.colorScheme.surface,
-    contentColor = MaterialTheme.colorScheme.onSurface
-)

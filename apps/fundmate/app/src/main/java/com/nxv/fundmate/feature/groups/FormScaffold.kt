@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 
 /** Scaffold with a back arrow and a scrolling column, shared by the group forms. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,6 +34,7 @@ internal fun FormScaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                colors = fundMateTopBarColors(),
                 title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

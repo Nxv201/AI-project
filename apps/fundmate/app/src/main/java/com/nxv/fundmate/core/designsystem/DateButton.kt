@@ -1,13 +1,16 @@
 package com.nxv.fundmate.core.designsystem
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -20,12 +23,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+private val ChipMinHeight = 36.dp
 private val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /**
@@ -48,7 +53,9 @@ fun DateButton(
             label = { Text(label) },
             leadingIcon = { Icon(Icons.Rounded.CalendarToday, contentDescription = null) },
             shape = CircleShape,
-            modifier = modifier
+            colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = null,
+            modifier = modifier.heightIn(min = ChipMinHeight)
         )
     } else {
         OutlinedButton(onClick = { showPicker = true }, modifier = modifier) { Text(label) }
