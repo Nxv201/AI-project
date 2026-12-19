@@ -56,7 +56,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         WalletEntity::class,
         TransferEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -65,7 +65,8 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
-        AutoMigration(from = 8, to = 9)
+        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10)
     ]
 )
 abstract class FundMateDatabase : RoomDatabase() {

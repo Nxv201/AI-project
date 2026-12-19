@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.backup.InvalidBackupException
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
@@ -304,5 +305,42 @@ class BackupRepositoryTest {
         assertEquals(listOf(Wallet.DEFAULT_ID), wallets.map { it.wallet.id })
         // 10.000.000 salary − 60.000 racket − 200.000 contributed by "me".
         assertEquals(9_740_000L, wallets.single().balance)
+    }
+
+    /** AC30: a backup keeps a card's limit and days; a version 6 file (no cards) still reads. */
+    @Test fun ac30_creditCard_roundTrips_andVersionSixFileReads() = runTest {
+        val source = newApp()
+        val terms = CreditCardTerms(creditLimit = 20_000_000, statementDay = 25, dueDay = 10)
+        val visa = source.wallets.add(NewWallet("Visa", WalletType.CREDIT_CARD, -1_000_000, creditCard = terms))
+        val json = source.backup.export()
+        val target = newApp()
+
+        target.backup.import(json)
+
+        val restored = target.wallets.observeBalances().first().single { it.wallet.id == visa }
+        assertEquals(terms, restored.wallet.creditCard)
+        assertEquals(1_000_000L, restored.cardDebt)
+
+        val v6 = JSONObject(newApp().apply { fill() }.backup.export()).put("formatVersion", 6)
+        val older = newApp()
+        older.backup.import(v6.toString())
+        assertTrue(older.wallets.observeBalances().first().all { it.wallet.creditCard == null })
+    }
+
+    @Test fun creditCardWithoutLimit_isRejected() = runTest {
+        val source = newApp()
+        source.wallets.add(
+            NewWallet("Visa", WalletType.CREDIT_CARD, 0, creditCard = CreditCardTerms(20_000_000, 25, 10))
+        )
+        val broken = JSONObject(source.backup.export()).apply {
+            val list = getJSONArray("wallets")
+            for (i in 0 until list.length()) list.getJSONObject(i).remove("creditLimit")
+        }
+
+        try {
+            newApp().backup.import(broken.toString())
+            fail("Expected InvalidBackupException")
+        } catch (_: InvalidBackupException) {
+        }
     }
 }

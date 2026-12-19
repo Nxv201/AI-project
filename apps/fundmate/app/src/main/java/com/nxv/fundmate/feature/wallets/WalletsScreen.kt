@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -59,6 +60,7 @@ import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import com.nxv.fundmate.core.model.WalletRuleException.Reason
 import com.nxv.fundmate.core.model.WalletType
+import java.time.LocalDate
 
 @Composable
 fun WalletsRoute(onBack: () -> Unit, viewModel: WalletsViewModel = hiltViewModel()) {
@@ -104,12 +106,7 @@ private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TransferDialog(
-    draft: TransferDraft,
-    wallets: List<Wallet>,
-    today: java.time.LocalDate,
-    viewModel: WalletsViewModel
-) {
+private fun TransferDialog(draft: TransferDraft, wallets: List<Wallet>, today: LocalDate, viewModel: WalletsViewModel) {
     AlertDialog(
         onDismissRequest = viewModel::onTransferDismiss,
         title = { Text(stringResource(R.string.transfer_title)) },
@@ -176,7 +173,7 @@ private fun WalletList(state: WalletsUiState, onSelect: (Wallet) -> Unit, modifi
                 }
             }
         }
-        items(state.active, key = { it.wallet.id }) { WalletRow(it, onSelect) }
+        items(state.active, key = { it.wallet.id }) { WalletRow(it, state.today, onSelect) }
         if (state.archived.isNotEmpty()) {
             item {
                 Text(
@@ -185,19 +182,24 @@ private fun WalletList(state: WalletsUiState, onSelect: (Wallet) -> Unit, modifi
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            items(state.archived, key = { it.wallet.id }) { WalletRow(it, onSelect) }
+            items(state.archived, key = { it.wallet.id }) { WalletRow(it, state.today, onSelect) }
         }
     }
 }
 
 @Composable
-private fun WalletRow(item: WalletBalance, onSelect: (Wallet) -> Unit) {
+private fun WalletRow(item: WalletBalance, today: LocalDate, onSelect: (Wallet) -> Unit) {
     val wallet = item.wallet
     ListItem(
         leadingContent = { Icon(wallet.type.icon, contentDescription = null) },
         headlineContent = { Text(wallet.name) },
-        supportingContent = if (wallet.excludeFromTotal) {
-            { Text(stringResource(R.string.wallets_excluded)) }
+        supportingContent = if (wallet.excludeFromTotal || wallet.creditCard != null) {
+            {
+                Column {
+                    if (wallet.creditCard != null) CardSummary(item, today)
+                    if (wallet.excludeFromTotal) Text(stringResource(R.string.wallets_excluded))
+                }
+            }
         } else {
             null
         },
@@ -262,19 +264,27 @@ private fun WalletForm(editor: WalletEditor, viewModel: WalletsViewModel) {
                 )
             }
         }
+        if (editor.isCard) CardFields(editor, viewModel)
         AmountField(
             digits = editor.balanceDigits,
             onDigitsChange = viewModel::onBalanceChange,
-            label = stringResource(if (editor.isNew) R.string.wallets_balance_now else R.string.wallets_initial),
+            label = stringResource(balanceLabel(editor)),
             modifier = Modifier.fillMaxWidth()
         )
-        SwitchRow(stringResource(R.string.wallets_negative), editor.negative, viewModel::onNegativeChange)
+        SwitchRow(
+            stringResource(if (editor.isCard) R.string.card_overpaid else R.string.wallets_negative),
+            editor.negative,
+            viewModel::onNegativeChange
+        )
         SwitchRow(stringResource(R.string.wallets_exclude), editor.excludeFromTotal, viewModel::onExcludeChange)
         editor.error?.let {
             Text(stringResource(it.message), color = MaterialTheme.colorScheme.error)
         }
         if (!editor.isNew && !editor.archived) {
             TextButton(onClick = viewModel::onAdjustClick) { Text(stringResource(R.string.wallets_adjust)) }
+            if (editor.isCard) {
+                TextButton(onClick = viewModel::onPayCardClick) { Text(stringResource(R.string.card_pay)) }
+            }
         }
         if (!editor.isNew) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,15 +303,26 @@ private fun AdjustDialog(wallet: WalletBalance, draft: AdjustDraft, viewModel: W
         onDismissRequest = viewModel::onAdjustDismiss,
         title = { Text(stringResource(R.string.wallets_adjust) + ": " + wallet.wallet.name) },
         text = {
+            val isCard = wallet.wallet.creditCard != null
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.wallets_adjust_now, VndFormatter.format(wallet.balance)))
+                Text(
+                    if (isCard) {
+                        stringResource(R.string.card_adjust_now, VndFormatter.format(-wallet.balance))
+                    } else {
+                        stringResource(R.string.wallets_adjust_now, VndFormatter.format(wallet.balance))
+                    }
+                )
                 AmountField(
                     digits = draft.balanceDigits,
                     onDigitsChange = viewModel::onAdjustBalanceChange,
-                    label = stringResource(R.string.wallets_adjust_actual),
+                    label = stringResource(if (isCard) R.string.card_adjust_actual else R.string.wallets_adjust_actual),
                     modifier = Modifier.fillMaxWidth().testTag(WalletsTestTags.ADJUST)
                 )
-                SwitchRow(stringResource(R.string.wallets_negative), draft.negative, viewModel::onAdjustNegativeChange)
+                SwitchRow(
+                    stringResource(if (isCard) R.string.card_overpaid else R.string.wallets_negative),
+                    draft.negative,
+                    viewModel::onAdjustNegativeChange
+                )
             }
         },
         confirmButton = { TextButton(onClick = viewModel::onAdjustSave) { Text(stringResource(R.string.add_save)) } },
@@ -325,6 +346,7 @@ private val WalletType.icon: ImageVector
         WalletType.BANK -> Icons.Outlined.AccountBalance
         WalletType.E_WALLET -> Icons.Outlined.PhoneAndroid
         WalletType.OTHER -> Icons.Outlined.AccountBalanceWallet
+        WalletType.CREDIT_CARD -> Icons.Outlined.CreditCard
     }
 
 private val WalletType.label: Int
@@ -333,6 +355,7 @@ private val WalletType.label: Int
         WalletType.BANK -> R.string.wallet_type_bank
         WalletType.E_WALLET -> R.string.wallet_type_e_wallet
         WalletType.OTHER -> R.string.wallet_type_other
+        WalletType.CREDIT_CARD -> R.string.wallet_type_credit_card
     }
 
 private val Reason.message: Int
@@ -345,6 +368,7 @@ private val Reason.message: Int
 object WalletsTestTags {
     const val NAME = "wallet_name"
     const val ADJUST = "wallet_adjust"
+    const val LIMIT = "wallet_card_limit"
 
     fun wallet(id: String) = "wallets_row_$id"
 }

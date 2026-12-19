@@ -92,7 +92,8 @@ class FakeWalletRepository : WalletRepository {
                     input.type,
                     input.initialBalance,
                     input.excludeFromTotal,
-                    sortOrder = it.size
+                    sortOrder = it.size,
+                    creditCard = input.creditCard.takeIf { input.type == WalletType.CREDIT_CARD }
                 )
         }
         return id
@@ -105,7 +106,8 @@ class FakeWalletRepository : WalletRepository {
                 name = input.name.trim(),
                 type = input.type,
                 initialBalance = input.initialBalance,
-                excludeFromTotal = input.excludeFromTotal
+                excludeFromTotal = input.excludeFromTotal,
+                creditCard = input.creditCard.takeIf { input.type == WalletType.CREDIT_CARD }
             )
         }
     }

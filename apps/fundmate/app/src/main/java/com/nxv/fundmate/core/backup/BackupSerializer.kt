@@ -15,6 +15,7 @@ import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
+import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.MemberRole
@@ -52,13 +53,14 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
  * Version 1 (release 1) has no `budgets`; version 2 adds them; version 3 adds `debts` and
  * `debtPayments`; version 4 adds `savingsGoals` and `savingsMoves`; version 5 adds `wallets` and a
  * `walletId` on every entry. All can be read; missing tables come back empty, and a file older than
- * version 5 gets the "Tiền mặt" wallet holding all its entries. Version 6 adds `transfers`.
+ * version 5 gets the "Tiền mặt" wallet holding all its entries. Version 6 adds `transfers`. Version 7 adds
+ * `creditLimit`, `statementDay` and `dueDay` to credit card wallets (left out for other wallets).
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 6
+    const val FORMAT_VERSION = 7
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
@@ -336,6 +338,11 @@ object BackupSerializer {
         .put("id", id).put("name", name).put("type", type).put("initialBalance", initialBalance)
         .put("excludeFromTotal", excludeFromTotal).put("archived", archived).put("sortOrder", sortOrder)
         .put("createdAt", createdAt).put("updatedAt", updatedAt)
+        .apply {
+            creditLimit?.let { put("creditLimit", it) }
+            statementDay?.let { put("statementDay", it) }
+            dueDay?.let { put("dueDay", it) }
+        }
 
     private fun JSONObject.toWallet() = WalletEntity(
         id = getString("id"),
@@ -346,8 +353,22 @@ object BackupSerializer {
         archived = getBoolean("archived"),
         sortOrder = getInt("sortOrder"),
         createdAt = getLong("createdAt"),
-        updatedAt = getLong("updatedAt")
-    )
+        updatedAt = getLong("updatedAt"),
+        creditLimit = if (has("creditLimit")) getLong("creditLimit") else null,
+        statementDay = if (has("statementDay")) getInt("statementDay") else null,
+        dueDay = if (has("dueDay")) getInt("dueDay") else null
+    ).also { wallet ->
+        val limit = wallet.creditLimit
+        val statementDay = wallet.statementDay
+        val dueDay = wallet.dueDay
+        if (wallet.type == WalletType.CREDIT_CARD.name) {
+            val valid = limit != null && statementDay != null && dueDay != null &&
+                CreditCardTerms(limit, statementDay, dueDay).isValid
+            require(valid) { "Credit card ${wallet.id} has a missing or invalid limit or day" }
+        } else {
+            require(limit == null && statementDay == null && dueDay == null) { "Wallet ${wallet.id} is not a card" }
+        }
+    }
 
     private fun TransferEntity.toJson() = JSONObject()
         .put("id", id).put("fromWalletId", fromWalletId).put("toWalletId", toWalletId).put("amount", amount)
