@@ -38,7 +38,10 @@ fun rememberReduceMotion(): Boolean {
     }
 }
 
-/** [target] counted up from the previous value (0 the first time) over ~600ms; [target] at once when motion is reduced. */
+/**
+ * [target] counted up from the previous value (0 the first time) over ~600ms;
+ * [target] at once when motion is reduced.
+ */
 @Composable
 fun rememberCountUp(target: Long): Long {
     val reduce = rememberReduceMotion()
