@@ -25,7 +25,7 @@ internal val LightFundMateColors = FundMateColors(
     expense = Color(0xFFE5484D),
     warning = Color(0xFFF5A524),
     heroGradientStart = Color(0xFF0B6E4F),
-    heroGradientEnd = Color(0xFF1DB980),
+    heroGradientEnd = Color(0xFF0D8259),
     onHero = Color.White
 )
 
@@ -34,7 +34,7 @@ internal val DarkFundMateColors = FundMateColors(
     expense = Color(0xFFFF8A8D),
     warning = Color(0xFFFFC75F),
     heroGradientStart = Color(0xFF0F5A42),
-    heroGradientEnd = Color(0xFF138C63),
+    heroGradientEnd = Color(0xFF118560),
     onHero = Color.White
 )
 
