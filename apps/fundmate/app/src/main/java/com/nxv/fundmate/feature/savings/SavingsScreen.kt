@@ -33,7 +33,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.CardCorner
+import com.nxv.fundmate.core.designsystem.ConfettiBurst
 import com.nxv.fundmate.core.designsystem.EmptyState
 import com.nxv.fundmate.core.designsystem.FabCorner
 import com.nxv.fundmate.core.designsystem.FundMateTheme
@@ -61,6 +66,8 @@ import com.nxv.fundmate.core.designsystem.RingProgress
 import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.avatarColor
+import com.nxv.fundmate.core.designsystem.rememberCountUp
+import com.nxv.fundmate.core.designsystem.rememberDrawProgress
 import com.nxv.fundmate.core.model.SavingsGoal
 
 @Composable
@@ -113,7 +120,7 @@ internal fun GoalList(
         } else {
             item { TotalsCard(SavingsTotals.of(goals)) }
             item { SectionHeader(stringResource(R.string.savings_your_goals)) }
-            items(goals, key = { it.id }) { goal -> GoalCard(goal, onSelect) }
+            items(goals, key = { it.id }) { goal -> GoalCard(goal, onSelect, Modifier.animateItem()) }
         }
         item { AddGoalCard(onCreate) }
     }
@@ -122,6 +129,7 @@ internal fun GoalList(
 @Composable
 private fun TotalsCard(totals: SavingsTotals) {
     val onHero = FundMateTheme.colors.onHero
+    val draw = rememberDrawProgress()
     val gradient = Brush.linearGradient(
         listOf(FundMateTheme.colors.heroGradientStart, FundMateTheme.colors.heroGradientEnd)
     )
@@ -131,9 +139,9 @@ private fun TotalsCard(totals: SavingsTotals) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.savings_saved_total), style = MaterialTheme.typography.labelLarge)
-            MoneyText(totals.saved, style = MaterialTheme.typography.displaySmall, color = onHero)
+            MoneyText(rememberCountUp(totals.saved), style = MaterialTheme.typography.displaySmall, color = onHero)
             LinearProgressIndicator(
-                progress = { totals.fraction },
+                progress = { totals.fraction * draw },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                 color = onHero,
                 trackColor = onHero.copy(alpha = TRACK_ALPHA),
@@ -154,48 +162,58 @@ private fun TotalsCard(totals: SavingsTotals) {
 }
 
 @Composable
-private fun GoalCard(goal: SavingsGoal, onSelect: (SavingsGoal) -> Unit) {
+private fun GoalCard(goal: SavingsGoal, onSelect: (SavingsGoal) -> Unit, modifier: Modifier = Modifier) {
     val colors = FundMateTheme.colors
+    var wasReached by remember(goal.id) { mutableStateOf(goal.isReached) }
+    var burst by remember(goal.id) { mutableStateOf(false) }
+    LaunchedEffect(goal.isReached) {
+        // Only a goal that reaches 100% while the screen is open celebrates; one that was already done does not.
+        if (goal.isReached && !wasReached) burst = true
+        wasReached = goal.isReached
+    }
     val ringColor = if (goal.isReached) colors.income else avatarColor(goal.id)
     GroupedCard(
-        Modifier
+        modifier
             .clickable(onClickLabel = stringResource(R.string.savings_open)) { onSelect(goal) }
             .testTag(SavingsTestTags.goal(goal.id))
     ) {
-        Row(
-            Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RingProgress(fraction = goal.percent / PERCENT_SCALE, label = goal.name, color = ringColor)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Box {
+            Row(
+                Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RingProgress(fraction = goal.percent / PERCENT_SCALE, label = goal.name, color = ringColor)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Text(
+                            goal.name,
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (goal.isReached) DoneBadge()
+                    }
                     Text(
-                        goal.name,
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        stringResource(
+                            R.string.savings_of,
+                            VndFormatter.format(goal.saved),
+                            VndFormatter.format(goal.target)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
                     )
-                    if (goal.isReached) DoneBadge()
+                    Text(
+                        if (goal.isReached) {
+                            stringResource(R.string.savings_reached)
+                        } else {
+                            stringResource(R.string.savings_remaining, VndFormatter.format(goal.left))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    stringResource(
-                        R.string.savings_of,
-                        VndFormatter.format(goal.saved),
-                        VndFormatter.format(goal.target)
-                    ),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    if (goal.isReached) {
-                        stringResource(R.string.savings_reached)
-                    } else {
-                        stringResource(R.string.savings_remaining, VndFormatter.format(goal.left))
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
+            if (burst) ConfettiBurst(seed = goal.id.hashCode(), modifier = Modifier.matchParentSize())
         }
     }
 }

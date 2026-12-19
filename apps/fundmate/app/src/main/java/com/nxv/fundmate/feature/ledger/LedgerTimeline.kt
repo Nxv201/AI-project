@@ -117,7 +117,7 @@ internal fun LazyListScope.transactionSection(
     }
     item(key = "transactions-title") { SectionHeader(stringResource(R.string.ledger_transactions)) }
     days.forEach { day ->
-        item(key = "day-${day.date}") { DayHeader(day) }
+        item(key = "day-${day.date}") { DayHeader(day, Modifier.animateItem()) }
         itemsIndexed(day.items, key = { _, entry -> entry.id }) { index, transaction ->
             TransactionRow(
                 transaction = transaction,
@@ -125,7 +125,8 @@ internal fun LazyListScope.transactionSection(
                 shape = groupedRowShape(index, day.items.size),
                 onDelete = onDelete,
                 onEdit = onEdit,
-                modifier = Modifier.padding(bottom = if (index == day.items.lastIndex) SectionGap else 0.dp)
+                modifier = Modifier.animateItem()
+                    .padding(bottom = if (index == day.items.lastIndex) SectionGap else 0.dp)
             )
         }
     }
@@ -139,7 +140,8 @@ internal fun LazyListScope.transferSection(transfers: List<TransferRow>, onDelet
             row = row,
             onDelete = onDelete,
             shape = groupedRowShape(index, transfers.size),
-            modifier = Modifier.padding(bottom = if (index == transfers.lastIndex) SectionGap else 0.dp)
+            modifier = Modifier.animateItem()
+                .padding(bottom = if (index == transfers.lastIndex) SectionGap else 0.dp)
         )
     }
 }

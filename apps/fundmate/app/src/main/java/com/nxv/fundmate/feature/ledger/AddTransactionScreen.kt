@@ -56,6 +56,7 @@ import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DateButton
 import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.TransactionType
 import java.time.LocalDate
@@ -63,8 +64,12 @@ import java.time.LocalDate
 @Composable
 fun AddTransactionRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: AddTransactionViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = rememberHapticConfirm()
     LaunchedEffect(uiState.saved) {
-        if (uiState.saved) onSaved()
+        if (uiState.saved) {
+            haptic()
+            onSaved()
+        }
     }
     AddTransactionScreen(
         uiState = uiState,

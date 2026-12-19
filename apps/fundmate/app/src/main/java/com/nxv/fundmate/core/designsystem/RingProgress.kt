@@ -41,6 +41,7 @@ fun RingProgress(
     color: Color = MaterialTheme.colorScheme.primary
 ) {
     val percent = ringPercent(fraction)
+    val draw = rememberDrawProgress()
     val track = MaterialTheme.colorScheme.surfaceVariant
     val description = stringResource(R.string.ring_cd, label, percent)
     Box(
@@ -56,7 +57,7 @@ fun RingProgress(
             drawArc(
                 color = color,
                 startAngle = START_ANGLE,
-                sweepAngle = FULL_SWEEP * percent / PERCENT_SCALE,
+                sweepAngle = FULL_SWEEP * percent / PERCENT_SCALE * draw,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,

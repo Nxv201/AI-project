@@ -48,10 +48,12 @@ internal fun WalletList(state: WalletsUiState, onSelect: (Wallet) -> Unit, modif
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { TotalCard(state.total) }
-        items(state.active, key = { it.wallet.id }) { WalletCard(it, state.today, onSelect) }
+        items(state.active, key = { it.wallet.id }) { WalletCard(it, state.today, onSelect, Modifier.animateItem()) }
         if (state.archived.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.wallets_archived)) }
-            items(state.archived, key = { it.wallet.id }) { WalletCard(it, state.today, onSelect) }
+            items(state.archived, key = { it.wallet.id }) {
+                WalletCard(it, state.today, onSelect, Modifier.animateItem())
+            }
         }
     }
 }
@@ -73,13 +75,18 @@ private fun TotalCard(total: Long) {
 
 /** A wallet drawn like a bank card: gradient by type, icon, name and balance; credit cards add limit and debt. */
 @Composable
-private fun WalletCard(item: WalletBalance, today: LocalDate, onSelect: (Wallet) -> Unit) {
+private fun WalletCard(
+    item: WalletBalance,
+    today: LocalDate,
+    onSelect: (Wallet) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val wallet = item.wallet
     val onCard = FundMateTheme.colors.onHero
     val gradient = Brush.linearGradient(walletGradient(wallet.type))
     CompositionLocalProvider(LocalContentColor provides onCard) {
         Column(
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CardCorner))
                 .background(gradient)
