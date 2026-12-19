@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -17,4 +18,21 @@ interface CategoryDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CategoryEntity)
+
+    @Query("UPDATE transactions SET category = :toId, updatedAt = :now WHERE category = :fromId")
+    suspend fun moveTransactions(fromId: String, toId: String, now: Long)
+
+    @Query("DELETE FROM budgets WHERE categoryId = :id")
+    suspend fun deleteBudget(id: String)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    /** Deletes category [id] in one transaction: its entries move to [moveToId] and its budget goes. */
+    @Transaction
+    suspend fun deleteMovingTransactions(id: String, moveToId: String, now: Long) {
+        moveTransactions(id, moveToId, now)
+        deleteBudget(id)
+        deleteById(id)
+    }
 }

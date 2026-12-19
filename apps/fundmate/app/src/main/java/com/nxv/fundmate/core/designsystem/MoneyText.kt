@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -51,7 +52,8 @@ fun moneyParts(amount: Long, showSign: Boolean = false): MoneyParts {
 /**
  * Shows a signed VND amount: positive as income, negative as expense, zero neutral. The text is a single node
  * ("−50.000đ"); the unit is drawn smaller and lighter. [showArrow] adds an up/down arrow for income/expense.
- * [color] overrides the income/expense colour (e.g. white on the hero gradient).
+ * [color] overrides the income/expense colour (e.g. white on the hero gradient). [short] writes millions and
+ * billions as "30 tr" / "1,5 tỷ" ([VndFormatter.short]) for narrow spots.
  */
 @Composable
 fun MoneyText(
@@ -60,7 +62,8 @@ fun MoneyText(
     style: TextStyle = LocalTextStyle.current,
     showSign: Boolean = false,
     showArrow: Boolean = false,
-    color: Color = Color.Unspecified
+    color: Color = Color.Unspecified,
+    short: Boolean = false
 ) {
     val colors = FundMateTheme.colors
     val signColor = when {
@@ -71,10 +74,14 @@ fun MoneyText(
     val textColor = if (color.isSpecified) color else signColor
     val parts = moneyParts(amount, showSign)
     val unitColor = if (textColor.isSpecified) textColor.copy(alpha = UNIT_ALPHA) else Color.Unspecified
-    val text = buildAnnotatedString {
-        append(parts.number)
-        withStyle(SpanStyle(fontSize = UNIT_SIZE_EM.em, color = unitColor)) {
-            append(parts.unit)
+    val text = if (short) {
+        AnnotatedString((if (showSign && amount > 0) "+" else "") + VndFormatter.short(amount))
+    } else {
+        buildAnnotatedString {
+            append(parts.number)
+            withStyle(SpanStyle(fontSize = UNIT_SIZE_EM.em, color = unitColor)) {
+                append(parts.unit)
+            }
         }
     }
     val textStyle = style.copy(fontFeatureSettings = TABULAR_NUMBERS)

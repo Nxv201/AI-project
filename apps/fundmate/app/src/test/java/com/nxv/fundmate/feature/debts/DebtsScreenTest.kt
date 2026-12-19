@@ -31,4 +31,23 @@ class DebtsScreenTest {
         composeRule.onNodeWithTag(DebtsTestTags.I_OWE).assertIsDisplayed()
         composeRule.onNodeWithTag(DebtsTestTags.EMPTY).assertIsDisplayed()
     }
+
+    @Test fun bigTotalsAreWrittenShortWithTheExactAmountBelow() {
+        composeRule.setContent {
+            FundMateTheme(dynamicColor = false) {
+                DebtsScreen(
+                    uiState = DebtsUiState(
+                        isLoading = false,
+                        totals = DebtTotals(owedToMe = 30_000_000, iOwe = 2_500_000)
+                    ),
+                    onAddClick = {},
+                    onSelect = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("30 tr").assertIsDisplayed()
+        composeRule.onNodeWithText("30.000.000đ").assertIsDisplayed()
+        // Under ten million the full amount fits.
+        composeRule.onNodeWithText("\u22122.500.000đ").assertIsDisplayed()
+    }
 }

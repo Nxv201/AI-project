@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,12 +44,14 @@ import com.nxv.fundmate.core.designsystem.GroupedCard
 import com.nxv.fundmate.core.designsystem.InitialAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.SectionHeader
+import com.nxv.fundmate.core.designsystem.TABULAR_NUMBERS
 import com.nxv.fundmate.core.designsystem.TopLevelTitle
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.model.Debt
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.MyGroupBalance
+import kotlin.math.abs
 
 @Composable
 fun DebtsRoute(onAddClick: () -> Unit, viewModel: DebtsViewModel = hiltViewModel()) {
@@ -176,12 +179,25 @@ private fun TotalCard(label: Int, amount: Long, tag: String, modifier: Modifier)
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Two cards share the width, so from ten million the big figure is written short ("30 tr", "1,5 tỷ")
+            // and the exact amount goes on a small line under it.
+            val short = abs(amount) >= SHORT_FROM
             MoneyText(
                 amount,
                 style = MaterialTheme.typography.titleLarge,
                 showArrow = true,
+                short = short,
                 modifier = Modifier.testTag(tag)
             )
+            if (short) {
+                Text(
+                    VndFormatter.format(abs(amount)),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -281,6 +297,8 @@ private fun DebtDialog(debt: Debt, state: DebtsUiState, actions: DebtDialogActio
         dismissButton = { TextButton(onClick = actions.onDismiss) { Text(stringResource(R.string.add_cancel)) } }
     )
 }
+
+private const val SHORT_FROM = 10_000_000L
 
 object DebtsTestTags {
     const val EMPTY = "debts_empty"

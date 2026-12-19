@@ -72,6 +72,9 @@
     <string name="ledger_delete">Xoá</string>
     <string name="ledger_deleted">Đã xoá khoản</string>
     <string name="ledger_undo">Hoàn tác</string>
+    <string name="ledger_copy">Sao chép sang ngày khác</string>
+    <string name="ledger_copy_title">Sao chép sang ngày</string>
+    <string name="ledger_copied">Đã sao chép sang %1$s</string>
     <string name="ledger_linked">Từ quỹ nhóm</string>
     <string name="ledger_previous">Tháng trước</string>
     <string name="ledger_next">Tháng sau</string>
@@ -100,6 +103,10 @@
     <string name="edit_title">Sửa khoản</string>
     <string name="category_add">Thêm danh mục</string>
     <string name="category_add_title">Danh mục mới</string>
+    <string name="category_delete_title">Xoá danh mục?</string>
+    <string name="category_delete_message">Xoá danh mục \"%1$s\"? Các khoản đã ghi sẽ chuyển sang \"%2$s\", ngân sách của danh mục này cũng bị xoá.</string>
+    <string name="category_delete_action">Xoá danh mục %1$s</string>
+    <string name="category_delete_hint">Nhấn giữ danh mục bạn tự tạo để xoá.</string>
     <string name="category_name">Tên danh mục</string>
     <string name="category_duplicate">Đã có danh mục này</string>
     <string name="add_back">Quay lại</string>
@@ -256,6 +263,9 @@
     <string name="budget_near_long">Gần vượt ngân sách</string>
     <string name="budget_card_title">Ngân sách</string>
     <string name="add_done">Xong</string>
+    <string name="hero_total_balance">Tổng số dư</string>
+    <string name="keypad_invalid">Không hợp lệ</string>
+    <string name="keypad_open">Mở bàn phím tính tiền</string>
     <string name="hero_hide">Ẩn số dư</string>
     <string name="hero_show">Hiện số dư</string>
     <string name="hero_hidden" translatable="false">••••••</string>

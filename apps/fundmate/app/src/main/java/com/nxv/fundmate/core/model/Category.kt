@@ -53,6 +53,12 @@ data class Category(val id: String, val type: TransactionType, val customName: S
         /** Every built-in category, adjustments included, for reading saved entries. */
         val builtIn: List<Category> = DefaultCategory.entries.map(::of)
 
+        /** The built-in "Khác" of [type], where entries of a deleted category go. */
+        fun otherFor(type: TransactionType): Category = when (type) {
+            TransactionType.EXPENSE -> of(DefaultCategory.OTHER_EXPENSE)
+            TransactionType.INCOME -> of(DefaultCategory.OTHER_INCOME)
+        }
+
         fun defaultFor(type: TransactionType): Category = when (type) {
             TransactionType.EXPENSE -> FOOD
             TransactionType.INCOME -> SALARY

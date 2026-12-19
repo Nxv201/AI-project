@@ -224,4 +224,41 @@ class LedgerViewModelTest {
             assertFalse((awaitItem() as LedgerUiState.Success).showBalanceHint)
         }
     }
+
+    @Test fun copy_addsSameEntryOnPickedDay_andFutureIsClamped() = runTest {
+        val lunch = tx("l", TransactionType.EXPENSE, 45_000).copy(note = "Cơm", category = Category.FOOD)
+        repository.set(lunch)
+        val vm = viewModel()
+
+        vm.onCopy(lunch, today.minusDays(3))
+        vm.onCopy(lunch, today.plusDays(5))
+
+        assertEquals(listOf(today.minusDays(3), today), repository.added.map { it.date })
+        with(repository.added.first()) {
+            assertEquals(TransactionType.EXPENSE, type)
+            assertEquals(45_000L, amount)
+            assertEquals(Category.FOOD, category)
+            assertEquals("Cơm", note)
+            assertEquals(lunch.walletId, walletId)
+        }
+        assertEquals(today, vm.copiedTo.value)
+        vm.onCopiedShown()
+        assertNull(vm.copiedTo.value)
+    }
+
+    @Test fun copy_ofGroupLinkedEntry_doesNothing() = runTest {
+        val linked = tx("g", TransactionType.EXPENSE, 100_000, linked = true)
+        viewModel().onCopy(linked, today.minusDays(1))
+        assertTrue(repository.added.isEmpty())
+    }
+
+    @Test fun copy_fromArchivedWallet_goesToDefaultWallet() = runTest {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, Wallet.DEFAULT_NAME, WalletType.CASH, 0),
+            Wallet("old", "Ví cũ", WalletType.BANK, 0, archived = true)
+        )
+        val entry = tx("o", TransactionType.EXPENSE, 20_000).copy(walletId = "old")
+        viewModel().onCopy(entry, today)
+        assertEquals(Wallet.DEFAULT_ID, repository.added.single().walletId)
+    }
 }

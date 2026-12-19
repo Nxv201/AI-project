@@ -79,6 +79,15 @@ class AddTransactionViewModel @Inject constructor(
         }
     }
 
+    /** Deletes a category the user added; its entries move to "Khác". A selected one falls back to "Khác" too. */
+    fun onDeleteCategory(category: Category) {
+        if (category.customName == null) return
+        viewModelScope.launch {
+            runCatching { repository.deleteCategory(category) }.getOrNull() ?: return@launch
+            edit { if (it.categoryId == category.id) it.copy(categoryId = Category.otherFor(category.type).id) else it }
+        }
+    }
+
     fun onWalletChange(walletId: String) = edit { state ->
         if (state.wallets.any { it.id == walletId }) state.copy(walletId = walletId) else state
     }

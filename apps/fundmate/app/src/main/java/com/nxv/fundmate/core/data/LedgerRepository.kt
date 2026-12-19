@@ -34,6 +34,12 @@ interface LedgerRepository {
      */
     suspend fun addCategory(type: TransactionType, name: String): Category
 
+    /**
+     * Deletes a category the user added. Its entries move to the built-in "Khác" of the same
+     * type and its budget is removed. Built-in categories cannot be deleted.
+     */
+    suspend fun deleteCategory(category: Category)
+
     /** Monthly budgets, in the order of [observeCategories]. */
     fun observeBudgets(): Flow<List<Budget>>
 
