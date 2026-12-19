@@ -115,7 +115,6 @@ internal fun LazyListScope.transactionSection(
         }
         return
     }
-    item(key = "transactions-title") { SectionHeader(stringResource(R.string.ledger_transactions)) }
     days.forEach { day ->
         item(key = "day-${day.date}") { DayHeader(day, Modifier.animateItem()) }
         itemsIndexed(day.items, key = { _, entry -> entry.id }) { index, transaction ->

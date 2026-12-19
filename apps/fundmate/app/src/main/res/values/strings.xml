@@ -57,11 +57,8 @@
     <string name="ledger_title">Tháng %1$d/%2$d</string>
     <string name="money_income_cd">Thu</string>
     <string name="money_expense_cd">Chi</string>
-    <string name="ledger_income">Thu</string>
-    <string name="ledger_expense">Chi</string>
     <string name="ledger_empty_title">Chưa có khoản nào</string>
     <string name="ledger_empty_message">Bấm + để thêm khoản thu hoặc chi trong tháng này.</string>
-    <string name="ledger_transactions">Giao dịch</string>
     <string-array name="weekdays">
         <item>Thứ Hai</item>
         <item>Thứ Ba</item>
@@ -81,7 +78,6 @@
     <string name="ledger_more">Thêm tuỳ chọn</string>
     <string name="ledger_by_category">Chi theo danh mục</string>
     <string name="budget_title">Ngân sách</string>
-    <string name="budget_section">Ngân sách tháng</string>
     <string name="budget_hint" formatted="false">Đặt hạn mức chi mỗi tháng cho từng danh mục. App cảnh báo khi chi từ 80% hạn mức.</string>
     <string name="budget_none">Chưa đặt</string>
     <string name="budget_set">Đặt ngân sách</string>
@@ -89,7 +85,6 @@
     <string name="budget_amount">Hạn mức mỗi tháng (đ)</string>
     <string name="budget_remove">Bỏ ngân sách</string>
     <string name="budget_spent_of">%1$s / %2$s</string>
-    <string name="budget_near">Gần vượt</string>
     <string name="budget_over">Vượt ngân sách %1$s</string>
     <string name="backup_export">Xuất sao lưu</string>
     <string name="backup_import">Nhập sao lưu</string>
@@ -110,7 +105,6 @@
     <string name="add_back">Quay lại</string>
     <string name="add_amount">Số tiền (đ)</string>
     <string name="add_amount_error">Số tiền phải lớn hơn 0</string>
-    <string name="add_category">Danh mục</string>
     <string name="add_note">Ghi chú</string>
     <string name="add_date">Ngày: %1$s</string>
     <string name="add_save">Lưu</string>
@@ -192,7 +186,6 @@
     <plurals name="report_recent">
         <item quantity="other">%1$d khoản gần nhất:</item>
     </plurals>
-    <string name="add_wallet">Ví</string>
     <string name="wallets_title">Ví</string>
     <string name="wallets_total">Tổng các ví</string>
     <string name="wallets_open">mở danh sách ví</string>
@@ -249,6 +242,20 @@
     <string name="wallets_adjust">Điều chỉnh số dư</string>
     <string name="wallets_adjust_actual">Số dư thực tế</string>
     <string name="wallets_adjust_now">Số dư trên app: %1$s</string>
+    <string name="hero_income_month">Thu tháng này</string>
+    <string name="hero_expense_month">Chi tháng này</string>
+    <string name="ledger_greeting">Xin chào</string>
+    <string name="add_type_expense">Khoản chi</string>
+    <string name="add_type_income">Khoản thu</string>
+    <string name="add_amount_label">Số tiền</string>
+    <string name="add_note_chip">+ Ghi chú</string>
+    <string name="add_wallet_chip">Ví: %1$s</string>
+    <string name="keypad_delete">Xoá một chữ số</string>
+    <string name="add_close">Đóng</string>
+    <string name="chart_percent">%1$d%%</string>
+    <string name="budget_near_long">Gần vượt ngân sách</string>
+    <string name="budget_card_title">Ngân sách</string>
+    <string name="add_done">Xong</string>
     <string name="hero_hide">Ẩn số dư</string>
     <string name="hero_show">Hiện số dư</string>
     <string name="hero_hidden" translatable="false">••••••</string>

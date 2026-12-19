@@ -39,6 +39,8 @@ import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.GroupedCard
 import com.nxv.fundmate.core.designsystem.InitialAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.TopLevelTitle
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupSummary
 
@@ -62,7 +64,9 @@ fun GroupListScreen(
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.groups_title)) }) },
+        topBar = {
+            TopAppBar(title = { TopLevelTitle(stringResource(R.string.groups_title)) }, colors = fundMateTopBarColors())
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onCreateClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.groups_create))

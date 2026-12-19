@@ -33,6 +33,7 @@ import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.feature.ledger.categoryLabel
 
@@ -66,6 +67,7 @@ fun BudgetScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                colors = fundMateTopBarColors(),
                 title = { Text(stringResource(R.string.budget_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

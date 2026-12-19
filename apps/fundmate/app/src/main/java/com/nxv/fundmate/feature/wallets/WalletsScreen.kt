@@ -70,6 +70,7 @@ import com.nxv.fundmate.core.designsystem.HeroCardCorner
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.designsystem.walletGradient
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
@@ -89,6 +90,7 @@ private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = fundMateTopBarColors(),
                 title = { Text(stringResource(R.string.wallets_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

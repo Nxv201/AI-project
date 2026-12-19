@@ -18,4 +18,17 @@ class VndFormatterTest {
         "\u22129.223.372.036.854.775.808đ",
         VndFormatter.format(Long.MIN_VALUE)
     )
+
+    @Test fun shortBelowAMillionIsTheFullAmount() = assertEquals("850.000đ", VndFormatter.short(850_000))
+
+    @Test fun shortMillionsKeepTwoDecimals() = assertEquals("2,61 tr", VndFormatter.short(2_610_000))
+
+    @Test fun shortRoundsHalfUpAndDropsZeros() {
+        assertEquals("1,24 tr", VndFormatter.short(1_235_000))
+        assertEquals("15 tr", VndFormatter.short(15_000_000))
+    }
+
+    @Test fun shortBillions() = assertEquals("1,5 tỷ", VndFormatter.short(1_500_000_000))
+
+    @Test fun shortNegative() = assertEquals("\u22122,5 tr", VndFormatter.short(-2_500_000))
 }

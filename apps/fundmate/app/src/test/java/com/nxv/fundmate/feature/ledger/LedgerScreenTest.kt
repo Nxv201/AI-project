@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,6 +31,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+
+private fun hasCustomAction(label: String) = SemanticsMatcher("has custom action \"$label\"") { node ->
+    node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == label } == true
+}
+
+private fun SemanticsNodeInteraction.performCustomAction(label: String) {
+    val action = fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
+    action.action()
+}
 
 /**
  * The balance card and the category card now sit above the list, so on Robolectric's default 470dp-high screen the
@@ -65,13 +78,15 @@ class LedgerScreenTest {
         // The category appears once in "Chi theo danh mục" and once on the row.
         assertEquals(2, composeRule.onAllNodes(hasText("Ăn uống")).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag(LedgerTestTags.CATEGORY_TOTAL).assertIsDisplayed()
-        // Balance, the expense total, the category total and the row amount all read −50.000đ.
+        // The month's expense on the balance card, the day's total and the row amount read −50.000đ.
+        // (The category card now shows each category's share in %, as in the mockup, not its amount.)
         val minus50k = composeRule.onAllNodes(hasText("\u221250.000đ")).fetchSemanticsNodes()
-        assertEquals(4, minus50k.size)
+        assertEquals(3, minus50k.size)
 
         // Scroll to the end so the row is above the "+" button on this small test screen.
         composeRule.onNodeWithTag(LedgerTestTags.LIST).performScrollToIndex(LAST_ITEM_INDEX)
-        composeRule.onNodeWithContentDescription("Xoá Ăn uống").performClick()
+        // The bin button gave way to swipe-to-delete; "Xoá Ăn uống" stays as the row's accessibility action.
+        composeRule.onNode(hasCustomAction("Xoá Ăn uống")).performCustomAction("Xoá Ăn uống")
         assertEquals(expense, deleted)
     }
 
@@ -148,7 +163,7 @@ class LedgerScreenTest {
     }
 
     private companion object {
-        /** Balance card, the "by category" card, "Giao dịch" title, the day header, the entry. */
-        const val LAST_ITEM_INDEX = 4
+        /** Balance card, the "by category" card, the day header, the entry. */
+        const val LAST_ITEM_INDEX = 3
     }
 }
