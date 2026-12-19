@@ -30,14 +30,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.DateButton
+import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.DebtDirection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddDebtRoute(onBack: () -> Unit, viewModel: AddDebtViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = rememberHapticConfirm()
     LaunchedEffect(state.saved) {
-        if (state.saved) onBack()
+        if (state.saved) {
+            haptic()
+            onBack()
+        }
     }
     Scaffold(
         topBar = {

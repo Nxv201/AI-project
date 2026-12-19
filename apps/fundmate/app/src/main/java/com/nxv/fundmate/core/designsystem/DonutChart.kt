@@ -71,6 +71,7 @@ fun DonutChart(slices: List<DonutSlice>, centerLabel: String, modifier: Modifier
         }.joinToString("; ")
     }
     val track = MaterialTheme.colorScheme.surfaceVariant
+    val draw = rememberDrawProgress()
     Box(
         modifier = modifier.size(DonutDefaultSize).aspectRatio(1f).clearAndSetSemantics {
             contentDescription = description
@@ -102,7 +103,7 @@ fun DonutChart(slices: List<DonutSlice>, centerLabel: String, modifier: Modifier
                 drawArc(
                     color = slice.color,
                     startAngle = start + gap / 2,
-                    sweepAngle = (sweeps[i] - gap).coerceAtLeast(MIN_SWEEP_DEG),
+                    sweepAngle = (sweeps[i] - gap).coerceAtLeast(MIN_SWEEP_DEG) * draw,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,

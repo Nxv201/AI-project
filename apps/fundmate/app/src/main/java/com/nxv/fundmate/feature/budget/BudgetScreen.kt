@@ -95,6 +95,7 @@ fun BudgetScreen(
                         )
                     },
                     modifier = Modifier
+                        .animateItem()
                         .clickable(onClickLabel = stringResource(R.string.budget_set)) { onEdit(row) }
                         .testTag(BudgetTestTags.row(row.category.id))
                 )

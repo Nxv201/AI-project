@@ -32,13 +32,18 @@ import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.DateButton
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import java.time.LocalDate
 
 @Composable
 fun AddExpenseRoute(onBack: () -> Unit, viewModel: AddExpenseViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = rememberHapticConfirm()
     LaunchedEffect(uiState.saved) {
-        if (uiState.saved) onBack()
+        if (uiState.saved) {
+            haptic()
+            onBack()
+        }
     }
     AddExpenseScreen(
         uiState = uiState,

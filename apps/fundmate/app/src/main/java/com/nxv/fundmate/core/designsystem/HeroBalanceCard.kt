@@ -94,7 +94,7 @@ private fun HeroAmount(amount: Long, hidden: Boolean, style: TextStyle, showArro
     if (hidden) {
         Text(stringResource(R.string.hero_hidden), style = style)
     } else {
-        MoneyText(amount, style = style, showArrow = showArrow, color = FundMateTheme.colors.onHero)
+        MoneyText(rememberCountUp(amount), style = style, showArrow = showArrow, color = FundMateTheme.colors.onHero)
     }
 }
 

@@ -88,7 +88,7 @@ fun GroupListScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(uiState.groups, key = { it.group.id }) { summary ->
-                        GroupCard(summary, onGroupClick)
+                        GroupCard(summary, onGroupClick, Modifier.animateItem())
                     }
                 }
             }
@@ -97,8 +97,8 @@ fun GroupListScreen(
 }
 
 @Composable
-private fun GroupCard(summary: GroupSummary, onGroupClick: (String) -> Unit) {
-    GroupedCard(Modifier.clickable { onGroupClick(summary.group.id) }) {
+private fun GroupCard(summary: GroupSummary, onGroupClick: (String) -> Unit, modifier: Modifier = Modifier) {
+    GroupedCard(modifier.clickable { onGroupClick(summary.group.id) }) {
         Row(
             Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

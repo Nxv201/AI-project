@@ -20,14 +20,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.DateButton
+import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Member
 import java.time.LocalDate
 
 @Composable
 fun AddContributionRoute(onBack: () -> Unit, viewModel: AddContributionViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = rememberHapticConfirm()
     LaunchedEffect(uiState.saved) {
-        if (uiState.saved) onBack()
+        if (uiState.saved) {
+            haptic()
+            onBack()
+        }
     }
     AddContributionScreen(
         uiState = uiState,
