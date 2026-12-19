@@ -90,7 +90,7 @@ jobs:
           [ -n "$VERSION" ] || { echo "::error::versionName not found in app/build.gradle.kts"; exit 1; }
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
       # ---- Releases (never on pull requests) ----
-      # Dev build: every push to main / manual run -> pre-release "build-<run number>", newest 10 kept.
+      # Dev build: every push to main / manual run (signed release APK only) -> pre-release "build-<run number>", newest 10 kept.
       # Official:  pushing a v* tag -> permanent release "vX.Y.Z" with generated notes (needs signing).
       - name: Stage APKs for release
         if: success() && github.event_name != 'pull_request'
@@ -102,11 +102,8 @@ jobs:
           if [ "$SIGNED" = "true" ]; then
             cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/release/fundmate-${VERSION}-release.apk"
           fi
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/release/fundmate-${VERSION}-debug.apk"
-          fi
       - name: Publish dev build release
-        if: success() && github.event_name != 'pull_request' && github.ref_type != 'tag'
+        if: success() && github.event_name != 'pull_request' && github.ref_type != 'tag' && steps.keystore.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.name }}
