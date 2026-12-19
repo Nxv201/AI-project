@@ -2,41 +2,41 @@ package com.nxv.fundmate.feature.ledger
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,19 +51,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
-import com.nxv.fundmate.core.designsystem.CategoryAvatar
+import com.nxv.fundmate.core.designsystem.EmptyState
+import com.nxv.fundmate.core.designsystem.FabCorner
 import com.nxv.fundmate.core.designsystem.FundMateTheme
-import com.nxv.fundmate.core.designsystem.MoneyText
-import com.nxv.fundmate.core.designsystem.VndFormatter
-import com.nxv.fundmate.core.model.BudgetLevel
-import com.nxv.fundmate.core.model.BudgetStatus
+import com.nxv.fundmate.core.designsystem.HeroBalanceCard
+import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -72,7 +73,6 @@ import com.nxv.fundmate.feature.backup.BackupMessage
 import com.nxv.fundmate.feature.backup.BackupViewModel
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun LedgerRoute(
@@ -82,8 +82,10 @@ fun LedgerRoute(
     onWalletsClick: () -> Unit,
     onAdjustCashClick: () -> Unit = onWalletsClick,
     viewModel: LedgerViewModel = hiltViewModel(),
-    backupViewModel: BackupViewModel = hiltViewModel()
+    backupViewModel: BackupViewModel = hiltViewModel(),
+    balanceViewModel: BalanceVisibilityViewModel = hiltViewModel()
 ) {
+    val balanceHidden by balanceViewModel.balanceHidden.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastDeleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
     val lastDeletedTransfer by viewModel.lastDeletedTransfer.collectAsStateWithLifecycle()
@@ -132,6 +134,7 @@ fun LedgerRoute(
         onNextMonth = viewModel::onNextMonth,
         onBudgets = onBudgetsClick,
         onWallets = onWalletsClick,
+        balance = BalanceCardState(balanceHidden, balanceViewModel::onToggle),
         onDeleteTransfer = viewModel::onDeleteTransfer,
         walletActions = LedgerWalletActions(
             onFilter = viewModel::onWalletFilter,
@@ -177,7 +180,8 @@ fun LedgerScreen(
     onBudgets: () -> Unit = {},
     onWallets: () -> Unit = {},
     onDeleteTransfer: (Transfer) -> Unit = {},
-    walletActions: LedgerWalletActions = LedgerWalletActions()
+    walletActions: LedgerWalletActions = LedgerWalletActions(),
+    balance: BalanceCardState = BalanceCardState()
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -207,7 +211,7 @@ fun LedgerScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddClick) {
+            FloatingActionButton(onClick = onAddClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.ledger_add))
             }
         },
@@ -220,9 +224,11 @@ fun LedgerScreen(
 
             is LedgerUiState.Success -> LedgerContent(
                 state = uiState,
+                balance = balance,
                 onDelete = onDelete,
                 onEdit = onEdit,
                 onWallets = onWallets,
+                onBudgets = onBudgets,
                 onDeleteTransfer = onDeleteTransfer,
                 walletActions = walletActions,
                 modifier = Modifier.padding(padding)
@@ -289,194 +295,56 @@ private fun LedgerActions(
 @Composable
 private fun LedgerContent(
     state: LedgerUiState.Success,
+    balance: BalanceCardState,
     onDelete: (Transaction) -> Unit,
     onEdit: (Transaction) -> Unit,
     onWallets: () -> Unit,
+    onBudgets: () -> Unit,
     onDeleteTransfer: (Transfer) -> Unit,
     walletActions: LedgerWalletActions,
     modifier: Modifier
 ) {
+    val days = remember(state.items) { groupByDay(state.items) }
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag(LedgerTestTags.LIST),
-        contentPadding = PaddingValues(bottom = 88.dp)
+        contentPadding = PaddingValues(start = ScreenMargin, end = ScreenMargin, top = SectionGap, bottom = 88.dp)
     ) {
-        item { WalletsTotalRow(state.walletsTotal, onWallets) }
+        item(key = "hero") { LedgerHero(state, balance, onWallets) }
         if (state.showBalanceHint) {
-            item { BalanceHintCard(walletActions.onAdjustCash, walletActions.onDismissHint) }
+            item(key = "hint") { BalanceHintCard(walletActions.onAdjustCash, walletActions.onDismissHint) }
         }
         if (state.filterWallets.isNotEmpty()) {
-            item { WalletFilterRow(state.filterWallets, state.walletFilter, walletActions.onFilter) }
+            item(key = "filter") { WalletFilterRow(state.filterWallets, state.walletFilter, walletActions.onFilter) }
         }
-        item { SummaryCard(state.summary) }
         if (state.budgets.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.budget_section)) }
-            items(state.budgets, key = { "budget-${it.budget.category.id}" }) { BudgetRow(it) }
-            item { HorizontalDivider() }
+            item(key = "budgets") {
+                Column(Modifier.padding(bottom = SectionGap)) {
+                    SectionHeader(
+                        title = stringResource(R.string.budget_section),
+                        actionLabel = stringResource(R.string.section_see_all),
+                        onAction = onBudgets
+                    )
+                    BudgetsCard(state.budgets)
+                }
+            }
         }
         if (state.summary.expenseByCategory.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.ledger_by_category)) }
-            items(state.summary.expenseByCategory, key = { "total-${it.category.id}" }) { total ->
-                ListItem(
-                    headlineContent = { Text(categoryLabel(total.category)) },
-                    leadingContent = { CategoryAvatar(total.category) },
-                    trailingContent = { MoneyText(-total.amount) },
-                    modifier = Modifier.testTag(LedgerTestTags.CATEGORY_TOTAL)
-                )
-            }
-            item { HorizontalDivider() }
-        }
-        if (state.items.isEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.ledger_empty),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp).testTag(LedgerTestTags.EMPTY)
-                )
-            }
-        }
-        items(state.items, key = { it.id }) { transaction ->
-            TransactionRow(transaction, state.walletNames[transaction.walletId], onDelete, onEdit)
-            HorizontalDivider()
-        }
-        if (state.transfers.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.ledger_transfers)) }
-            items(state.transfers, key = { "transfer-${it.transfer.id}" }) { row ->
-                TransferRowItem(row, onDeleteTransfer)
-                HorizontalDivider()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-    )
-}
-
-/** "Ăn uống  800.000đ / 1.000.000đ", a progress bar and, when needed, "gần vượt" or "vượt ngân sách X". */
-@Composable
-private fun BudgetRow(status: BudgetStatus) {
-    val warning = when (status.level) {
-        BudgetLevel.OK -> null
-        BudgetLevel.NEAR -> stringResource(R.string.budget_near)
-        BudgetLevel.OVER -> stringResource(R.string.budget_over, VndFormatter.format(status.overBy))
-    }
-    val color = if (status.level == BudgetLevel.OK) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.error
-    }
-    ListItem(
-        headlineContent = { Text(categoryLabel(status.budget.category)) },
-        leadingContent = { CategoryAvatar(status.budget.category) },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LinearProgressIndicator(
-                    progress = { status.progress },
-                    color = color,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (warning != null) Text(warning, color = color, style = MaterialTheme.typography.labelMedium)
-            }
-        },
-        trailingContent = {
-            Text(
-                stringResource(
-                    R.string.budget_spent_of,
-                    VndFormatter.format(status.spent),
-                    VndFormatter.format(status.budget.amount)
-                ),
-                style = MaterialTheme.typography.bodyMedium
-            )
-        },
-        modifier = Modifier.testTag(LedgerTestTags.BUDGET)
-    )
-}
-
-/** "Tổng các ví 12.500.000đ  >": opens the wallets screen. */
-@Composable
-private fun WalletsTotalRow(total: Long, onWallets: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.wallets_total)) },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MoneyText(total, style = MaterialTheme.typography.titleMedium)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
-        },
-        modifier = Modifier
-            .clickable(onClickLabel = stringResource(R.string.wallets_open), onClick = onWallets)
-            .testTag(LedgerTestTags.WALLETS_TOTAL)
-    )
-}
-
-@Composable
-private fun SummaryCard(summary: MonthSummary) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ledger_balance), style = MaterialTheme.typography.labelLarge)
-            MoneyText(summary.balance, style = MaterialTheme.typography.headlineMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column {
-                    Text(stringResource(R.string.ledger_income), style = MaterialTheme.typography.labelMedium)
-                    MoneyText(summary.income)
-                }
-                Column {
-                    Text(stringResource(R.string.ledger_expense), style = MaterialTheme.typography.labelMedium)
-                    MoneyText(-summary.expense)
+            item(key = "categories") {
+                Column(Modifier.padding(bottom = SectionGap)) {
+                    SectionHeader(stringResource(R.string.ledger_by_category))
+                    CategoryTotalsCard(state.summary.expenseByCategory)
                 }
             }
         }
+        transactionSection(state, days, onDelete, onEdit)
+        transferSection(state.transfers, onDeleteTransfer)
     }
 }
 
-private val dayFormatter = DateTimeFormatter.ofPattern("dd/MM")
+/** The balance card's "eye" state, hoisted out of the screen so it can be stored or faked in tests. */
+data class BalanceCardState(val hidden: Boolean = false, val onToggle: () -> Unit = {})
 
-@Composable
-private fun TransactionRow(
-    transaction: Transaction,
-    walletName: String?,
-    onDelete: (Transaction) -> Unit,
-    onEdit: (Transaction) -> Unit
-) {
-    val signed = if (transaction.type == TransactionType.EXPENSE) -transaction.amount else transaction.amount
-    val categoryLabel = categoryLabel(transaction.category)
-    ListItem(
-        headlineContent = { Text(categoryLabel) },
-        leadingContent = { CategoryAvatar(transaction.category) },
-        supportingContent = {
-            val linked = if (transaction.isLinkedToGroup) " · " + stringResource(R.string.ledger_linked) else ""
-            Text(
-                listOfNotNull(transaction.date.format(dayFormatter), walletName, transaction.note)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ") + linked
-            )
-        },
-        modifier = if (!transaction.isEditable) {
-            Modifier
-        } else {
-            Modifier.clickable(onClickLabel = stringResource(R.string.edit_title)) { onEdit(transaction) }
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MoneyText(signed)
-                if (!transaction.isLinkedToGroup) {
-                    IconButton(onClick = { onDelete(transaction) }) {
-                        Icon(
-                            Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.ledger_delete) + " " + categoryLabel
-                        )
-                    }
-                }
-            }
-        }
-    )
-}
+private val ScreenMargin = 16.dp
 
 object LedgerTestTags {
     const val LIST = "ledger_list"
@@ -490,21 +358,40 @@ object LedgerTestTags {
     const val BALANCE_HINT = "balance_hint"
 
     fun wallet(id: String) = "wallet_$id"
+
+    fun row(id: String) = "ledger_row_$id"
 }
 
-@Preview(showBackground = true)
+private val SampleDate: LocalDate = LocalDate.of(2026, 12, 17)
+private val SampleItems = listOf(
+    Transaction("1", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", SampleDate, 2),
+    Transaction("3", TransactionType.EXPENSE, 120_000, Category.of(DefaultCategory.TRANSPORT), "", SampleDate, 1),
+    Transaction("2", TransactionType.INCOME, 15_000_000, Category.SALARY, "", SampleDate.minusDays(7), 1)
+)
+private const val SAMPLE_WALLETS_TOTAL = 12_500_000L
+
 @Composable
-private fun LedgerScreenPreview() {
-    val today = LocalDate.of(2026, 12, 17)
-    val items = listOf(
-        Transaction("1", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today, 2),
-        Transaction("2", TransactionType.INCOME, 15_000_000, Category.SALARY, "", today.minusDays(7), 1)
-    )
-    FundMateTheme(dynamicColor = false) {
+private fun LedgerScreenSamples(darkTheme: Boolean) {
+    val today = SampleDate
+    val items = SampleItems
+    FundMateTheme(darkTheme = darkTheme, dynamicColor = false) {
         LedgerScreen(
-            uiState = LedgerUiState.Success(YearMonth.from(today), MonthSummary.from(items), items),
+            uiState = LedgerUiState.Success(
+                month = YearMonth.from(today),
+                summary = MonthSummary.from(items),
+                items = items,
+                walletsTotal = SAMPLE_WALLETS_TOTAL
+            ),
             onAddClick = {},
             onDelete = {}
         )
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+private fun LedgerScreenLightPreview() = LedgerScreenSamples(darkTheme = false)
+
+@Preview(showBackground = true, backgroundColor = 0xFF0F1412)
+@Composable
+private fun LedgerScreenDarkPreview() = LedgerScreenSamples(darkTheme = true)

@@ -1,8 +1,13 @@
 package com.nxv.fundmate.core.designsystem
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -23,12 +28,30 @@ import java.time.format.DateTimeFormatter
 
 private val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
-/** Button showing "Ngày: dd/MM/yyyy" that opens a date picker; dates after [maxDate] are disabled. */
+/**
+ * Button showing "Ngày: dd/MM/yyyy" that opens a date picker; dates after [maxDate] are disabled.
+ * [asChip] shows it as a rounded chip with a calendar icon instead of an outlined button.
+ */
 @Composable
-fun DateButton(date: LocalDate, maxDate: LocalDate, onDateChange: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+fun DateButton(
+    date: LocalDate,
+    maxDate: LocalDate,
+    onDateChange: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+    asChip: Boolean = false
+) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton(onClick = { showPicker = true }, modifier = modifier) {
-        Text(stringResource(R.string.add_date, date.format(dateFormatter)))
+    val label = stringResource(R.string.add_date, date.format(dateFormatter))
+    if (asChip) {
+        AssistChip(
+            onClick = { showPicker = true },
+            label = { Text(label) },
+            leadingIcon = { Icon(Icons.Rounded.CalendarToday, contentDescription = null) },
+            shape = CircleShape,
+            modifier = modifier
+        )
+    } else {
+        OutlinedButton(onClick = { showPicker = true }, modifier = modifier) { Text(label) }
     }
     if (showPicker) {
         PastDatePickerDialog(

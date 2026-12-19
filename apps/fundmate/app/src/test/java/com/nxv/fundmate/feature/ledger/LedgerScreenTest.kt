@@ -1,5 +1,9 @@
 package com.nxv.fundmate.feature.ledger
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.model.Category
@@ -20,8 +26,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
+/**
+ * The balance card and the category card now sit above the list, so on Robolectric's default 470dp-high screen the
+ * entries are not composed until scrolled to. A tall screen keeps every assertion below as it was.
+ */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h1200dp")
 class LedgerScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
@@ -85,8 +97,58 @@ class LedgerScreenTest {
         assertEquals(expense, edited)
     }
 
+    @Test fun eyeButton_hidesAndShowsTheBalance() {
+        composeRule.setContent {
+            var hidden by remember { mutableStateOf(false) }
+            FundMateTheme(dynamicColor = false) {
+                LedgerScreen(
+                    uiState = LedgerUiState.Success(
+                        YearMonth.from(today),
+                        MonthSummary.from(emptyList()),
+                        emptyList(),
+                        walletsTotal = 1_250_000
+                    ),
+                    onAddClick = {},
+                    onDelete = {},
+                    balance = BalanceCardState(hidden) { hidden = !hidden }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("1.250.000đ").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Ẩn số dư").performClick()
+        composeRule.onNodeWithText("1.250.000đ").assertDoesNotExist()
+        // The balance and this month's income and expense all turn into dots.
+        assertEquals(3, composeRule.onAllNodes(hasText("••••••", substring = true)).fetchSemanticsNodes().size)
+        composeRule.onNodeWithContentDescription("Hiện số dư").performClick()
+        composeRule.onNodeWithText("1.250.000đ").assertIsDisplayed()
+    }
+
+    @Test fun swipingARowLeft_deletesIt() {
+        val expense = Transaction("a", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today, 1)
+        var deleted: Transaction? = null
+        setContent(listOf(expense)) { deleted = it }
+
+        composeRule.onNodeWithTag(LedgerTestTags.LIST).performScrollToIndex(LAST_ITEM_INDEX)
+        composeRule.onNodeWithTag(LedgerTestTags.row("a")).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals(expense, deleted)
+    }
+
+    @Test fun rowsAreGroupedUnderTheirDay() {
+        val items = listOf(
+            Transaction("a", TransactionType.EXPENSE, 50_000, Category.FOOD, "", today, 1),
+            Transaction("b", TransactionType.INCOME, 80_000, Category.BONUS, "", today.minusDays(1), 1)
+        )
+        setContent(items)
+
+        // 17/12/2026 is a Thursday, 16/12 a Wednesday.
+        composeRule.onNodeWithText("Thứ Năm, 17/12").assertExists()
+        composeRule.onNodeWithText("Thứ Tư, 16/12").assertExists()
+    }
+
     private companion object {
-        /** Summary, "by category" title, one category total, divider, the entry. */
+        /** Balance card, the "by category" card, "Giao dịch" title, the day header, the entry. */
         const val LAST_ITEM_INDEX = 4
     }
 }
