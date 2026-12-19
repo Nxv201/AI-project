@@ -1,11 +1,13 @@
 package com.nxv.fundmate.core.designsystem
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
@@ -18,13 +20,15 @@ fun AmountField(
     onDigitsChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    errorText: String? = null
+    errorText: String? = null,
+    textStyle: TextStyle = LocalTextStyle.current
 ) {
     OutlinedTextField(
         value = digits,
         onValueChange = onDigitsChange,
         label = { Text(label) },
         singleLine = true,
+        textStyle = textStyle,
         isError = errorText != null,
         supportingText = errorText?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

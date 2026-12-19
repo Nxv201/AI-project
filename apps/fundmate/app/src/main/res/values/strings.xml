@@ -55,8 +55,18 @@
     <string name="money_expense_cd">Chi</string>
     <string name="ledger_income">Thu</string>
     <string name="ledger_expense">Chi</string>
-    <string name="ledger_balance">Số dư</string>
-    <string name="ledger_empty">Chưa có khoản nào trong tháng này.\nBấm + để thêm khoản thu hoặc chi.</string>
+    <string name="ledger_empty_title">Chưa có khoản nào</string>
+    <string name="ledger_empty_message">Bấm + để thêm khoản thu hoặc chi trong tháng này.</string>
+    <string name="ledger_transactions">Giao dịch</string>
+    <string-array name="weekdays">
+        <item>Thứ Hai</item>
+        <item>Thứ Ba</item>
+        <item>Thứ Tư</item>
+        <item>Thứ Năm</item>
+        <item>Thứ Sáu</item>
+        <item>Thứ Bảy</item>
+        <item>Chủ nhật</item>
+    </string-array>
     <string name="ledger_add">Thêm khoản</string>
     <string name="ledger_delete">Xoá</string>
     <string name="ledger_deleted">Đã xoá khoản</string>
