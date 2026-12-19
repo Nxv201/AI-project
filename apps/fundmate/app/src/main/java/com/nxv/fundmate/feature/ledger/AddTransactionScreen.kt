@@ -42,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DateButton
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.model.Category
@@ -188,7 +189,8 @@ private fun CategoryPicker(
             FilterChip(
                 selected = uiState.category == category,
                 onClick = { onCategoryChange(category) },
-                label = { Text(categoryLabel(category)) }
+                label = { Text(categoryLabel(category)) },
+                leadingIcon = { CategoryAvatar(category, size = ChipAvatarSize) }
             )
         }
         AssistChip(
@@ -198,6 +200,8 @@ private fun CategoryPicker(
         )
     }
 }
+
+private val ChipAvatarSize = 24.dp
 
 /** Asks for a new category name; [taken] holds the lower-case labels already in use. */
 @Composable

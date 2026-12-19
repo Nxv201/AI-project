@@ -40,18 +40,29 @@ internal val DarkFundMateColors = FundMateColors(
 
 internal val LocalFundMateColors = staticCompositionLocalOf { LightFundMateColors }
 
-/** Ten category colours; step 2 maps categories onto these. */
+internal val CategoryOrange = Color(0xFFFF8A3D)
+internal val CategoryBlue = Color(0xFF3B82F6)
+internal val CategoryPink = Color(0xFFEC4899)
+internal val CategoryPurple = Color(0xFF8B5CF6)
+internal val CategoryYellow = Color(0xFFEAB308)
+internal val CategoryRed = Color(0xFFEF4444)
+internal val CategoryTeal = Color(0xFF14B8A6)
+internal val CategoryGreen = Color(0xFF22C55E)
+internal val CategoryIndigo = Color(0xFF6366F1)
+internal val CategorySlate = Color(0xFF64748B)
+
+/** Ten category colours; [categoryVisual] maps categories onto these. */
 val CategoryPalette: List<Color> = listOf(
-    Color(0xFFFF8A3D),
-    Color(0xFF3B82F6),
-    Color(0xFFEC4899),
-    Color(0xFF8B5CF6),
-    Color(0xFFEAB308),
-    Color(0xFFEF4444),
-    Color(0xFF14B8A6),
-    Color(0xFF22C55E),
-    Color(0xFF6366F1),
-    Color(0xFF64748B)
+    CategoryOrange,
+    CategoryBlue,
+    CategoryPink,
+    CategoryPurple,
+    CategoryYellow,
+    CategoryRed,
+    CategoryTeal,
+    CategoryGreen,
+    CategoryIndigo,
+    CategorySlate
 )
 
 internal val LightColors = lightColorScheme(

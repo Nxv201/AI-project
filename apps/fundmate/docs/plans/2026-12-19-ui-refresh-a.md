@@ -426,8 +426,8 @@ Mỗi PR thêm một dòng: bước, link PR, ngày, ghi chú quan trọng (quy�
 
 | Bước | PR | Ngày | Ghi chú |
 |---|---|---|---|
-| 1 | (đang mở PR từ nhánh `ui-a/1-foundation`) | 2026-12-19 | Thêm Color/Type/Shape, `dynamicColor` mặc định `false`, `MoneyText` có `showSign`/`showArrow` và "đ" nhỏ hơn, font Be Vietnam Pro, `values-night`. Không sửa test cũ. Chữ trắng trên đầu sáng của gradient (#1DB980) chưa đạt 4.5:1 → dùng chữ lớn/đậm hoặc làm tối gradient ở bước 3. |
-| 2 | | | |
+| 1 | [#17](https://github.com/Nxv201/AI-project/pull/17) | 2026-12-19 | Thêm Color/Type/Shape, `dynamicColor` mặc định `false`, `MoneyText` có `showSign`/`showArrow` và "đ" nhỏ hơn, font Be Vietnam Pro, `values-night`. Không sửa test cũ. Chữ trắng trên đầu sáng của gradient (#1DB980) chưa đạt 4.5:1 → dùng chữ lớn/đậm hoặc làm tối gradient ở bước 3. |
+| 2 | (đang mở PR từ nhánh `ui-a/2-category-visuals`) | 2026-12-19 | Thêm `CategoryVisual.kt` (hàm thuần `categoryVisual`, `when` đủ 13 `DefaultCategory`, danh mục tự tạo: icon `Label`, màu theo `floorMod(id.hashCode(), 10)`) và `CategoryAvatar.kt` trong `core/designsystem`; áp vào dòng giao dịch, "Chi theo danh mục", `BudgetRow` (Sổ), `BudgetScreen` và chip chọn danh mục. Màu danh mục tách thành `val` có tên trong `Color.kt`. Version 0.2.0 (versionCode 2). Không sửa test cũ; thêm `CategoryVisualsTest`. |
 | 3 | | | |
 | 4 | | | |
 | 5 | | | |
