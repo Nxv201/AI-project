@@ -1,6 +1,7 @@
 package com.nxv.fundmate.feature.wallets
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,8 +10,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
@@ -22,33 +25,41 @@ import java.time.format.DateTimeFormatter
 
 /** Debt, what is left of the limit, and when the next payment is due. */
 @Composable
-internal fun CardSummary(item: WalletBalance, today: LocalDate) {
+internal fun CardSummary(
+    item: WalletBalance,
+    today: LocalDate,
+    modifier: Modifier = Modifier,
+    overLimitColor: Color = MaterialTheme.colorScheme.error
+) {
     val card = item.wallet.creditCard ?: return
     val available = item.availableCredit ?: return
-    Text(stringResource(R.string.card_debt, VndFormatter.format(item.cardDebt)))
-    if (item.isOverLimit) {
-        Text(
-            stringResource(R.string.card_over_limit, VndFormatter.format(-available)),
-            color = MaterialTheme.colorScheme.error
-        )
-    } else {
-        Text(
-            stringResource(
-                R.string.card_available,
-                VndFormatter.format(available),
-                VndFormatter.format(card.creditLimit)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(R.string.card_debt, VndFormatter.format(item.cardDebt)))
+        if (item.isOverLimit) {
+            Text(
+                stringResource(R.string.card_over_limit, VndFormatter.format(-available)),
+                color = overLimitColor,
+                fontWeight = FontWeight.SemiBold
             )
-        )
-    }
-    if (!item.wallet.archived) {
-        val cycle = card.upcoming(today)
-        Text(
-            stringResource(
-                R.string.card_due,
-                cycle.dueDate.format(DAY_MONTH),
-                cycle.statementDate.format(DAY_MONTH)
+        } else {
+            Text(
+                stringResource(
+                    R.string.card_available,
+                    VndFormatter.format(available),
+                    VndFormatter.format(card.creditLimit)
+                )
             )
-        )
+        }
+        if (!item.wallet.archived) {
+            val cycle = card.upcoming(today)
+            Text(
+                stringResource(
+                    R.string.card_due,
+                    cycle.dueDate.format(DAY_MONTH),
+                    cycle.statementDate.format(DAY_MONTH)
+                )
+            )
+        }
     }
 }
 

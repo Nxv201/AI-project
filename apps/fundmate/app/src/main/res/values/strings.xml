@@ -7,12 +7,19 @@
 
     <string name="savings_title">Mục tiêu tiết kiệm</string>
     <string name="savings_add">Mục tiêu mới</string>
-    <string name="savings_empty">Chưa có mục tiêu nào.\nBấm + để đặt mục tiêu, ví dụ "Mua xe 20.000.000đ".</string>
     <string name="savings_name">Tên mục tiêu</string>
     <string name="savings_name_error">Nhập tên mục tiêu</string>
     <string name="savings_target">Số tiền cần (đ)</string>
+    <string name="savings_empty_title">Chưa có mục tiêu nào</string>
+    <string name="savings_empty_message">Đặt mục tiêu để tiết kiệm, ví dụ "Mua xe 20.000.000đ".</string>
+    <string name="savings_saved_total">Đã để dành</string>
+    <string name="savings_total_line">%1$d%% tổng mục tiêu %2$s · %3$d mục tiêu</string>
+    <string name="savings_your_goals">Mục tiêu của bạn</string>
+    <string name="savings_remaining">Còn %1$s</string>
+    <string name="savings_done">Hoàn thành</string>
+    <string name="savings_add_card">+ Thêm mục tiêu mới</string>
+    <string name="savings_add_hint">Đặt tên và số tiền cần</string>
     <string name="savings_of">%1$s / %2$s</string>
-    <string name="savings_left">Còn thiếu %1$s (%2$d%%)</string>
     <string name="savings_reached">Đạt mục tiêu</string>
     <string name="savings_open">Gửi thêm, rút ra hoặc xoá</string>
     <string name="savings_amount">Số tiền (đ)</string>

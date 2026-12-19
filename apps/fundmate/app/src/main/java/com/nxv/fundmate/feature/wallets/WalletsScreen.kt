@@ -1,5 +1,6 @@
 package com.nxv.fundmate.feature.wallets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +12,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +38,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -42,20 +47,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.CardCorner
 import com.nxv.fundmate.core.designsystem.DateButton
+import com.nxv.fundmate.core.designsystem.FabCorner
+import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.designsystem.HeroCardCorner
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.walletGradient
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import com.nxv.fundmate.core.model.WalletRuleException.Reason
@@ -88,7 +103,7 @@ private fun WalletsScreen(uiState: WalletsUiState, onBack: () -> Unit, viewModel
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = viewModel::onAddClick) {
+            FloatingActionButton(onClick = viewModel::onAddClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.wallets_add))
             }
         }
@@ -160,55 +175,6 @@ private fun WalletChoice(label: Int, wallets: List<Wallet>, selectedId: String?,
             )
         }
     }
-}
-
-@Composable
-private fun WalletList(state: WalletsUiState, onSelect: (Wallet) -> Unit, modifier: Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-        item {
-            Card(Modifier.fillMaxWidth().padding(16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.wallets_total), style = MaterialTheme.typography.labelLarge)
-                    MoneyText(state.total, style = MaterialTheme.typography.headlineMedium)
-                }
-            }
-        }
-        items(state.active, key = { it.wallet.id }) { WalletRow(it, state.today, onSelect) }
-        if (state.archived.isNotEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.wallets_archived),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-            items(state.archived, key = { it.wallet.id }) { WalletRow(it, state.today, onSelect) }
-        }
-    }
-}
-
-@Composable
-private fun WalletRow(item: WalletBalance, today: LocalDate, onSelect: (Wallet) -> Unit) {
-    val wallet = item.wallet
-    ListItem(
-        leadingContent = { Icon(wallet.type.icon, contentDescription = null) },
-        headlineContent = { Text(wallet.name) },
-        supportingContent = if (wallet.excludeFromTotal || wallet.creditCard != null) {
-            {
-                Column {
-                    if (wallet.creditCard != null) CardSummary(item, today)
-                    if (wallet.excludeFromTotal) Text(stringResource(R.string.wallets_excluded))
-                }
-            }
-        } else {
-            null
-        },
-        trailingContent = { MoneyText(item.balance) },
-        modifier = Modifier
-            .clickable(onClickLabel = stringResource(R.string.wallets_edit)) { onSelect(wallet) }
-            .testTag(WalletsTestTags.wallet(wallet.id))
-    )
-    HorizontalDivider()
 }
 
 @Composable
@@ -340,7 +306,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
-private val WalletType.icon: ImageVector
+internal val WalletType.icon: ImageVector
     get() = when (this) {
         WalletType.CASH -> Icons.Outlined.Payments
         WalletType.BANK -> Icons.Outlined.AccountBalance
@@ -349,7 +315,7 @@ private val WalletType.icon: ImageVector
         WalletType.CREDIT_CARD -> Icons.Outlined.CreditCard
     }
 
-private val WalletType.label: Int
+internal val WalletType.label: Int
     get() = when (this) {
         WalletType.CASH -> R.string.wallet_type_cash
         WalletType.BANK -> R.string.wallet_type_bank
