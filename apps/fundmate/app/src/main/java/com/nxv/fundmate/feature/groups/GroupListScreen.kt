@@ -1,21 +1,23 @@
 package com.nxv.fundmate.feature.groups
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,13 +28,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
+import com.nxv.fundmate.core.designsystem.EmptyState
+import com.nxv.fundmate.core.designsystem.FabCorner
 import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.designsystem.GroupedCard
+import com.nxv.fundmate.core.designsystem.InitialAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupSummary
@@ -59,7 +64,7 @@ fun GroupListScreen(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text(stringResource(R.string.groups_title)) }) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onCreateClick) {
+            FloatingActionButton(onClick = onCreateClick, shape = RoundedCornerShape(FabCorner)) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.groups_create))
             }
         }
@@ -70,25 +75,45 @@ fun GroupListScreen(
             }
 
             is GroupListUiState.Success -> if (uiState.groups.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.groups_empty),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(padding).fillMaxWidth().padding(32.dp).testTag(GroupTestTags.EMPTY)
+                EmptyState(
+                    icon = Icons.Rounded.Groups,
+                    title = stringResource(R.string.groups_empty_title),
+                    message = stringResource(R.string.groups_empty_message),
+                    modifier = Modifier.padding(padding).testTag(GroupTestTags.EMPTY)
                 )
             } else {
-                LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(bottom = 88.dp)) {
+                LazyColumn(
+                    Modifier.padding(padding),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     items(uiState.groups, key = { it.group.id }) { summary ->
-                        ListItem(
-                            headlineContent = { Text(summary.group.name) },
-                            supportingContent = { Text(stringResource(R.string.groups_fund)) },
-                            trailingContent = { MoneyText(summary.fund) },
-                            modifier = Modifier.clickable { onGroupClick(summary.group.id) }
-                        )
-                        HorizontalDivider()
+                        GroupCard(summary, onGroupClick)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GroupCard(summary: GroupSummary, onGroupClick: (String) -> Unit) {
+    GroupedCard(Modifier.clickable { onGroupClick(summary.group.id) }) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            InitialAvatar(summary.group.name, size = 44.dp)
+            Column(Modifier.weight(1f)) {
+                Text(summary.group.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.groups_fund),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            MoneyText(summary.fund, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

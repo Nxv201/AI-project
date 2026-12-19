@@ -86,3 +86,17 @@ fun budgetBarColor(level: BudgetLevel, colors: FundMateColors, okColor: Color): 
     BudgetLevel.NEAR -> colors.warning
     BudgetLevel.OVER -> colors.expense
 }
+
+/** Lengths of a two-sided bar, each 0..1 of its half: [shortfall] grows to the left, [surplus] to the right. */
+data class SplitBar(val shortfall: Float, val surplus: Float)
+
+/** Bar for [balance] drawn against the largest absolute balance [maxAbs]; both sides are 0 when [maxAbs] is 0. */
+fun splitBar(balance: Long, maxAbs: Long): SplitBar {
+    if (maxAbs <= 0) return SplitBar(0f, 0f)
+    val share = (kotlin.math.abs(balance).toFloat() / maxAbs).coerceIn(0f, 1f)
+    return when {
+        balance > 0 -> SplitBar(0f, share)
+        balance < 0 -> SplitBar(share, 0f)
+        else -> SplitBar(0f, 0f)
+    }
+}
