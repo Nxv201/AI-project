@@ -51,6 +51,8 @@
     <string name="debts_person_error">Nhập tên người</string>
 
     <string name="ledger_title">Tháng %1$d/%2$d</string>
+    <string name="money_income_cd">Thu</string>
+    <string name="money_expense_cd">Chi</string>
     <string name="ledger_income">Thu</string>
     <string name="ledger_expense">Chi</string>
     <string name="ledger_balance">Số dư</string>

@@ -1,24 +1,29 @@
+@file:Suppress("MatchingDeclarationName")
+
 package com.nxv.fundmate.core.designsystem
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 
-private val Green = Color(0xFF1B6C4A)
-private val LightColors = lightColorScheme(primary = Green, secondary = Color(0xFF4D6357))
-private val DarkColors = darkColorScheme(primary = Color(0xFF8AD6AE), secondary = Color(0xFFB4CCBD))
+/** Access point for the brand colours that are not part of Material's ColorScheme. */
+object FundMateTheme {
+    val colors: FundMateColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFundMateColors.current
+}
 
 @Composable
 fun FundMateTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -31,5 +36,12 @@ fun FundMateTheme(
 
         else -> LightColors
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    CompositionLocalProvider(LocalFundMateColors provides if (darkTheme) DarkFundMateColors else LightFundMateColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = FundMateTypography,
+            shapes = FundMateShapes,
+            content = content
+        )
+    }
 }
