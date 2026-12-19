@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['apps/fundmate/**', '.github/workflows/fundmate.yml']
+    # A v* tag (for example v0.2.0) publishes an official, permanent GitHub Release.
+    tags: ['v*']
   pull_request:
     paths: ['apps/fundmate/**', '.github/workflows/fundmate.yml']
   # Lets you start a build (and get a fresh APK) from the Actions tab.
@@ -10,6 +12,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create/delete GitHub Releases (those steps never run on pull requests)
     defaults:
       run:
         working-directory: apps/fundmate
@@ -78,6 +82,70 @@ jobs:
           path: apps/fundmate/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Read app version
+        id: version
+        if: success() && github.event_name != 'pull_request'
+        run: |
+          VERSION="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          [ -n "$VERSION" ] || { echo "::error::versionName not found in app/build.gradle.kts"; exit 1; }
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+      # ---- Releases (never on pull requests) ----
+      # Dev build: every push to main / manual run -> pre-release "build-<run number>", newest 10 kept.
+      # Official:  pushing a v* tag -> permanent release "vX.Y.Z" with generated notes (needs signing).
+      - name: Stage APKs for release
+        if: success() && github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          SIGNED: ${{ steps.keystore.outputs.ready }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          if [ "$SIGNED" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/release/fundmate-${VERSION}-release.apk"
+          fi
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/release/fundmate-${VERSION}-debug.apk"
+          fi
+      - name: Publish dev build release
+        if: success() && github.event_name != 'pull_request' && github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          gh release create "build-${GITHUB_RUN_NUMBER}" "$RUNNER_TEMP"/release/*.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "FundMate ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Dev build from commit ${GITHUB_SHA}. Not an official release."
+      - name: Prune old dev build releases (keep newest 10)
+        if: success() && github.event_name != 'pull_request' && github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq 'map(select(.tagName | startswith("build-"))) | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' \
+          | while read -r tag; do
+              gh release delete "$tag" --cleanup-tag --yes
+            done
+      - name: Publish official release
+        if: success() && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+          SIGNED: ${{ steps.keystore.outputs.ready }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "v${VERSION}" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $VERSION (expected v${VERSION}). Bump versionName first."
+            exit 1
+          fi
+          if [ "$SIGNED" != "true" ]; then
+            echo "::error::Official releases must be signed; the keystore secrets are not set."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/*.apk \
+            --verify-tag \
+            --title "FundMate ${VERSION}" \
+            --generate-notes \
+            --latest
       - name: Delete keystore file
         if: always() && steps.keystore.outputs.ready == 'true'
         run: rm -f "$RUNNER_TEMP/fundmate-release.jks"
