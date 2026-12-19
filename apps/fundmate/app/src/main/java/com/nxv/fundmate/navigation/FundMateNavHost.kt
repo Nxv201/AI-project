@@ -1,5 +1,8 @@
 package com.nxv.fundmate.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -19,9 +22,21 @@ import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
 import com.nxv.fundmate.feature.savings.SavingsRoute as SavingsScreenRoute
 import com.nxv.fundmate.feature.wallets.WalletsRoute as WalletsScreenRoute
 
+private const val ENTER_MILLIS = 150
+private const val EXIT_MILLIS = 100
+
 @Composable
 fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
-    NavHost(navController = navController, startDestination = LedgerRoute, modifier = modifier) {
+    NavHost(
+        navController = navController,
+        startDestination = LedgerRoute,
+        modifier = modifier,
+        // Navigation's default is a 700ms cross-fade, which feels laggy; a short fade keeps it smooth but quick.
+        enterTransition = { fadeIn(tween(ENTER_MILLIS)) },
+        exitTransition = { fadeOut(tween(EXIT_MILLIS)) },
+        popEnterTransition = { fadeIn(tween(ENTER_MILLIS)) },
+        popExitTransition = { fadeOut(tween(EXIT_MILLIS)) }
+    ) {
         composable<LedgerRoute> {
             LedgerScreenRoute(
                 onAddClick = { navController.navigate(AddTransactionRoute) },

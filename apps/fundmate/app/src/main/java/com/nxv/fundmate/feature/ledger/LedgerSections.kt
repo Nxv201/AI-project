@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.ledger
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +64,7 @@ import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.GroupedCard
 import com.nxv.fundmate.core.designsystem.HeroBalanceCard
 import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.PastDatePickerDialog
 import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.TABULAR_NUMBERS
 import com.nxv.fundmate.core.designsystem.VndFormatter
@@ -120,8 +126,8 @@ internal fun DayHeader(group: DayGroup, modifier: Modifier = Modifier) {
 }
 
 /**
- * One entry as a row of a card: avatar, category, "17/12 · wallet · note" and the signed amount. Swipe left or press
- * the bin to delete (entries from a group fund cannot be deleted here); tap to edit.
+ * One entry as a row of a card: avatar, category, "17/12 · wallet · note" and the signed amount. Tap to edit; long
+ * press for "Sửa / Sao chép sang ngày khác / Xoá"; swipe left to delete. Entries from a group fund are read-only here.
  */
 @Composable
 internal fun TransactionRow(
@@ -130,10 +136,14 @@ internal fun TransactionRow(
     shape: Shape,
     onDelete: (Transaction) -> Unit,
     onEdit: (Transaction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> },
+    maxDate: LocalDate = LocalDate.now()
 ) {
     val deletable = !transaction.isLinkedToGroup
     val swipeState = rememberSwipeToDismissBoxState()
+    var showActions by rememberSaveable { mutableStateOf(false) }
+    var pickingCopyDate by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(swipeState.currentValue) {
         if (swipeState.currentValue == SwipeToDismissBoxValue.EndToStart) {
             onDelete(transaction)
@@ -141,6 +151,11 @@ internal fun TransactionRow(
             swipeState.reset()
         }
     }
+    val actions = TransactionRowActions(
+        onEdit = if (transaction.isEditable) ({ onEdit(transaction) }) else null,
+        onCopy = if (transaction.isEditable) ({ pickingCopyDate = true }) else null,
+        onDelete = if (deletable) ({ onDelete(transaction) }) else null
+    )
     SwipeToDismissBox(
         state = swipeState,
         enableDismissFromStartToEnd = false,
@@ -149,8 +164,23 @@ internal fun TransactionRow(
         backgroundContent = { SwipeDeleteBackground(shape) }
     ) {
         Surface(shape = shape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            TransactionRowContent(transaction, walletName, deletable, onDelete, onEdit)
+            TransactionRowContent(transaction, walletName, actions, onShowActions = { showActions = true })
         }
+    }
+    if (showActions) {
+        TransactionActionsSheet(transaction, actions, onDismiss = { showActions = false })
+    }
+    if (pickingCopyDate) {
+        PastDatePickerDialog(
+            initial = transaction.date,
+            maxDate = maxDate,
+            onDismiss = { pickingCopyDate = false },
+            onConfirm = {
+                pickingCopyDate = false
+                onCopy(transaction, it)
+            },
+            title = stringResource(R.string.ledger_copy_title)
+        )
     }
 }
 
@@ -175,34 +205,42 @@ private fun SwipeDeleteBackground(shape: Shape) {
 private fun TransactionRowContent(
     transaction: Transaction,
     walletName: String?,
-    deletable: Boolean,
-    onDelete: (Transaction) -> Unit,
-    onEdit: (Transaction) -> Unit
+    actions: TransactionRowActions,
+    onShowActions: () -> Unit
 ) {
     val signed = if (transaction.type == TransactionType.EXPENSE) -transaction.amount else transaction.amount
     val label = categoryLabel(transaction.category)
     val linked = if (transaction.isLinkedToGroup) " · " + stringResource(R.string.ledger_linked) else ""
-    val clickModifier = if (transaction.isEditable) {
-        Modifier.clickable(onClickLabel = stringResource(R.string.edit_title)) { onEdit(transaction) }
+    val hasActions = actions.onEdit != null || actions.onDelete != null
+    val clickModifier = if (hasActions) {
+        Modifier.combinedClickable(
+            onClickLabel = stringResource(if (actions.onEdit != null) R.string.edit_title else R.string.ledger_more),
+            onLongClickLabel = stringResource(R.string.ledger_more),
+            onLongClick = onShowActions,
+            onClick = actions.onEdit ?: onShowActions
+        )
     } else {
         Modifier
     }
     val deleteLabel = stringResource(R.string.ledger_delete) + " " + label
-    val deleteAction = if (deletable) {
-        Modifier.semantics {
-            customActions = listOf(
-                CustomAccessibilityAction(deleteLabel) {
-                    onDelete(transaction)
-                    true
-                }
-            )
+    val copyLabel = stringResource(R.string.ledger_copy)
+    val a11yActions = listOfNotNull(
+        actions.onCopy?.let { copy ->
+            CustomAccessibilityAction(copyLabel) {
+                copy()
+                true
+            }
+        },
+        actions.onDelete?.let { delete ->
+            CustomAccessibilityAction(deleteLabel) {
+                delete()
+                true
+            }
         }
-    } else {
-        Modifier
-    }
+    )
     Row(
         modifier = clickModifier
-            .then(deleteAction)
+            .semantics { if (a11yActions.isNotEmpty()) customActions = a11yActions }
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
             .padding(horizontal = RowPadding, vertical = RowVerticalPadding),

@@ -141,6 +141,23 @@ class AddTransactionViewModelTest {
         assertEquals(badminton, repository.added.single().category)
     }
 
+    @Test fun deletingSelectedCustomCategory_selectsOther_andRemovesIt() {
+        val vm = viewModel()
+        vm.onAddCategory("Cầu lông")
+        val badminton = vm.uiState.value.category
+
+        vm.onDeleteCategory(badminton)
+
+        assertFalse(badminton in vm.uiState.value.categories)
+        assertEquals(Category.otherFor(TransactionType.EXPENSE), vm.uiState.value.category)
+    }
+
+    @Test fun deletingBuiltInCategory_isIgnored() {
+        val vm = viewModel()
+        vm.onDeleteCategory(Category.FOOD)
+        assertTrue(Category.FOOD in vm.uiState.value.categories)
+    }
+
     @Test fun ac2_1_editLoadsEntry_andSavesAsUpdate() = runTest {
         repository.set(Transaction("t1", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today.minusDays(2), 1))
         val handle = SavedStateHandle(mapOf(AddTransactionViewModel.KEY_TRANSACTION_ID to "t1"))

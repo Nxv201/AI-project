@@ -66,7 +66,7 @@ private const val WALLETS_BUTTON_ALPHA = 0.2f
 @Composable
 internal fun LedgerHero(state: LedgerUiState.Success, balance: BalanceCardState, onWallets: () -> Unit) {
     HeroBalanceCard(
-        label = stringResource(R.string.wallets_total),
+        label = stringResource(R.string.hero_total_balance),
         balance = state.walletsTotal,
         income = state.summary.income,
         expense = state.summary.expense,
@@ -102,7 +102,8 @@ internal fun LazyListScope.transactionSection(
     state: LedgerUiState.Success,
     days: List<DayGroup>,
     onDelete: (Transaction) -> Unit,
-    onEdit: (Transaction) -> Unit
+    onEdit: (Transaction) -> Unit,
+    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> }
 ) {
     if (state.items.isEmpty()) {
         item(key = "empty") {
@@ -124,6 +125,8 @@ internal fun LazyListScope.transactionSection(
                 shape = groupedRowShape(index, day.items.size),
                 onDelete = onDelete,
                 onEdit = onEdit,
+                onCopy = onCopy,
+                maxDate = state.today ?: LocalDate.now(),
                 modifier = Modifier.animateItem()
                     .padding(bottom = if (index == day.items.lastIndex) SectionGap else 0.dp)
             )

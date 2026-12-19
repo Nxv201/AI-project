@@ -109,6 +109,11 @@ class OfflineFirstLedgerRepository @Inject constructor(
         return entity.toModel()
     }
 
+    override suspend fun deleteCategory(category: Category) {
+        require(category.customName != null) { "Built-in categories cannot be deleted" }
+        categoryDao.deleteMovingTransactions(category.id, Category.otherFor(category.type).id, timeProvider.nowMillis())
+    }
+
     override fun observeBudgets(): Flow<List<Budget>> = combine(observeCategories(), budgetDao.observeAll()) {
             categories,
             budgets

@@ -75,6 +75,7 @@ import com.nxv.fundmate.feature.backup.BackupMessage
 import com.nxv.fundmate.feature.backup.BackupViewModel
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun LedgerRoute(
@@ -113,6 +114,13 @@ fun LedgerRoute(
             viewModel.onUndoTransferDismissed()
         }
     }
+    val copiedTo by viewModel.copiedTo.collectAsStateWithLifecycle()
+    val copiedMessage = copiedTo?.let { stringResource(R.string.ledger_copied, it.format(copiedDateFormatter)) }
+    LaunchedEffect(copiedMessage) {
+        if (copiedMessage == null) return@LaunchedEffect
+        snackbarHostState.showSnackbar(copiedMessage, duration = SnackbarDuration.Short)
+        viewModel.onCopiedShown()
+    }
     LaunchedEffect(backupText) {
         if (backupText == null) return@LaunchedEffect
         snackbarHostState.showSnackbar(backupText, duration = SnackbarDuration.Long)
@@ -132,6 +140,7 @@ fun LedgerRoute(
         onAddClick = onAddClick,
         onDelete = viewModel::onDelete,
         onEdit = { onEditClick(it.id) },
+        onCopy = viewModel::onCopy,
         onPreviousMonth = viewModel::onPreviousMonth,
         onNextMonth = viewModel::onNextMonth,
         onBudgets = onBudgetsClick,
@@ -150,6 +159,7 @@ fun LedgerRoute(
 }
 
 private const val BACKUP_MIME = "application/json"
+private val copiedDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /** Ledger callbacks about wallets: the filter chips and the one-time "check your cash" hint. */
 data class LedgerWalletActions(
@@ -183,7 +193,8 @@ fun LedgerScreen(
     onWallets: () -> Unit = {},
     onDeleteTransfer: (Transfer) -> Unit = {},
     walletActions: LedgerWalletActions = LedgerWalletActions(),
-    balance: BalanceCardState = BalanceCardState()
+    balance: BalanceCardState = BalanceCardState(),
+    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> }
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -225,7 +236,8 @@ fun LedgerScreen(
                 onBudgets = onBudgets,
                 onDeleteTransfer = onDeleteTransfer,
                 walletActions = walletActions,
-                modifier = Modifier.padding(padding)
+                modifier = Modifier.padding(padding),
+                onCopy = onCopy
             )
         }
     }
@@ -339,7 +351,8 @@ private fun LedgerContent(
     onBudgets: () -> Unit,
     onDeleteTransfer: (Transfer) -> Unit,
     walletActions: LedgerWalletActions,
-    modifier: Modifier
+    modifier: Modifier = Modifier,
+    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> }
 ) {
     val days = remember(state.items) { groupByDay(state.items) }
     LazyColumn(
@@ -361,7 +374,7 @@ private fun LedgerContent(
         if (state.budgets.isNotEmpty()) {
             item(key = "budgets") { BudgetsCard(state.budgets, onBudgets, Modifier.padding(bottom = SectionGap)) }
         }
-        transactionSection(state, days, onDelete, onEdit)
+        transactionSection(state, days, onDelete, onEdit, onCopy)
         transferSection(state.transfers, onDeleteTransfer)
     }
 }
@@ -383,6 +396,7 @@ object LedgerTestTags {
     const val TRANSFER = "transfer"
     const val WALLET_FILTER = "wallet_filter"
     const val BALANCE_HINT = "balance_hint"
+    const val ACTIONS = "ledger_actions"
 
     fun wallet(id: String) = "wallet_$id"
 

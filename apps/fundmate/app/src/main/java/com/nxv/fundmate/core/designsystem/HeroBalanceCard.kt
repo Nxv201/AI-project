@@ -28,10 +28,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nxv.fundmate.R
 
 private val HeroShape = RoundedCornerShape(HeroCardCorner)
 private val HeroPadding = 20.dp
+private val LabelSize = 16.sp
 private val PillShape = RoundedCornerShape(16.dp)
 private const val PILL_ALPHA = 0.16f
 private const val SAMPLE_BALANCE = 12_500_000L
@@ -62,7 +64,14 @@ fun HeroBalanceCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = LabelSize,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
                 if (action != null) Row(verticalAlignment = Alignment.CenterVertically, content = action)
                 IconButton(onClick = onToggleHidden) {
                     Icon(
@@ -107,7 +116,7 @@ private fun HeroAmount(amount: Long, hidden: Boolean, style: TextStyle, showSign
     if (hidden) {
         Text(stringResource(R.string.hero_hidden), style = style)
     } else {
-        MoneyText(rememberCountUp(amount), style = style, showSign = showSign, color = FundMateTheme.colors.onHero)
+        MoneyText(amount, style = style, showSign = showSign, color = FundMateTheme.colors.onHero)
     }
 }
 
