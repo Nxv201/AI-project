@@ -268,4 +268,21 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate9To10_keepsWallets_withoutCardTerms() {
+        helper.createDatabase(dbName, 9).use { db ->
+            db.execSQL(
+                "INSERT INTO wallets (id, name, type, initialBalance, excludeFromTotal, archived, sortOrder, " +
+                    "createdAt, updatedAt) VALUES ('cash-default', 'Tiền mặt', 'CASH', 500000, 0, 0, 0, 0, 0)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 10, true).use { db ->
+            db.query("SELECT initialBalance, creditLimit, statementDay, dueDay FROM wallets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(500_000L, cursor.getLong(0))
+                assertTrue(cursor.isNull(1) && cursor.isNull(2) && cursor.isNull(3))
+            }
+        }
+    }
 }

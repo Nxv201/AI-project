@@ -7,6 +7,7 @@ import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewContribution
@@ -320,5 +321,65 @@ class OfflineFirstWalletRepositoryTest {
 
         val bank = wallets.add(NewWallet("Bank", WalletType.BANK, 0))
         assertFalse(wallets.observeBalances().first().single { it.wallet.id == bank }.wallet.needsBalanceCheck)
+    }
+
+    private val visaTerms = CreditCardTerms(creditLimit = 20_000_000, statementDay = 25, dueDay = 10)
+
+    /** AC26: a card created owing nothing owes what was spent on it, and the rest of the limit is left. */
+    @Test fun ac26_creditCard_keepsTerms_andSpendingRaisesDebt() = runTest {
+        val visa = wallets.add(NewWallet("Visa", WalletType.CREDIT_CARD, 0, creditCard = visaTerms))
+
+        expense(1_500_000, visa)
+
+        val item = wallets.observeBalances().first().single { it.wallet.id == visa }
+        assertEquals(visaTerms, item.wallet.creditCard)
+        assertEquals(-1_500_000L, item.balance)
+        assertEquals(1_500_000L, item.cardDebt)
+        assertEquals(18_500_000L, item.availableCredit)
+    }
+
+    /** AC27: paying the card is a transfer from a bank wallet; the month's income and expense don't change. */
+    @Test fun ac27_payingCard_isATransfer() = runTest {
+        val bank = wallets.add(NewWallet("Ngân hàng", WalletType.BANK, 5_000_000))
+        val visa = wallets.add(NewWallet("Visa", WalletType.CREDIT_CARD, -1_500_000, creditCard = visaTerms))
+        val monthBefore = MonthSummary.from(ledger.observeMonth(YearMonth.from(today)).first())
+
+        wallets.addTransfer(NewTransfer(bank, visa, 1_000_000, today, ""))
+
+        assertEquals(4_000_000L, balanceOf(bank))
+        val card = wallets.observeBalances().first().single { it.wallet.id == visa }
+        assertEquals(500_000L, card.cardDebt)
+        assertEquals(monthBefore, MonthSummary.from(ledger.observeMonth(YearMonth.from(today)).first()))
+    }
+
+    /** AC28: the app does not stop spending past the limit. */
+    @Test fun ac28_spendingPastLimit_isAllowed() = runTest {
+        val visa = wallets.add(NewWallet("Visa", WalletType.CREDIT_CARD, -19_800_000, creditCard = visaTerms))
+
+        expense(500_000, visa)
+
+        assertTrue(wallets.observeBalances().first().single { it.wallet.id == visa }.isOverLimit)
+    }
+
+    @Test fun creditCard_withoutValidTerms_isRefused() = runTest {
+        listOf(null, visaTerms.copy(creditLimit = 0), visaTerms.copy(statementDay = 32)).forEach { terms ->
+            try {
+                wallets.add(NewWallet("Visa", WalletType.CREDIT_CARD, 0, creditCard = terms))
+                fail("Expected refusal for $terms")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        assertEquals(1, wallets.observeBalances().first().size)
+    }
+
+    @Test fun changingCardToAnotherType_dropsTerms_andOtherTypesIgnoreThem() = runTest {
+        val visa = wallets.add(NewWallet("Visa", WalletType.CREDIT_CARD, 0, creditCard = visaTerms))
+        val bank = wallets.add(NewWallet("Bank", WalletType.BANK, 0, creditCard = visaTerms))
+
+        wallets.update(visa, NewWallet("Visa", WalletType.OTHER, 0, creditCard = visaTerms))
+
+        val list = wallets.observeBalances().first()
+        assertEquals(null, list.single { it.wallet.id == visa }.wallet.creditCard)
+        assertEquals(null, list.single { it.wallet.id == bank }.wallet.creditCard)
     }
 }

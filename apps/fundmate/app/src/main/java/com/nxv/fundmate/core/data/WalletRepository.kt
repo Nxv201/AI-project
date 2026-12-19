@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
 import com.nxv.fundmate.core.model.Transfer
@@ -94,7 +95,7 @@ class OfflineFirstWalletRepository @Inject constructor(
                 sortOrder = dao.maxSortOrder() + 1,
                 createdAt = now,
                 updatedAt = now
-            )
+            ).withCard(validCard(input))
         )
         id
     }
@@ -108,7 +109,7 @@ class OfflineFirstWalletRepository @Inject constructor(
                 initialBalance = input.initialBalance,
                 excludeFromTotal = input.excludeFromTotal,
                 updatedAt = timeProvider.nowMillis()
-            )
+            ).withCard(validCard(input))
         )
     }
 
@@ -202,6 +203,14 @@ class OfflineFirstWalletRepository @Inject constructor(
         )
     )
 
+    /** The card terms to store: required and valid for a credit card, dropped for every other type. */
+    private fun validCard(input: NewWallet): CreditCardTerms? {
+        if (input.type != WalletType.CREDIT_CARD) return null
+        val card = requireNotNull(input.creditCard) { "A credit card needs a limit, statement day and due day" }
+        require(card.isValid) { "Invalid credit card terms" }
+        return card
+    }
+
     private suspend fun validName(name: String, exceptId: String?): String {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty() && trimmed.length <= Wallet.MAX_NAME_LENGTH) { "Invalid name" }
@@ -220,8 +229,16 @@ private fun WalletEntity.toModel() = Wallet(
     archived = archived,
     sortOrder = sortOrder,
     createdAt = createdAt,
-    needsBalanceCheck = id == Wallet.DEFAULT_ID && updatedAt == 0L
+    needsBalanceCheck = id == Wallet.DEFAULT_ID && updatedAt == 0L,
+    creditCard = if (creditLimit != null && statementDay != null && dueDay != null) {
+        CreditCardTerms(creditLimit, statementDay, dueDay)
+    } else {
+        null
+    }
 )
+
+private fun WalletEntity.withCard(card: CreditCardTerms?) =
+    copy(creditLimit = card?.creditLimit, statementDay = card?.statementDay, dueDay = card?.dueDay)
 
 private fun TransferEntity.toModel() = Transfer(
     id = id,
