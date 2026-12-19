@@ -1,0 +1,115 @@
+@file:Suppress("MatchingDeclarationName")
+
+package com.nxv.fundmate.core.designsystem
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+/** Colours that Material 3's ColorScheme has no slot for. Read via [FundMateTheme.colors]. */
+@Immutable
+data class FundMateColors(
+    val income: Color,
+    val expense: Color,
+    val warning: Color,
+    val heroGradientStart: Color,
+    val heroGradientEnd: Color,
+    /** Text/icon colour to use on the hero gradient. */
+    val onHero: Color
+)
+
+internal val LightFundMateColors = FundMateColors(
+    income = Color(0xFF12A150),
+    expense = Color(0xFFE5484D),
+    warning = Color(0xFFF5A524),
+    heroGradientStart = Color(0xFF0B6E4F),
+    heroGradientEnd = Color(0xFF1DB980),
+    onHero = Color.White
+)
+
+internal val DarkFundMateColors = FundMateColors(
+    income = Color(0xFF6EE7A0),
+    expense = Color(0xFFFF8A8D),
+    warning = Color(0xFFFFC75F),
+    heroGradientStart = Color(0xFF0F5A42),
+    heroGradientEnd = Color(0xFF138C63),
+    onHero = Color.White
+)
+
+internal val LocalFundMateColors = staticCompositionLocalOf { LightFundMateColors }
+
+/** Ten category colours; step 2 maps categories onto these. */
+val CategoryPalette: List<Color> = listOf(
+    Color(0xFFFF8A3D),
+    Color(0xFF3B82F6),
+    Color(0xFFEC4899),
+    Color(0xFF8B5CF6),
+    Color(0xFFEAB308),
+    Color(0xFFEF4444),
+    Color(0xFF14B8A6),
+    Color(0xFF22C55E),
+    Color(0xFF6366F1),
+    Color(0xFF64748B)
+)
+
+internal val LightColors = lightColorScheme(
+    primary = Color(0xFF0E8A5F),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFCFF3E2),
+    onPrimaryContainer = Color(0xFF00382A),
+    secondary = Color(0xFF4D6357),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD0E8D9),
+    onSecondaryContainer = Color(0xFF0A2016),
+    tertiary = Color(0xFF3B6470),
+    onTertiary = Color.White,
+    background = Color(0xFFF6F8F7),
+    onBackground = Color(0xFF171D1A),
+    surface = Color.White,
+    onSurface = Color(0xFF171D1A),
+    surfaceVariant = Color(0xFFE3EAE6),
+    onSurfaceVariant = Color(0xFF414945),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF6F8F7),
+    surfaceContainer = Color(0xFFEFF3F1),
+    surfaceContainerHigh = Color(0xFFE9EEEB),
+    surfaceContainerHighest = Color(0xFFE3EAE6),
+    outline = Color(0xFF707974),
+    outlineVariant = Color(0xFFC0C9C3),
+    error = Color(0xFFE5484D),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD9),
+    onErrorContainer = Color(0xFF410006)
+)
+
+internal val DarkColors = darkColorScheme(
+    primary = Color(0xFF5FD9A6),
+    onPrimary = Color(0xFF00382A),
+    primaryContainer = Color(0xFF0B5A42),
+    onPrimaryContainer = Color(0xFFCFF3E2),
+    secondary = Color(0xFFB4CCBD),
+    onSecondary = Color(0xFF203529),
+    secondaryContainer = Color(0xFF364B3F),
+    onSecondaryContainer = Color(0xFFD0E8D9),
+    tertiary = Color(0xFFA3CDDA),
+    onTertiary = Color(0xFF043641),
+    background = Color(0xFF0F1412),
+    onBackground = Color(0xFFDFE4E0),
+    surface = Color(0xFF1A211E),
+    onSurface = Color(0xFFDFE4E0),
+    surfaceVariant = Color(0xFF2A322E),
+    onSurfaceVariant = Color(0xFFC0C9C3),
+    surfaceContainerLowest = Color(0xFF0B100E),
+    surfaceContainerLow = Color(0xFF151B18),
+    surfaceContainer = Color(0xFF1A211E),
+    surfaceContainerHigh = Color(0xFF242B28),
+    surfaceContainerHighest = Color(0xFF2F3633),
+    outline = Color(0xFF8A938E),
+    outlineVariant = Color(0xFF414945),
+    error = Color(0xFFFF8A8D),
+    onError = Color(0xFF68000F),
+    errorContainer = Color(0xFF93000F),
+    onErrorContainer = Color(0xFFFFDAD9)
+)

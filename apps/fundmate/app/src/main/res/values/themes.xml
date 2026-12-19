@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.FundMate" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.FundMate" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F6F8F7</item>
+    </style>
 </resources>
