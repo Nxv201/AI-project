@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
+import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.VndFormatter
@@ -317,6 +318,7 @@ private fun LedgerContent(
             items(state.summary.expenseByCategory, key = { "total-${it.category.id}" }) { total ->
                 ListItem(
                     headlineContent = { Text(categoryLabel(total.category)) },
+                    leadingContent = { CategoryAvatar(total.category) },
                     trailingContent = { MoneyText(-total.amount) },
                     modifier = Modifier.testTag(LedgerTestTags.CATEGORY_TOTAL)
                 )
@@ -371,6 +373,7 @@ private fun BudgetRow(status: BudgetStatus) {
     }
     ListItem(
         headlineContent = { Text(categoryLabel(status.budget.category)) },
+        leadingContent = { CategoryAvatar(status.budget.category) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 LinearProgressIndicator(
@@ -445,6 +448,7 @@ private fun TransactionRow(
     val categoryLabel = categoryLabel(transaction.category)
     ListItem(
         headlineContent = { Text(categoryLabel) },
+        leadingContent = { CategoryAvatar(transaction.category) },
         supportingContent = {
             val linked = if (transaction.isLinkedToGroup) " · " + stringResource(R.string.ledger_linked) else ""
             Text(

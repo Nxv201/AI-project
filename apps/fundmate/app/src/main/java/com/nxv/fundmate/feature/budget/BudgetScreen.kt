@@ -30,6 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.model.Category
@@ -86,6 +87,7 @@ fun BudgetScreen(
                 val label = categoryLabel(row.category)
                 ListItem(
                     headlineContent = { Text(label) },
+                    leadingContent = { CategoryAvatar(row.category) },
                     trailingContent = {
                         Text(
                             row.amount?.let(VndFormatter::format) ?: stringResource(R.string.budget_none),
