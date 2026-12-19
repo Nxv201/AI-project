@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -88,6 +89,33 @@ class LedgerScreenTest {
         // The bin button gave way to swipe-to-delete; "Xoá Ăn uống" stays as the row's accessibility action.
         composeRule.onNode(hasCustomAction("Xoá Ăn uống")).performCustomAction("Xoá Ăn uống")
         assertEquals(expense, deleted)
+    }
+
+    @Test fun longPressOnRow_offersEditCopyAndDelete() {
+        val expense = Transaction("a", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today, 1)
+        var deleted: Transaction? = null
+        setContent(listOf(expense)) { deleted = it }
+        composeRule.onNodeWithTag(LedgerTestTags.LIST).performScrollToIndex(LAST_ITEM_INDEX)
+
+        composeRule.onNodeWithTag(LedgerTestTags.row("a")).performTouchInput { longClick() }
+
+        composeRule.onNodeWithTag(LedgerTestTags.ACTIONS).assertIsDisplayed()
+        composeRule.onNodeWithText("Sửa khoản").assertIsDisplayed()
+        composeRule.onNodeWithText("Sao chép sang ngày khác").assertIsDisplayed()
+        composeRule.onNodeWithText("Xoá").performClick()
+        composeRule.waitForIdle()
+        assertEquals(expense, deleted)
+    }
+
+    @Test fun copyAction_opensDayPicker() {
+        val expense = Transaction("a", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today, 1)
+        setContent(listOf(expense))
+        composeRule.onNodeWithTag(LedgerTestTags.LIST).performScrollToIndex(LAST_ITEM_INDEX)
+
+        composeRule.onNode(hasCustomAction("Sao chép sang ngày khác")).performCustomAction("Sao chép sang ngày khác")
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Sao chép sang ngày").assertIsDisplayed()
     }
 
     @Test fun ac2_1_tappingRowOpensEdit() {

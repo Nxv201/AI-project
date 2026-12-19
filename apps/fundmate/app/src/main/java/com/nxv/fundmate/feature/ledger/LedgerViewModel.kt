@@ -8,11 +8,13 @@ import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.MonthSummary
+import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -35,7 +38,8 @@ class LedgerViewModel @Inject constructor(
     timeProvider: TimeProvider
 ) : ViewModel() {
 
-    private val currentMonth: YearMonth = YearMonth.from(timeProvider.today())
+    private val today: LocalDate = timeProvider.today()
+    private val currentMonth: YearMonth = YearMonth.from(today)
 
     /** The month on screen, kept as "yyyy-MM" so it survives process death. */
     private val month = savedStateHandle.getStateFlow(KEY_MONTH, currentMonth.toString())
@@ -79,6 +83,7 @@ class LedgerViewModel @Inject constructor(
                         .takeIf { it.size > 1 }
                         .orEmpty(),
                     walletNames = if (wallets.size > 1) names else emptyMap(),
+                    today = today,
                     showBalanceHint = onlyCash != null && onlyCash.wallet.needsBalanceCheck && allItems.isNotEmpty()
                 )
             }
@@ -129,6 +134,39 @@ class LedgerViewModel @Inject constructor(
             repository.delete(transaction.id)
             _lastDeleted.value = transaction
         }
+    }
+
+    /** The day the last copy went to, shown in a snackbar until consumed. */
+    private val _copiedTo = MutableStateFlow<LocalDate?>(null)
+    val copiedTo: StateFlow<LocalDate?> = _copiedTo.asStateFlow()
+
+    /**
+     * Adds a copy of [transaction] on [date] (not after today). A copy of an entry in an archived wallet goes to
+     * the default wallet, since nothing new may be written to an archived one.
+     */
+    fun onCopy(transaction: Transaction, date: LocalDate) {
+        if (!transaction.isEditable) return
+        val day = minOf(date, today)
+        viewModelScope.launch {
+            val archived = walletRepository.observeBalances().first()
+                .any { it.wallet.id == transaction.walletId && it.wallet.archived }
+            val walletId = if (archived) walletRepository.defaultWalletId() else transaction.walletId
+            repository.add(
+                NewTransaction(
+                    transaction.type,
+                    transaction.amount,
+                    transaction.category,
+                    transaction.note,
+                    day,
+                    walletId
+                )
+            )
+            _copiedTo.value = day
+        }
+    }
+
+    fun onCopiedShown() {
+        _copiedTo.value = null
     }
 
     fun onUndoDelete() {

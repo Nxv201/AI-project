@@ -166,4 +166,23 @@ class OfflineFirstLedgerRepositoryTest {
     fun budget_rejectsIncomeCategory() = runTest {
         repository.setBudget(Category.SALARY, 1_000)
     }
+
+    @Test fun deleteCategory_movesEntriesToOtherAndRemovesBudget() = runTest {
+        val coffee = repository.addCategory(TransactionType.EXPENSE, "Cà phê")
+        repository.add(NewTransaction(TransactionType.EXPENSE, 30_000, coffee, "Sáng", today))
+        repository.setBudget(coffee, 500_000)
+
+        repository.deleteCategory(coffee)
+
+        val entry = repository.observeMonth(YearMonth.of(2026, 12)).first().single()
+        assertEquals(Category.otherFor(TransactionType.EXPENSE), entry.category)
+        assertEquals(30_000L, entry.amount)
+        assertTrue(repository.observeBudgets().first().isEmpty())
+        assertTrue(repository.observeCategories().first().none { it.id == coffee.id })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun deleteCategory_rejectsBuiltIn() = runTest {
+        repository.deleteCategory(Category.FOOD)
+    }
 }

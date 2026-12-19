@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -79,8 +81,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.CalculatorKeypad
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DateButton
+import com.nxv.fundmate.core.designsystem.ExpressionDisplay
 import com.nxv.fundmate.core.designsystem.FormLimits
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.RoundIconButton
@@ -129,33 +133,17 @@ internal fun TypeSwitch(selected: TransactionType, accent: Color, onTypeChange: 
     }
 }
 
-/** "Số tiền" over the big amount typed on the keypad below, e.g. "50.000 đ" in the type's colour. */
+/** "Số tiền" over the sum being typed and its result, in the type's colour. */
 @Composable
-internal fun AmountDisplay(uiState: AddTransactionUiState, accent: Color) {
-    val digits = uiState.amountText.ifEmpty { "0" }
+internal fun AmountDisplay(expression: String, showError: Boolean, accent: Color) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             stringResource(R.string.add_amount_label),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(
-            text = buildAnnotatedString {
-                append(VndFormatter.groupThousands(digits))
-                withStyle(SpanStyle(fontSize = UNIT_SIZE_EM.em, color = accent.copy(alpha = UNIT_ALPHA))) {
-                    append(" đ")
-                }
-            },
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = AmountSize,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = TABULAR_NUMBERS
-            ),
-            color = accent,
-            maxLines = 1,
-            modifier = Modifier.testTag(AddTransactionTestTags.AMOUNT)
-        )
-        if (uiState.showAmountError) {
+        ExpressionDisplay(expression, accent, Modifier.testTag(AddTransactionTestTags.AMOUNT))
+        if (showError) {
             Text(
                 stringResource(R.string.add_amount_error),
                 style = MaterialTheme.typography.bodySmall,
@@ -165,23 +153,45 @@ internal fun AmountDisplay(uiState: AddTransactionUiState, accent: Color) {
     }
 }
 
-/** The type's categories, four to a row ("Thêm danh mục" is a chip below, so the grid stays two rows). */
+/**
+ * The type's categories, four to a row ("Thêm danh mục" is a chip below, so the grid stays two rows).
+ * A long press on a category the user added asks to delete it ([onDeleteCategory]).
+ */
 @Composable
-internal fun CategoryGrid(uiState: AddTransactionUiState, accent: Color, onCategoryChange: (Category) -> Unit) {
+internal fun CategoryGrid(
+    uiState: AddTransactionUiState,
+    accent: Color,
+    onCategoryChange: (Category) -> Unit,
+    onDeleteCategory: (Category) -> Unit = {}
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
         uiState.categories.chunked(GRID_COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { category ->
+                    val label = categoryLabel(category)
                     CategoryCell(
                         selected = uiState.category == category,
                         accent = accent,
                         onClick = { onCategoryChange(category) },
                         icon = { CategoryAvatar(category) },
-                        label = categoryLabel(category)
+                        label = label,
+                        onLongClick = if (category.customName != null) {
+                            { onDeleteCategory(category) }
+                        } else {
+                            null
+                        },
+                        longClickLabel = stringResource(R.string.category_delete_action, label)
                     )
                 }
                 repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+        if (uiState.categories.any { it.customName != null }) {
+            Text(
+                stringResource(R.string.category_delete_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -193,7 +203,9 @@ private fun RowScope.CategoryCell(
     accent: Color,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
-    label: String
+    label: String,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null
 ) {
     val shape = RoundedCornerShape(CellCorner)
     val border = if (selected) accent else Color.Transparent
@@ -204,7 +216,20 @@ private fun RowScope.CategoryCell(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(SelectedBorder, border, shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .then(
+                if (onLongClick == null) {
+                    Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                } else {
+                    Modifier
+                        .semantics { this.selected = selected }
+                        .combinedClickable(
+                            role = Role.RadioButton,
+                            onLongClickLabel = longClickLabel,
+                            onLongClick = onLongClick,
+                            onClick = onClick
+                        )
+                }
+            )
             .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -285,67 +310,22 @@ private fun PillChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
     }
 }
 
-/** Bottom of the add screen: the keypad and "Lưu", kept above the system navigation bar. */
+/** Bottom of the add screen: the calculator keypad with "=" and "Lưu", kept above the system navigation bar. */
 @Composable
-internal fun KeypadAndSave(digits: String, onDigitsChange: (String) -> Unit, canSave: Boolean, onSave: () -> Unit) {
-    Column(
-        Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(KeyGap)
-    ) {
-        AmountKeypad(digits, onDigitsChange)
-        Button(
-            onClick = onSave,
-            enabled = canSave,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth().height(KeyHeight)
-        ) {
-            Text(stringResource(R.string.add_save), style = MaterialTheme.typography.titleSmall)
-        }
-    }
-}
-
-/** Calculator-style keys for the amount: 1–9, "000", 0 and delete (hold delete to clear). */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun AmountKeypad(digits: String, onDigitsChange: (String) -> Unit) {
-    val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", DELETE_KEY)
-    val deleteLabel = stringResource(R.string.keypad_delete)
-    Column(verticalArrangement = Arrangement.spacedBy(KeyGap)) {
-        keys.chunked(KEYPAD_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-                row.forEach { key ->
-                    val isDelete = key == DELETE_KEY
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(KeyHeight)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .combinedClickable(
-                                onClickLabel = if (isDelete) deleteLabel else null,
-                                onLongClick = if (isDelete) ({ onDigitsChange("") }) else null,
-                                onClick = {
-                                    onDigitsChange(
-                                        if (isDelete) digits.dropLast(1) else FormLimits.amountDigits(digits + key)
-                                    )
-                                }
-                            )
-                            .testTag(AddTransactionTestTags.key(key)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isDelete) {
-                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = deleteLabel)
-                        } else {
-                            Text(
-                                key,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+internal fun KeypadAndSave(
+    expression: String,
+    onExpressionChange: (String) -> Unit,
+    canSave: Boolean,
+    onSave: () -> Unit
+) {
+    CalculatorKeypad(
+        expression = expression,
+        onExpressionChange = onExpressionChange,
+        actionLabel = stringResource(R.string.add_save),
+        onAction = onSave,
+        actionEnabled = canSave,
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+    )
 }
 
 /** Edits the note in a dialog, so the keypad stays the only way to type the amount. */
@@ -371,19 +351,10 @@ internal fun NoteDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Stri
 object AddTransactionTestTags {
     const val AMOUNT = "add_amount"
     const val NOTE = "add_note"
-
-    fun key(key: String) = "key_$key"
 }
 
-private const val DELETE_KEY = "del"
 private const val GRID_COLUMNS = 4
-private const val KEYPAD_COLUMNS = 3
-private const val UNIT_SIZE_EM = 0.55f
-private const val UNIT_ALPHA = 0.7f
-private val AmountSize = 40.sp
 private val TypeSwitchHeight = 40.dp
-private val KeyHeight = 52.dp
-private val KeyGap = 8.dp
 private val ChipHeight = 36.dp
 private val NoteChipMaxWidth = 200.dp
 private val CellMinHeight = 84.dp

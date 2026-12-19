@@ -1,6 +1,7 @@
 package com.nxv.fundmate.core.designsystem
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -73,13 +74,15 @@ fun DateButton(
     }
 }
 
+/** Date picker dialog where dates after [maxDate] are disabled; [title] replaces the default heading. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PastDatePickerDialog(
+fun PastDatePickerDialog(
     initial: LocalDate,
     maxDate: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (LocalDate) -> Unit
+    onConfirm: (LocalDate) -> Unit,
+    title: String? = null
 ) {
     // DatePicker works in UTC millis.
     val maxMillis = maxDate.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
@@ -100,6 +103,13 @@ private fun PastDatePickerDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) } }
     ) {
-        DatePicker(state = state)
+        if (title == null) {
+            DatePicker(state = state)
+        } else {
+            DatePicker(
+                state = state,
+                title = { Text(title, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }
+            )
+        }
     }
 }

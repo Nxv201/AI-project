@@ -68,7 +68,6 @@ import com.nxv.fundmate.core.designsystem.TopLevelTitle
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.avatarColor
 import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
-import com.nxv.fundmate.core.designsystem.rememberCountUp
 import com.nxv.fundmate.core.designsystem.rememberDrawProgress
 import com.nxv.fundmate.core.model.SavingsGoal
 
@@ -145,7 +144,7 @@ private fun TotalsCard(totals: SavingsTotals) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.savings_saved_total), style = MaterialTheme.typography.labelLarge)
-            MoneyText(rememberCountUp(totals.saved), style = MaterialTheme.typography.displaySmall, color = onHero)
+            MoneyText(totals.saved, style = MaterialTheme.typography.displaySmall, color = onHero)
             LinearProgressIndicator(
                 progress = { totals.fraction * draw },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),

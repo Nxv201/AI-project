@@ -80,6 +80,14 @@ class FakeLedgerRepository : LedgerRepository {
         return category
     }
 
+    override suspend fun deleteCategory(category: Category) {
+        require(category.customName != null)
+        val other = Category.otherFor(category.type)
+        items.update { list -> list.map { if (it.category.id == category.id) it.copy(category = other) else it } }
+        budgets.update { it - category.id }
+        custom.update { list -> list.filterNot { it.id == category.id } }
+    }
+
     override fun observeBudgets(): Flow<List<Budget>> = combine(observeCategories(), budgets) { categories, limits ->
         categories.mapNotNull { c -> limits[c.id]?.let { Budget(c, it) } }
     }

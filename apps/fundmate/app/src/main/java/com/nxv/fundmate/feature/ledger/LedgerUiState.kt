@@ -5,6 +5,7 @@ import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
+import java.time.LocalDate
 import java.time.YearMonth
 
 sealed interface LedgerUiState {
@@ -29,7 +30,9 @@ sealed interface LedgerUiState {
         /** Wallet name per id, shown on each entry when there is more than one wallet. */
         val walletNames: Map<String, String> = emptyMap(),
         /** "Is your cash balance right?": shown once while "Tiền mặt" is the only wallet. */
-        val showBalanceHint: Boolean = false
+        val showBalanceHint: Boolean = false,
+        /** The last day an entry can be copied to; null in previews, which use the device date. */
+        val today: LocalDate? = null
     ) : LedgerUiState
 }
 

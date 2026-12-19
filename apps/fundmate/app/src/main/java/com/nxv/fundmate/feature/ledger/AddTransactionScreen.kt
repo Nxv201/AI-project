@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
+import com.nxv.fundmate.core.designsystem.AmountExpression
 import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DateButton
@@ -108,6 +109,7 @@ fun AddTransactionRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: AddT
         onAmountChange = viewModel::onAmountChange,
         onCategoryChange = viewModel::onCategoryChange,
         onAddCategory = viewModel::onAddCategory,
+        onDeleteCategory = viewModel::onDeleteCategory,
         onNoteChange = viewModel::onNoteChange,
         onDateChange = viewModel::onDateChange,
         onSave = viewModel::onSave,
@@ -128,10 +130,19 @@ fun AddTransactionScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     onAddCategory: (String) -> Unit = {},
-    onWalletChange: (String) -> Unit = {}
+    onWalletChange: (String) -> Unit = {},
+    onDeleteCategory: (Category) -> Unit = {}
 ) {
     var showAddCategory by rememberSaveable { mutableStateOf(false) }
+    var deletingCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNote by rememberSaveable { mutableStateOf(false) }
+    // The sum typed on the keypad; null until the first key, so an entry being edited shows its saved amount.
+    var expression by rememberSaveable { mutableStateOf<String?>(null) }
+    val shownExpression = expression ?: uiState.amountText
+    val onExpressionChange: (String) -> Unit = {
+        expression = it
+        onAmountChange(AmountExpression.resultDigits(it))
+    }
     val accent = if (uiState.type == TransactionType.EXPENSE) {
         FundMateTheme.colors.expense
     } else {
@@ -140,23 +151,8 @@ fun AddTransactionScreen(
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        stringResource(if (uiState.isEditing) R.string.edit_title else R.string.add_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                },
-                navigationIcon = {
-                    RoundIconButton(onClick = onBack) {
-                        Icon(Icons.Filled.Close, stringResource(R.string.add_close))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
-        bottomBar = { KeypadAndSave(uiState.amountText, onAmountChange, uiState.canSave, onSave) }
+        topBar = { AddTransactionTopBar(uiState.isEditing, onBack) },
+        bottomBar = { KeypadAndSave(shownExpression, onExpressionChange, uiState.canSave, onSave) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -166,8 +162,8 @@ fun AddTransactionScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             TypeSwitch(uiState.type, accent, onTypeChange)
-            AmountDisplay(uiState, accent)
-            CategoryGrid(uiState, accent, onCategoryChange)
+            AmountDisplay(shownExpression, uiState.showAmountError, accent)
+            CategoryGrid(uiState, accent, onCategoryChange, onDeleteCategory = { deletingCategoryId = it.id })
             DetailChips(
                 uiState = uiState,
                 onDateChange = onDateChange,
@@ -189,12 +185,58 @@ fun AddTransactionScreen(
             }
         )
     }
+    uiState.categories.firstOrNull { it.id == deletingCategoryId }?.let { category ->
+        DeleteCategoryDialog(
+            name = categoryLabel(category),
+            movesTo = categoryLabel(Category.otherFor(category.type)),
+            onDismiss = { deletingCategoryId = null },
+            onConfirm = {
+                onDeleteCategory(category)
+                deletingCategoryId = null
+            }
+        )
+    }
     if (showNote) {
         NoteDialog(uiState.note, onDismiss = { showNote = false }, onConfirm = {
             onNoteChange(it)
             showNote = false
         })
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddTransactionTopBar(isEditing: Boolean, onBack: () -> Unit) {
+    CenterAlignedTopAppBar(
+        title = {
+            Text(
+                stringResource(if (isEditing) R.string.edit_title else R.string.add_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        navigationIcon = {
+            RoundIconButton(onClick = onBack) {
+                Icon(Icons.Filled.Close, stringResource(R.string.add_close))
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+    )
+}
+
+/** Confirms deleting a user-added category and says where its entries go. */
+@Composable
+private fun DeleteCategoryDialog(name: String, movesTo: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.category_delete_title)) },
+        text = { Text(stringResource(R.string.category_delete_message, name, movesTo)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.ledger_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) } }
+    )
 }
 
 /** Asks for a new category name; [taken] holds the lower-case labels already in use. */
