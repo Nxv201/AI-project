@@ -283,6 +283,22 @@ class BackupRepositoryTest {
         assertTrue(target.ledger.observeBudgets(dec).first().isEmpty)
     }
 
+    @Test fun rollover_roundTrips_andOlderFilesHaveNone() = runTest {
+        val source = newApp()
+        val dec = YearMonth.of(2026, 12)
+        source.ledger.setBudget(Category.FOOD.id, 700_000, dec, rollover = true)
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+        assertTrue(Category.FOOD.id in target.ledger.observeBudgets(dec).first().rollover)
+
+        val v9 = JSONObject(source.backup.export()).put("formatVersion", 9)
+        v9.getJSONArray("budgets").getJSONObject(0).remove("rollover")
+        val old = newApp()
+        old.backup.import(v9.toString())
+        assertTrue(old.ledger.observeBudgets(dec).first().rollover.isEmpty())
+    }
+
     @Test(expected = InvalidBackupException::class)
     fun budgetForUnknownWallet_isRejected() = runTest {
         val source = newApp()

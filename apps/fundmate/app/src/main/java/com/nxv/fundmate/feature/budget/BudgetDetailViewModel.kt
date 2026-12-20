@@ -33,7 +33,9 @@ data class BudgetDetailUiState(
     val category: Category? = null,
     val detail: BudgetDetail? = null,
     /** Set for the limit of one wallet. */
-    val walletName: String? = null
+    val walletName: String? = null,
+    /** Part of the limit carried over from the month before. */
+    val carried: Long = 0
 )
 
 /**
@@ -60,7 +62,7 @@ class BudgetDetailViewModel @Inject constructor(
         val period = BudgetPeriod.month(month, startDay)
         combine(
             repository.observeCategories(),
-            repository.observeBudgets(month, walletId),
+            repository.observeBudgets(month, walletId, startDay),
             repository.observeBetween(period.start, period.end),
             walletRepository.observeBalances()
         ) { categories, budgets, all, wallets ->
@@ -80,7 +82,8 @@ class BudgetDetailViewModel @Inject constructor(
             categoryId = categoryId,
             category = loaded.categories.firstOrNull { it.id == categoryId },
             detail = BudgetDetail.of(categoryId, limit, loaded.items, loaded.period, today),
-            walletName = loaded.walletName
+            walletName = loaded.walletName,
+            carried = loaded.budgets.carried[categoryId] ?: 0L
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, BudgetDetailUiState(month, today, categoryId))
 

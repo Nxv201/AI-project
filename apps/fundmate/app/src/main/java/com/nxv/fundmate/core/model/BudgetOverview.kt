@@ -83,7 +83,11 @@ data class BudgetOverview(
     val rows: List<BudgetStatus>,
     val daysLeft: Int,
     val todayFraction: Float?,
-    val pace: BudgetPace
+    val pace: BudgetPace,
+    /** What each limit got from the month before (by category id or [Budget.ALL_EXPENSES_ID]). */
+    val carried: Map<String, Long> = emptyMap(),
+    /** Ids whose limit carries what is left over to the next month. */
+    val rollover: Set<String> = emptySet()
 ) {
     /** What can still be spent; below zero once over. */
     val canSpend: Long get() = total - spent
@@ -118,7 +122,9 @@ data class BudgetOverview(
                 rows = rows,
                 daysLeft = period.daysLeft(today),
                 todayFraction = period.todayFraction(today),
-                pace = BudgetPace.of(total, spent, period, today)
+                pace = BudgetPace.of(total, spent, period, today),
+                carried = budgets.carried,
+                rollover = budgets.rollover
             )
         }
     }

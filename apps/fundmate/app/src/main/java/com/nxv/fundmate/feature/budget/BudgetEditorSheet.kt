@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,6 +59,7 @@ data class BudgetEditorActions(
     val onAmountChange: (String) -> Unit = {},
     val onUseSuggestion: () -> Unit = {},
     val onFromNextMonthChange: (Boolean) -> Unit = {},
+    val onRolloverChange: (Boolean) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRemove: (String) -> Unit = {},
     val onDismiss: () -> Unit = {}
@@ -118,6 +121,7 @@ internal fun BudgetEditorSheet(editor: BudgetEditorState, month: YearMonth, acti
                 )
             }
             if (editor.canPickNextMonth) ApplyFrom(editor.fromNextMonth, actions.onFromNextMonthChange)
+            RolloverSwitch(editor.rollover, actions.onRolloverChange)
             Text(
                 stringResource(R.string.budget_repeat_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -125,6 +129,28 @@ internal fun BudgetEditorSheet(editor: BudgetEditorState, month: YearMonth, acti
             )
             EditorButtons(editor.editingId, actions)
         }
+    }
+}
+
+@Composable
+private fun RolloverSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag(BudgetTestTags.ROLLOVER),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.budget_rollover), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.budget_rollover_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

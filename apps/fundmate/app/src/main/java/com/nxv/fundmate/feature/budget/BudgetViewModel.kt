@@ -46,6 +46,8 @@ data class BudgetEditorState(
     val fromNextMonth: Boolean,
     val canPickNextMonth: Boolean,
     val suggestion: Long?,
+    /** "Cộng dồn phần dư": what is left at the end of a month is added to the next one. */
+    val rollover: Boolean = false,
     val showCategoryError: Boolean = false,
     val showAmountError: Boolean = false
 )
@@ -72,7 +74,8 @@ data class RemovedBudget(
     val category: Category?,
     val amount: Long,
     val month: YearMonth,
-    val walletId: String? = null
+    val walletId: String? = null,
+    val rollover: Boolean = false
 )
 
 /**
@@ -115,6 +118,9 @@ class BudgetViewModel @Inject constructor(
         savedStateHandle.getStateFlow(KEY_AMOUNT, ""),
         savedStateHandle.getStateFlow(KEY_NEXT, false)
     ) { open, editing, selected, amount, next -> Draft(open, editing, selected, amount, next) }
+        .combine(savedStateHandle.getStateFlow(KEY_ROLLOVER, false)) { draft, rollover ->
+            draft.copy(rollover = rollover)
+        }
 
     private val errors = combine(
         savedStateHandle.getStateFlow(KEY_CATEGORY_ERROR, false),
@@ -131,7 +137,7 @@ class BudgetViewModel @Inject constructor(
             val period = BudgetPeriod.month(month, startDay)
             val data = combine(
                 repository.observeCategories(),
-                repository.observeBudgets(month, walletId),
+                repository.observeBudgets(month, walletId, startDay),
                 spending(period, walletId),
                 averages(month, startDay, walletId)
             ) { categories, budgets, items, averages ->
@@ -184,12 +190,18 @@ class BudgetViewModel @Inject constructor(
     /** Opens the sheet on the limit of [categoryId] ([Budget.ALL_EXPENSES_ID] for the overall one). */
     fun onEdit(categoryId: String) {
         val overview = uiState.value.overview ?: return
-        val amount = if (categoryId == Budget.ALL_EXPENSES_ID) {
+        val limit = if (categoryId == Budget.ALL_EXPENSES_ID) {
             overview.overall?.limit
         } else {
             overview.rows.firstOrNull { it.budget.category.id == categoryId }?.budget?.amount
         }
-        openEditor(editingId = categoryId, selectedId = categoryId, amount = amount)
+        // The sheet edits the limit as set; what was carried over is worked out again each month.
+        val amount = limit?.let { it - (overview.carried[categoryId] ?: 0L) }
+        openEditor(categoryId, categoryId, amount, rollover = categoryId in overview.rollover)
+    }
+
+    fun onRolloverChange(rollover: Boolean) {
+        savedStateHandle[KEY_ROLLOVER] = rollover
     }
 
     fun onSelect(choice: BudgetChoice) {
@@ -221,7 +233,7 @@ class BudgetViewModel @Inject constructor(
         if (selected == null || amount <= 0) return
         val from = uiState.value.month.let { if (editor.fromNextMonth) it.plusMonths(1) else it }
         viewModelScope.launch {
-            repository.setBudget(selected, amount, from, uiState.value.walletId)
+            repository.setBudget(selected, amount, from, uiState.value.walletId, editor.rollover)
             onDismiss()
         }
     }
@@ -230,11 +242,15 @@ class BudgetViewModel @Inject constructor(
     fun onRemove(categoryId: String) {
         val state = uiState.value
         val row = state.overview?.rows?.firstOrNull { it.budget.category.id == categoryId }
-        val amount = if (categoryId == Budget.ALL_EXPENSES_ID) state.overview?.overall?.limit else row?.budget?.amount
-        if (amount == null || !state.canEdit) return
+        val overview = state.overview
+        val limit = if (categoryId == Budget.ALL_EXPENSES_ID) overview?.overall?.limit else row?.budget?.amount
+        if (overview == null || limit == null || !state.canEdit) return
+        val amount = limit - (overview.carried[categoryId] ?: 0L)
+        val rollover = categoryId in overview.rollover
         viewModelScope.launch {
             repository.removeBudget(categoryId, state.month, state.walletId)
-            _lastRemoved.value = RemovedBudget(categoryId, row?.budget?.category, amount, state.month, state.walletId)
+            _lastRemoved.value =
+                RemovedBudget(categoryId, row?.budget?.category, amount, state.month, state.walletId, rollover)
             onDismiss()
         }
     }
@@ -243,7 +259,7 @@ class BudgetViewModel @Inject constructor(
         val removed = _lastRemoved.value ?: return
         _lastRemoved.value = null
         viewModelScope.launch {
-            repository.setBudget(removed.categoryId, removed.amount, removed.month, removed.walletId)
+            repository.setBudget(removed.categoryId, removed.amount, removed.month, removed.walletId, removed.rollover)
         }
     }
 
@@ -257,6 +273,7 @@ class BudgetViewModel @Inject constructor(
         savedStateHandle[KEY_SELECTED] = null
         savedStateHandle[KEY_AMOUNT] = ""
         savedStateHandle[KEY_NEXT] = false
+        savedStateHandle[KEY_ROLLOVER] = false
         savedStateHandle[KEY_CATEGORY_ERROR] = false
         savedStateHandle[KEY_AMOUNT_ERROR] = false
     }
@@ -266,8 +283,9 @@ class BudgetViewModel @Inject constructor(
         savedStateHandle[KEY_MONTH] = value.toString()
     }
 
-    private fun openEditor(editingId: String?, selectedId: String?, amount: Long?) {
+    private fun openEditor(editingId: String?, selectedId: String?, amount: Long?, rollover: Boolean = false) {
         if (!uiState.value.canEdit) return
+        savedStateHandle[KEY_ROLLOVER] = rollover
         savedStateHandle[KEY_EDITING] = editingId
         savedStateHandle[KEY_SELECTED] = selectedId
         savedStateHandle[KEY_AMOUNT] = amount?.toString().orEmpty()
@@ -302,6 +320,7 @@ class BudgetViewModel @Inject constructor(
             fromNextMonth = draft.fromNext && canPickNext,
             canPickNextMonth = canPickNext,
             suggestion = draft.selectedId?.let { data.averages[it] }?.takeIf { it > 0 },
+            rollover = draft.rollover,
             showCategoryError = categoryError,
             showAmountError = amountError
         )
@@ -334,7 +353,8 @@ class BudgetViewModel @Inject constructor(
         val editingId: String?,
         val selectedId: String?,
         val amount: String,
-        val fromNext: Boolean
+        val fromNext: Boolean,
+        val rollover: Boolean = false
     )
 
     private data class Data(
@@ -356,6 +376,7 @@ class BudgetViewModel @Inject constructor(
         const val KEY_SELECTED = "selected"
         const val KEY_AMOUNT = "amount"
         const val KEY_NEXT = "fromNextMonth"
+        const val KEY_ROLLOVER = "rollover"
         const val KEY_CATEGORY_ERROR = "categoryError"
         const val KEY_AMOUNT_ERROR = "amountError"
     }

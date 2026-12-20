@@ -13,8 +13,15 @@ data class Budget(val category: Category, val amount: Long) {
 /**
  * One stored limit: [amount] for [categoryId] from [fromMonth] (yyyyMM, 0 = every month); 0 ends it.
  * [walletId] null counts every wallet; otherwise only that wallet, which keeps its own set of limits.
+ * [rollover] adds what was left of the month before to each month's limit ([BudgetCarry]).
  */
-data class BudgetEntry(val categoryId: String, val fromMonth: Int, val amount: Long, val walletId: String? = null) {
+data class BudgetEntry(
+    val categoryId: String,
+    val fromMonth: Int,
+    val amount: Long,
+    val walletId: String? = null,
+    val rollover: Boolean = false
+) {
     companion object {
         /** yyyyMM, the form [fromMonth] is stored in. */
         fun key(month: YearMonth): Int = month.year * MONTHS_KEY + month.monthValue
@@ -23,20 +30,40 @@ data class BudgetEntry(val categoryId: String, val fromMonth: Int, val amount: L
          * The limit of each category in [month] for [walletId]: its entry with the latest [fromMonth] not after
          * the month. Categories whose limit there is 0 (ended) are left out.
          */
-        fun limitsIn(entries: List<BudgetEntry>, month: YearMonth, walletId: String? = null): Map<String, Long> {
+        fun limitsIn(entries: List<BudgetEntry>, month: YearMonth, walletId: String? = null): Map<String, Long> =
+            entriesIn(entries, month, walletId).mapValues { it.value.amount }
+
+        /** The entry in force in [month] for each category of [walletId], leaving out ended limits. */
+        fun entriesIn(
+            entries: List<BudgetEntry>,
+            month: YearMonth,
+            walletId: String? = null
+        ): Map<String, BudgetEntry> {
             val key = key(month)
             return entries.filter { it.fromMonth <= key && it.walletId == walletId }
                 .groupBy { it.categoryId }
-                .mapValues { (_, rows) -> rows.maxBy { it.fromMonth }.amount }
-                .filterValues { it > 0 }
+                .mapValues { (_, rows) -> rows.maxBy { it.fromMonth } }
+                .filterValues { it.amount > 0 }
         }
 
         private const val MONTHS_KEY = 100
     }
 }
 
-/** The limits of one month: [overall] caps all spending (null when not set), [categories] each one category. */
-data class MonthBudgets(val overall: Long?, val categories: List<Budget>) {
+/**
+ * The limits of one month: [overall] caps all spending (null when not set), [categories] each one category.
+ * Amounts include what was carried over from the month before: [carried] has that part per category id (or
+ * [Budget.ALL_EXPENSES_ID]), and [rollover] the ids whose limit carries over at all.
+ */
+data class MonthBudgets(
+    val overall: Long?,
+    val categories: List<Budget>,
+    val carried: Map<String, Long> = emptyMap(),
+    val rollover: Set<String> = emptySet()
+) {
+    /** The limit as set, without what was carried over. */
+    fun baseAmount(id: String, amount: Long): Long = amount - (carried[id] ?: 0L)
+
     val isEmpty: Boolean get() = overall == null && categories.isEmpty()
 
     companion object {

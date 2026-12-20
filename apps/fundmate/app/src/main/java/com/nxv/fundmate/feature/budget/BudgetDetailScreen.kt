@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -120,7 +121,7 @@ fun BudgetDetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val width = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
-            item(key = "summary") { SummaryCard(detail, uiState.category, width) }
+            item(key = "summary") { SummaryCard(detail, uiState.category, uiState.carried, width) }
             item(key = "stats") { StatGrid(detail, width) }
             item(key = "chart") { ChartCard(detail, width) }
             item(key = "items-title") {
@@ -137,7 +138,7 @@ fun BudgetDetailScreen(
 
 /** "Còn lại" (or "Đã vượt") in large, spent of limit, and the bar with today's marker. */
 @Composable
-private fun SummaryCard(detail: BudgetDetail, category: Category?, modifier: Modifier) {
+private fun SummaryCard(detail: BudgetDetail, category: Category?, carried: Long, modifier: Modifier) {
     val over = detail.level == BudgetLevel.OVER
     GroupedCard(modifier.testTag(BudgetDetailTestTags.SUMMARY)) {
         Row(
@@ -171,6 +172,13 @@ private fun SummaryCard(detail: BudgetDetail, category: Category?, modifier: Mod
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (carried > 0) {
+                    Text(
+                        stringResource(R.string.budget_carried, VndFormatter.format(carried)),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
         if (detail.limit != null) {
@@ -185,16 +193,22 @@ private fun SummaryCard(detail: BudgetDetail, category: Category?, modifier: Mod
     }
 }
 
+/** The category's icon, or the layers icon for "Tất cả khoản chi". */
 @Composable
-private fun BudgetIcon(category: Category?) {
+internal fun BudgetIcon(category: Category?, size: Dp = 48.dp) {
     if (category != null) {
-        CategoryAvatar(category, size = 48.dp)
+        CategoryAvatar(category, size = size)
     } else {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Layers, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(
+                Icons.Outlined.Layers,
+                null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(size / 2)
+            )
         }
     }
 }

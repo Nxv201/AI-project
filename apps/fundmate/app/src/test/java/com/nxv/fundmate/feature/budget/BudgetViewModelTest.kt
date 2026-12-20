@@ -283,4 +283,40 @@ class BudgetViewModelTest {
         assertNull(vm.uiState.value.walletId)
         assertTrue(vm.uiState.value.wallets.isEmpty())
     }
+
+    @Test fun rollover_editShowsTheLimitAsSet_andKeepsTheSwitch() = runTest {
+        repository.setBudget(Category.FOOD.id, 1_000_000, YearMonth.of(2026, 11), rollover = true)
+        repository.set(spend("nov", 600_000, LocalDate.of(2026, 11, 10)))
+        val vm = viewModel()
+        assertEquals(1_400_000L, vm.uiState.value.overview!!.rows.single().budget.amount)
+
+        vm.onEdit(Category.FOOD.id)
+
+        assertEquals("1000000", vm.uiState.value.editor!!.amountText)
+        assertTrue(vm.uiState.value.editor!!.rollover)
+    }
+
+    @Test fun createWithRollover_savesIt() = runTest {
+        val vm = viewModel()
+        vm.onCreate()
+        vm.onSelect(vm.choice(Category.FOOD.id))
+        vm.onAmountChange("500000")
+        vm.onRolloverChange(true)
+        vm.onSave()
+
+        assertTrue(Category.FOOD.id in repository.observeBudgets(dec).first().rollover)
+    }
+
+    @Test fun undoRemove_restoresTheLimitAsSet() = runTest {
+        repository.setBudget(Category.FOOD.id, 1_000_000, YearMonth.of(2026, 11), rollover = true)
+        repository.set(spend("nov", 600_000, LocalDate.of(2026, 11, 10)))
+        val vm = viewModel()
+
+        vm.onRemove(Category.FOOD.id)
+        vm.onUndoRemove()
+
+        val restored = repository.observeBudgets(dec).first()
+        assertEquals(1_400_000L, restored.categories.single().amount)
+        assertTrue(Category.FOOD.id in restored.rollover)
+    }
 }
