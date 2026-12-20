@@ -46,14 +46,14 @@ interface LedgerRepository {
     suspend fun deleteCategory(category: Category)
 
     /** The limits that apply in [month]; category limits in the order of [observeCategories]. */
-    fun observeBudgets(month: YearMonth): Flow<MonthBudgets>
+    fun observeBudgets(month: YearMonth, walletId: String? = null): Flow<MonthBudgets>
 
     /**
      * Sets the limit of [categoryId] (an expense category, or [Budget.ALL_EXPENSES_ID]) to [amount] (> 0) from
      * month [from] on. Earlier months keep the limit they had; any change already set for a later month goes.
      */
-    suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth)
+    suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth, walletId: String? = null)
 
     /** Ends the limit of [categoryId] from month [from] on; earlier months keep theirs. */
-    suspend fun removeBudget(categoryId: String, from: YearMonth)
+    suspend fun removeBudget(categoryId: String, from: YearMonth, walletId: String? = null)
 }

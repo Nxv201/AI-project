@@ -159,6 +159,16 @@ class OfflineFirstWalletRepositoryTest {
         assertEquals(listOf(Wallet.DEFAULT_ID), wallets.observeBalances().first().map { it.wallet.id })
     }
 
+    @Test fun deletingAWallet_removesItsBudgets() = runTest {
+        val momo = wallets.add(NewWallet("Momo", WalletType.E_WALLET, 0))
+        val month = YearMonth.from(today)
+        ledger.setBudget(Category.FOOD.id, 500_000, month, momo)
+
+        wallets.delete(momo)
+
+        assertTrue(db.budgetDao().observeAll().first().isEmpty())
+    }
+
     /** AC21: the last wallet in use can be neither archived nor deleted. */
     @Test fun ac21_lastWallet_cannotBeArchivedOrDeleted() = runTest {
         assertRule(Reason.LAST_WALLET) { wallets.setArchived(Wallet.DEFAULT_ID, archived = true) }

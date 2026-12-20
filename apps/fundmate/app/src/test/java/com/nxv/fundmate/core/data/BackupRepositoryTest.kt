@@ -268,6 +268,30 @@ class BackupRepositoryTest {
         assertTrue(target.ledger.observeBudgets(YearMonth.of(2026, 12)).first().categories.isEmpty())
     }
 
+    @Test fun walletBudgets_roundTrip() = runTest {
+        val source = newApp()
+        val dec = YearMonth.of(2026, 12)
+        source.ledger.setBudget(Category.FOOD.id, 700_000, dec, Wallet.DEFAULT_ID)
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+
+        assertEquals(
+            listOf(Budget(Category.FOOD, 700_000)),
+            target.ledger.observeBudgets(dec, Wallet.DEFAULT_ID).first().categories
+        )
+        assertTrue(target.ledger.observeBudgets(dec).first().isEmpty)
+    }
+
+    @Test(expected = InvalidBackupException::class)
+    fun budgetForUnknownWallet_isRejected() = runTest {
+        val source = newApp()
+        source.ledger.setBudget(Category.FOOD.id, 700_000, YearMonth.of(2026, 12), Wallet.DEFAULT_ID)
+        val json = JSONObject(source.backup.export())
+        json.getJSONArray("budgets").getJSONObject(0).put("walletId", "nope")
+        newApp().backup.import(json.toString())
+    }
+
     @Test fun ac12_releaseTwoFile_restoresBudgetsWithoutDebts() = runTest {
         val v3 = JSONObject(newApp().apply { fill() }.backup.export())
         val v2 = JSONObject(v3.toString()).put("formatVersion", 2).apply {

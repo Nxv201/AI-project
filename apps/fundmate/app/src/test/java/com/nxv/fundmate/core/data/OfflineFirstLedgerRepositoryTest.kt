@@ -14,6 +14,7 @@ import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.testing.EARLY_MONTH
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.observeBudgets
@@ -225,6 +226,27 @@ class OfflineFirstLedgerRepositoryTest {
 
         repository.removeBudget(Budget.ALL_EXPENSES_ID, dec)
         assertEquals(null, repository.observeBudgets(dec).first().overall)
+    }
+
+    /** AC41: a wallet keeps its own limits, apart from those on every wallet. */
+    @Test fun ac41_walletBudget_isSeparateFromAllWallets() = runTest {
+        repository.setBudget(Category.FOOD.id, 2_000_000, dec)
+        repository.setBudget(Category.FOOD.id, 500_000, dec, Wallet.DEFAULT_ID)
+
+        assertEquals(listOf(Budget(Category.FOOD, 2_000_000)), repository.observeBudgets(dec).first().categories)
+        assertEquals(
+            listOf(Budget(Category.FOOD, 500_000)),
+            repository.observeBudgets(dec, Wallet.DEFAULT_ID).first().categories
+        )
+
+        repository.removeBudget(Category.FOOD.id, dec, Wallet.DEFAULT_ID)
+        assertTrue(repository.observeBudgets(dec, Wallet.DEFAULT_ID).first().isEmpty)
+        assertEquals(listOf(Budget(Category.FOOD, 2_000_000)), repository.observeBudgets(dec).first().categories)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun budget_rejectsUnknownWallet() = runTest {
+        repository.setBudget(Category.FOOD.id, 1_000, dec, "nope")
     }
 
     @Test(expected = IllegalArgumentException::class)

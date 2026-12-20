@@ -15,20 +15,27 @@ interface BudgetDao {
     @Upsert
     suspend fun upsert(entity: BudgetEntity)
 
-    /** Rows of [categoryId] that start in [fromMonth] or later. */
-    @Query("DELETE FROM budgets WHERE categoryId = :categoryId AND fromMonth >= :fromMonth")
-    suspend fun deleteFrom(categoryId: String, fromMonth: Int)
+    /** The limits of a wallet that is being deleted. */
+    @Query("DELETE FROM budgets WHERE walletId = :walletId")
+    suspend fun deleteForWallet(walletId: String)
 
-    /** The row of [categoryId] in force just before [month], if any. */
+    /** Rows of [categoryId] for [walletId] (null = every wallet) that start in [fromMonth] or later. */
     @Query(
-        "SELECT * FROM budgets WHERE categoryId = :categoryId AND fromMonth < :month ORDER BY fromMonth DESC LIMIT 1"
+        "DELETE FROM budgets WHERE categoryId = :categoryId AND walletId IS :walletId AND fromMonth >= :fromMonth"
     )
-    suspend fun latestBefore(categoryId: String, month: Int): BudgetEntity?
+    suspend fun deleteFrom(categoryId: String, walletId: String?, fromMonth: Int)
 
-    /** Sets [entity]'s limit from its month on: later rows of the same category go. */
+    /** The row of [categoryId] for [walletId] in force just before [month], if any. */
+    @Query(
+        "SELECT * FROM budgets WHERE categoryId = :categoryId AND walletId IS :walletId AND fromMonth < :month " +
+            "ORDER BY fromMonth DESC LIMIT 1"
+    )
+    suspend fun latestBefore(categoryId: String, walletId: String?, month: Int): BudgetEntity?
+
+    /** Sets [entity]'s limit from its month on: later rows of the same category and wallet go. */
     @Transaction
     suspend fun replaceFrom(entity: BudgetEntity) {
-        deleteFrom(entity.categoryId, entity.fromMonth)
+        deleteFrom(entity.categoryId, entity.walletId, entity.fromMonth)
         upsert(entity)
     }
 
@@ -37,9 +44,9 @@ interface BudgetDao {
      * when an earlier limit would otherwise carry on.
      */
     @Transaction
-    suspend fun removeFrom(categoryId: String, fromMonth: Int, now: Long) {
-        deleteFrom(categoryId, fromMonth)
-        val before = latestBefore(categoryId, fromMonth)
-        if (before != null && before.amount > 0) upsert(BudgetEntity.of(categoryId, fromMonth, 0, now))
+    suspend fun removeFrom(categoryId: String, walletId: String?, fromMonth: Int, now: Long) {
+        deleteFrom(categoryId, walletId, fromMonth)
+        val before = latestBefore(categoryId, walletId, fromMonth)
+        if (before != null && before.amount > 0) upsert(BudgetEntity.of(categoryId, fromMonth, 0, now, walletId))
     }
 }

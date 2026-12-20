@@ -306,4 +306,21 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate11To12_keepsBudgets_onEveryWallet() {
+        helper.createDatabase(dbName, 11).use { db ->
+            db.execSQL(
+                "INSERT INTO budgets (id, categoryId, fromMonth, amount, updatedAt) VALUES ('FOOD@0', 'FOOD', 0, 9, 5)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 12, true).use { db ->
+            db.query("SELECT id, amount, walletId FROM budgets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("FOOD@0", cursor.getString(0))
+                assertEquals(9L, cursor.getLong(1))
+                assertTrue(cursor.isNull(2))
+            }
+        }
+    }
 }

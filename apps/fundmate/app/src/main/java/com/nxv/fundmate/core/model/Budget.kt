@@ -10,19 +10,22 @@ data class Budget(val category: Category, val amount: Long) {
     }
 }
 
-/** One stored limit: [amount] for [categoryId] from [fromMonth] (yyyyMM, 0 = every month); 0 ends it. */
-data class BudgetEntry(val categoryId: String, val fromMonth: Int, val amount: Long) {
+/**
+ * One stored limit: [amount] for [categoryId] from [fromMonth] (yyyyMM, 0 = every month); 0 ends it.
+ * [walletId] null counts every wallet; otherwise only that wallet, which keeps its own set of limits.
+ */
+data class BudgetEntry(val categoryId: String, val fromMonth: Int, val amount: Long, val walletId: String? = null) {
     companion object {
         /** yyyyMM, the form [fromMonth] is stored in. */
         fun key(month: YearMonth): Int = month.year * MONTHS_KEY + month.monthValue
 
         /**
-         * The limit of each category in [month]: its entry with the latest [fromMonth] not after the month.
-         * Categories whose limit there is 0 (ended) are left out.
+         * The limit of each category in [month] for [walletId]: its entry with the latest [fromMonth] not after
+         * the month. Categories whose limit there is 0 (ended) are left out.
          */
-        fun limitsIn(entries: List<BudgetEntry>, month: YearMonth): Map<String, Long> {
+        fun limitsIn(entries: List<BudgetEntry>, month: YearMonth, walletId: String? = null): Map<String, Long> {
             val key = key(month)
-            return entries.filter { it.fromMonth <= key }
+            return entries.filter { it.fromMonth <= key && it.walletId == walletId }
                 .groupBy { it.categoryId }
                 .mapValues { (_, rows) -> rows.maxBy { it.fromMonth }.amount }
                 .filterValues { it > 0 }

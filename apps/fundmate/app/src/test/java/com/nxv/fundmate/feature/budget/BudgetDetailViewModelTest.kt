@@ -5,10 +5,13 @@ import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.EARLY_MONTH
 import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate
@@ -26,14 +29,22 @@ class BudgetDetailViewModelTest {
     private val settings = FakeBudgetSettings()
     private val today = LocalDate.of(2026, 12, 20)
 
-    private fun viewModel(categoryId: String, month: String = "2026-12") = BudgetDetailViewModel(
-        SavedStateHandle(
-            mapOf(BudgetDetailViewModel.KEY_CATEGORY_ID to categoryId, BudgetDetailViewModel.KEY_MONTH to month)
-        ),
-        repository,
-        settings,
-        FakeTimeProvider(today)
-    )
+    private val wallets = FakeWalletRepository()
+
+    private fun viewModel(categoryId: String, month: String = "2026-12", walletId: String? = null) =
+        BudgetDetailViewModel(
+            SavedStateHandle(
+                mapOf(
+                    BudgetDetailViewModel.KEY_CATEGORY_ID to categoryId,
+                    BudgetDetailViewModel.KEY_MONTH to month,
+                    BudgetDetailViewModel.KEY_WALLET to walletId
+                )
+            ),
+            repository,
+            settings,
+            wallets,
+            FakeTimeProvider(today)
+        )
 
     private fun spend(id: String, amount: Long, category: Category = Category.FOOD) =
         Transaction(id, TransactionType.EXPENSE, amount, category, "", today, 1)
@@ -80,5 +91,18 @@ class BudgetDetailViewModelTest {
 
         assertEquals(YearMonth.of(2026, 11), state.month)
         assertEquals(30, state.detail!!.cumulative.size)
+    }
+
+    @Test fun walletDetail_usesThatWalletsLimitAndSpending() = runTest {
+        val bank = Wallet("bank", "Ngân hàng", WalletType.BANK, 0)
+        wallets.set(Wallet(Wallet.DEFAULT_ID, Wallet.DEFAULT_NAME, WalletType.CASH, 0), bank)
+        repository.setBudget(Category.FOOD.id, 1_000_000, EARLY_MONTH, walletId = bank.id)
+        repository.set(spend("cash", 300_000), spend("bank", 200_000).copy(walletId = bank.id))
+
+        val state = viewModel(Category.FOOD.id, walletId = bank.id).uiState.value
+
+        assertEquals("Ngân hàng", state.walletName)
+        assertEquals(1_000_000L, state.detail!!.limit)
+        assertEquals(listOf("bank"), state.detail.items.map { it.id })
     }
 }

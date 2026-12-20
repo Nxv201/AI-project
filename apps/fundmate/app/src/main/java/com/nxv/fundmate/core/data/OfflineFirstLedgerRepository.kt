@@ -116,27 +116,30 @@ class OfflineFirstLedgerRepository @Inject constructor(
         categoryDao.deleteMovingTransactions(category.id, Category.otherFor(category.type).id, timeProvider.nowMillis())
     }
 
-    override fun observeBudgets(month: YearMonth): Flow<MonthBudgets> =
+    override fun observeBudgets(month: YearMonth, walletId: String?): Flow<MonthBudgets> =
         combine(observeCategories(), budgetDao.observeAll()) { categories, rows ->
-            val limits = BudgetEntry.limitsIn(rows.map { BudgetEntry(it.categoryId, it.fromMonth, it.amount) }, month)
+            val entries = rows.map { BudgetEntry(it.categoryId, it.fromMonth, it.amount, it.walletId) }
+            val limits = BudgetEntry.limitsIn(entries, month, walletId)
             MonthBudgets(
                 overall = limits[Budget.ALL_EXPENSES_ID],
                 categories = categories.mapNotNull { category -> limits[category.id]?.let { Budget(category, it) } }
             )
         }
 
-    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth) {
+    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth, walletId: String?) {
         require(amount > 0) { "Budget must be positive" }
+        if (walletId != null) requireNotNull(walletDao.getById(walletId)) { "Unknown wallet $walletId" }
         if (categoryId != Budget.ALL_EXPENSES_ID) {
             val category = observeCategories().first().firstOrNull { it.id == categoryId }
             require(category != null) { "Unknown category" }
             require(category.type == TransactionType.EXPENSE) { "Budgets are for expense categories" }
         }
-        budgetDao.replaceFrom(BudgetEntity.of(categoryId, BudgetEntry.key(from), amount, timeProvider.nowMillis()))
+        val entity = BudgetEntity.of(categoryId, BudgetEntry.key(from), amount, timeProvider.nowMillis(), walletId)
+        budgetDao.replaceFrom(entity)
     }
 
-    override suspend fun removeBudget(categoryId: String, from: YearMonth) =
-        budgetDao.removeFrom(categoryId, BudgetEntry.key(from), timeProvider.nowMillis())
+    override suspend fun removeBudget(categoryId: String, from: YearMonth, walletId: String?) =
+        budgetDao.removeFrom(categoryId, walletId, BudgetEntry.key(from), timeProvider.nowMillis())
 
     private suspend fun validate(input: NewTransaction) {
         require(input.amount > 0) { "Amount must be positive" }

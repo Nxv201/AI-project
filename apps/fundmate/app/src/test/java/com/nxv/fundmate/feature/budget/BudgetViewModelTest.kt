@@ -5,9 +5,13 @@ import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.testing.EARLY_MONTH
 import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.observeBudgets
 import com.nxv.fundmate.testing.setBudget
@@ -28,12 +32,13 @@ class BudgetViewModelTest {
 
     private val repository = FakeLedgerRepository()
     private val settings = FakeBudgetSettings()
+    private val wallets = FakeWalletRepository()
     private val today = LocalDate.of(2026, 12, 20)
     private val dec = YearMonth.of(2026, 12)
     private val jan = YearMonth.of(2027, 1)
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        BudgetViewModel(handle, repository, settings, FakeTimeProvider(today))
+        BudgetViewModel(handle, repository, settings, wallets, FakeTimeProvider(today))
 
     private fun spend(id: String, amount: Long, date: LocalDate = today, category: Category = Category.FOOD) =
         Transaction(id, TransactionType.EXPENSE, amount, category, "", date, 1)
@@ -196,7 +201,13 @@ class BudgetViewModelTest {
             spend("now", 100_000, early)
         )
 
-        val state = BudgetViewModel(SavedStateHandle(), repository, settings, FakeTimeProvider(early)).uiState.value
+        val state = BudgetViewModel(
+            SavedStateHandle(),
+            repository,
+            settings,
+            wallets,
+            FakeTimeProvider(early)
+        ).uiState.value
 
         assertEquals(YearMonth.of(2026, 11), state.month)
         assertEquals(5, state.startDay)
@@ -221,5 +232,55 @@ class BudgetViewModelTest {
     @Test fun startDayOutOfRange_isIgnored() {
         viewModel().onStartDayChange(29)
         assertEquals(1, settings.startDay.value)
+    }
+
+    private val bank = Wallet("bank", "Ngân hàng", WalletType.BANK, 0)
+    private val cash = Wallet(Wallet.DEFAULT_ID, Wallet.DEFAULT_NAME, WalletType.CASH, 0)
+
+    @Test fun oneWallet_showsNoWalletPicker() {
+        assertTrue(viewModel().uiState.value.wallets.isEmpty())
+    }
+
+    /** AC41: a wallet's limits count only that wallet's spending and stay apart from "Tất cả ví". */
+    @Test fun ac41_walletBudget_countsOnlyThatWallet() = runTest {
+        wallets.set(cash, bank)
+        repository.setBudget(Category.FOOD.id, 2_000_000, EARLY_MONTH, walletId = bank.id)
+        repository.set(
+            spend("cash", 300_000),
+            spend("bank", 500_000).copy(walletId = bank.id)
+        )
+        val vm = viewModel()
+        assertEquals(listOf(cash, bank), vm.uiState.value.wallets)
+        assertTrue(vm.uiState.value.overview!!.isEmpty)
+
+        vm.onWalletChange(bank.id)
+
+        val overview = vm.uiState.value.overview!!
+        assertEquals(bank.id, vm.uiState.value.walletId)
+        assertEquals(2_000_000L, overview.total)
+        assertEquals(500_000L, overview.spent)
+    }
+
+    @Test fun createInAWallet_savesTheLimitForThatWallet() = runTest {
+        wallets.set(cash, bank)
+        val vm = viewModel()
+        vm.onWalletChange(bank.id)
+        vm.onCreate()
+        vm.onSelect(vm.choice(Category.FOOD.id))
+        vm.onAmountChange("700000")
+        vm.onSave()
+
+        assertEquals(700_000L, repository.observeBudgets(dec, bank.id).first().categories.single().amount)
+        assertTrue(repository.observeBudgets(dec).first().isEmpty)
+    }
+
+    @Test fun archivedWallet_fallsBackToAllWallets() = runTest {
+        wallets.set(cash, bank)
+        val vm = viewModel()
+        vm.onWalletChange(bank.id)
+        wallets.set(cash, bank.copy(archived = true))
+
+        assertNull(vm.uiState.value.walletId)
+        assertTrue(vm.uiState.value.wallets.isEmpty())
     }
 }

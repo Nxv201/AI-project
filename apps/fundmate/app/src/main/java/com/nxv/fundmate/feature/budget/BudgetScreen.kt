@@ -109,7 +109,7 @@ internal val RangeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d/
 @Composable
 fun BudgetRoute(
     onBack: () -> Unit,
-    onOpenDetail: (categoryId: String, month: YearMonth) -> Unit = { _, _ -> },
+    onOpenDetail: (categoryId: String, month: YearMonth, walletId: String?) -> Unit = { _, _, _ -> },
     viewModel: BudgetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,7 +138,8 @@ fun BudgetRoute(
             onCreate = viewModel::onCreate,
             onEdit = viewModel::onEdit,
             onRemove = viewModel::onRemove,
-            onOpen = { onOpenDetail(it, uiState.month) },
+            onOpen = { onOpenDetail(it, uiState.month, uiState.walletId) },
+            onWalletChange = viewModel::onWalletChange,
             onStartDayChange = viewModel::onStartDayChange
         ),
         editorActions = BudgetEditorActions(
@@ -165,7 +166,8 @@ data class BudgetActions(
     val onEdit: (String) -> Unit = {},
     val onRemove: (String) -> Unit = {},
     val onOpen: (String) -> Unit = {},
-    val onStartDayChange: (Int) -> Unit = {}
+    val onStartDayChange: (Int) -> Unit = {},
+    val onWalletChange: (String?) -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,6 +248,9 @@ private fun BudgetContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item(key = "month") { MonthSwitcher(uiState, actions.onPreviousMonth, actions.onNextMonth) }
+        if (uiState.wallets.isNotEmpty()) {
+            item(key = "wallets") { WalletPicker(uiState.wallets, uiState.walletId, actions.onWalletChange) }
+        }
         if (overview != null) {
             item(key = "hero") { BudgetHero(overview, Modifier.widthIn(max = ContentMaxWidth)) }
         }
@@ -576,6 +581,8 @@ object BudgetTestTags {
     const val EDITOR = "budget_editor"
     const val SAVE = "budget_save"
     const val SETTINGS = "budget_settings"
+    const val WALLETS = "budget_wallets"
+    fun wallet(id: String?) = "budget_wallet_${id ?: "all"}"
     const val START_DAY = "budget_start_day"
     fun startDay(day: Int) = "budget_start_day_$day"
     fun row(categoryId: String) = "budget_row_$categoryId"

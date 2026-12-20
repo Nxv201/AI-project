@@ -96,29 +96,33 @@ class FakeLedgerRepository : LedgerRepository {
         custom.update { list -> list.filterNot { it.id == category.id } }
     }
 
-    override fun observeBudgets(month: YearMonth): Flow<MonthBudgets> =
+    override fun observeBudgets(month: YearMonth, walletId: String?): Flow<MonthBudgets> =
         combine(observeCategories(), budgets) { categories, entries ->
-            val limits = BudgetEntry.limitsIn(entries, month)
+            val limits = BudgetEntry.limitsIn(entries, month, walletId)
             MonthBudgets(
                 overall = limits[Budget.ALL_EXPENSES_ID],
                 categories = categories.mapNotNull { c -> limits[c.id]?.let { Budget(c, it) } }
             )
         }
 
-    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth) {
+    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth, walletId: String?) {
         require(amount > 0)
         val key = BudgetEntry.key(from)
         budgets.update { list ->
-            list.filterNot { it.categoryId == categoryId && it.fromMonth >= key } + BudgetEntry(categoryId, key, amount)
+            list.filterNot { it.matches(categoryId, walletId) && it.fromMonth >= key } +
+                BudgetEntry(categoryId, key, amount, walletId)
         }
     }
 
-    override suspend fun removeBudget(categoryId: String, from: YearMonth) {
+    override suspend fun removeBudget(categoryId: String, from: YearMonth, walletId: String?) {
         val key = BudgetEntry.key(from)
         budgets.update { list ->
-            val kept = list.filterNot { it.categoryId == categoryId && it.fromMonth >= key }
-            val before = kept.filter { it.categoryId == categoryId }.maxByOrNull { it.fromMonth }
-            if (before != null && before.amount > 0) kept + BudgetEntry(categoryId, key, 0) else kept
+            val kept = list.filterNot { it.matches(categoryId, walletId) && it.fromMonth >= key }
+            val before = kept.filter { it.matches(categoryId, walletId) }.maxByOrNull { it.fromMonth }
+            if (before != null && before.amount > 0) kept + BudgetEntry(categoryId, key, 0, walletId) else kept
         }
     }
+
+    private fun BudgetEntry.matches(categoryId: String, walletId: String?) =
+        this.categoryId == categoryId && this.walletId == walletId
 }
