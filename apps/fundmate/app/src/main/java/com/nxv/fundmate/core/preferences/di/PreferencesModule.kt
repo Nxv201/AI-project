@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.nxv.fundmate.core.preferences.BudgetSettings
+import com.nxv.fundmate.core.preferences.DataStoreBudgetSettings
 import com.nxv.fundmate.core.preferences.DataStoreUiPreferences
 import com.nxv.fundmate.core.preferences.UiPreferences
 import dagger.Binds
@@ -21,6 +23,10 @@ interface PreferencesModule {
     @Binds
     @Singleton
     fun bindUiPreferences(impl: DataStoreUiPreferences): UiPreferences
+
+    @Binds
+    @Singleton
+    fun bindBudgetSettings(impl: DataStoreBudgetSettings): BudgetSettings
 
     companion object {
         private const val STORE_NAME = "ui_prefs"

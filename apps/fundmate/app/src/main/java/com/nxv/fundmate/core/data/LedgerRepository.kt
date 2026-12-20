@@ -6,12 +6,16 @@ import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
 interface LedgerRepository {
     /** The month's entries, newest first. */
-    fun observeMonth(month: YearMonth): Flow<List<Transaction>>
+    fun observeMonth(month: YearMonth): Flow<List<Transaction>> = observeBetween(month.atDay(1), month.atEndOfMonth())
+
+    /** Entries dated [start] to [end] inclusive, newest first; for a budget month that is not a calendar month. */
+    fun observeBetween(start: LocalDate, end: LocalDate): Flow<List<Transaction>>
 
     suspend fun getById(id: String): Transaction?
 

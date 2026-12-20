@@ -7,12 +7,14 @@ import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.BudgetOverview
+import com.nxv.fundmate.core.model.BudgetPeriod
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
+import com.nxv.fundmate.core.preferences.BudgetSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
@@ -35,6 +37,7 @@ class LedgerViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
     private val walletRepository: WalletRepository,
+    private val budgetSettings: BudgetSettings,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -51,10 +54,10 @@ class LedgerViewModel @Inject constructor(
         .flatMapLatest { (month, filter) ->
             combine(
                 repository.observeMonth(month),
-                repository.observeBudgets(month),
+                budgetCard(month),
                 walletRepository.observeBalances(),
                 walletRepository.observeTransfers(month)
-            ) { allItems, budgets, wallets, allTransfers ->
+            ) { allItems, budget, wallets, allTransfers ->
                 // A filter on a wallet that no longer exists shows everything.
                 val walletId = filter?.takeIf { id -> wallets.any { it.wallet.id == id } }
                 val items = if (walletId == null) allItems else allItems.filter { it.walletId == walletId }
@@ -72,11 +75,7 @@ class LedgerViewModel @Inject constructor(
                     items = items,
                     canGoNext = month < currentMonth,
                     // Budgets cover every wallet, so they only make sense on the unfiltered ledger.
-                    budget = if (walletId == null) {
-                        BudgetOverview.of(budgets, summary, month, today).takeUnless { it.isEmpty }
-                    } else {
-                        null
-                    },
+                    budget = budget.takeIf { walletId == null },
                     walletsTotal = WalletBalance.total(wallets),
                     transfers = transfers.map {
                         TransferRow(it, names[it.fromWalletId].orEmpty(), names[it.toWalletId].orEmpty())
@@ -93,6 +92,22 @@ class LedgerViewModel @Inject constructor(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LedgerUiState.Loading)
+
+    /**
+     * The budget card for the ledger month [month]. On this month it shows the budget month that today is in,
+     * which differs from the calendar month when budget months start on a later day.
+     */
+    private fun budgetCard(month: YearMonth) = budgetSettings.startDay.flatMapLatest { startDay ->
+        val budgetMonth = if (month == currentMonth) BudgetPeriod.budgetMonthOf(today, startDay) else month
+        val period = BudgetPeriod.month(budgetMonth, startDay)
+        combine(
+            repository.observeBudgets(budgetMonth),
+            repository.observeBetween(period.start, period.end)
+        ) { budgets, items ->
+            BudgetOverview.of(budgets, MonthSummary.from(items), budgetMonth, today, startDay)
+                .takeUnless { it.isEmpty }
+        }
+    }
 
     /** The last deleted entry, shown in an "Undo" snackbar until consumed. */
     private val _lastDeleted = MutableStateFlow<Transaction?>(null)

@@ -5,8 +5,8 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /**
- * The days a budget covers, [start] to [end] inclusive. Today this is always a calendar month; [month] takes
- * a start day so a budget month that starts on, say, payday can be added without changing the maths.
+ * The days a budget covers, [start] to [end] inclusive: a month that starts on day 1 (a calendar month) or on
+ * the day set in the budget settings, such as payday.
  */
 data class BudgetPeriod(val start: LocalDate, val end: LocalDate) {
     val days: Int get() = (ChronoUnit.DAYS.between(start, end) + 1).toInt()
@@ -35,6 +35,13 @@ data class BudgetPeriod(val start: LocalDate, val end: LocalDate) {
             val start = month.atDay(startDay)
             return BudgetPeriod(start, start.plusMonths(1).minusDays(1))
         }
+
+        /**
+         * The budget month that [date] falls in: a month that starts on [startDay] runs to the day before
+         * [startDay] of the next month, so with day 5 the 3rd of December is still in the November budget.
+         */
+        fun budgetMonthOf(date: LocalDate, startDay: Int = 1): YearMonth =
+            YearMonth.from(date).let { if (date.dayOfMonth < startDay) it.minusMonths(1) else it }
 
         const val MAX_START_DAY = 28
     }
@@ -89,8 +96,15 @@ data class BudgetOverview(
     val isEmpty: Boolean get() = overall == null && rows.isEmpty()
 
     companion object {
-        fun of(budgets: MonthBudgets, summary: MonthSummary, month: YearMonth, today: LocalDate): BudgetOverview {
-            val period = BudgetPeriod.month(month)
+        /** [summary] holds the spending of budget month [month], which starts on [startDay]. */
+        fun of(
+            budgets: MonthBudgets,
+            summary: MonthSummary,
+            month: YearMonth,
+            today: LocalDate,
+            startDay: Int = 1
+        ): BudgetOverview {
+            val period = BudgetPeriod.month(month, startDay)
             val rows = BudgetStatus.of(budgets.categories, summary)
                 .sortedWith(compareByDescending<BudgetStatus> { it.share }.thenBy { it.budget.category.id })
             val overall = budgets.overall?.let { BudgetStatusTotal(it, summary.expense) }

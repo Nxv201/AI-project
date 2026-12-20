@@ -5,6 +5,7 @@ import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
@@ -26,12 +27,13 @@ class BudgetViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeLedgerRepository()
+    private val settings = FakeBudgetSettings()
     private val today = LocalDate.of(2026, 12, 20)
     private val dec = YearMonth.of(2026, 12)
     private val jan = YearMonth.of(2027, 1)
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        BudgetViewModel(handle, repository, FakeTimeProvider(today))
+        BudgetViewModel(handle, repository, settings, FakeTimeProvider(today))
 
     private fun spend(id: String, amount: Long, date: LocalDate = today, category: Category = Category.FOOD) =
         Transaction(id, TransactionType.EXPENSE, amount, category, "", date, 1)
@@ -181,5 +183,43 @@ class BudgetViewModelTest {
         assertEquals(jan, restored.month)
         assertEquals(Category.FOOD.id, restored.editor?.selectedId)
         assertEquals("150000", restored.editor?.amountText)
+    }
+
+    /** AC39: with budget months starting on the 5th, the 3rd of December is in the November budget. */
+    @Test fun ac39_startDay_countsSpendingFromThatDay() = runTest {
+        settings.setStartDay(5)
+        repository.setBudget(Category.FOOD, 1_000_000)
+        val early = LocalDate.of(2026, 12, 3)
+        repository.set(
+            spend("before", 500_000, LocalDate.of(2026, 11, 4)),
+            spend("start", 200_000, LocalDate.of(2026, 11, 5)),
+            spend("now", 100_000, early)
+        )
+
+        val state = BudgetViewModel(SavedStateHandle(), repository, settings, FakeTimeProvider(early)).uiState.value
+
+        assertEquals(YearMonth.of(2026, 11), state.month)
+        assertEquals(5, state.startDay)
+        assertEquals(300_000L, state.overview!!.spent)
+        assertEquals(2, state.overview.daysLeft)
+        assertEquals(LocalDate.of(2026, 12, 4), state.overview.period.end)
+    }
+
+    @Test fun changingTheStartDay_goesBackToTheMonthTodayIsIn() = runTest {
+        val vm = viewModel()
+        vm.onPreviousMonth()
+
+        vm.onStartDayChange(25)
+
+        // The 20th is before the 25th, so today is still in the budget month that began on 25 November.
+        assertEquals(25, settings.startDay.value)
+        assertEquals(YearMonth.of(2026, 11), vm.uiState.value.month)
+        assertEquals(LocalDate.of(2026, 11, 25), vm.uiState.value.overview!!.period.start)
+        assertTrue(vm.uiState.value.canEdit)
+    }
+
+    @Test fun startDayOutOfRange_isIgnored() {
+        viewModel().onStartDayChange(29)
+        assertEquals(1, settings.startDay.value)
     }
 }

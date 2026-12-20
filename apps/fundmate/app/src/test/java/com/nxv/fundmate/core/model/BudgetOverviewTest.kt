@@ -105,4 +105,11 @@ class BudgetOverviewTest {
         assertEquals(1, period.daysLeft(LocalDate.of(2027, 1, 4)))
         assertEquals(1f, period.todayFraction(LocalDate.of(2027, 1, 4))!!, 0f)
     }
+
+    @Test fun budgetMonthOf_movesDaysBeforeTheStartDayToTheMonthBefore() {
+        assertEquals(YearMonth.of(2026, 11), BudgetPeriod.budgetMonthOf(LocalDate.of(2026, 12, 4), 5))
+        assertEquals(YearMonth.of(2026, 12), BudgetPeriod.budgetMonthOf(LocalDate.of(2026, 12, 5), 5))
+        assertEquals(YearMonth.of(2026, 12), BudgetPeriod.budgetMonthOf(LocalDate.of(2026, 12, 1)))
+        assertEquals(YearMonth.of(2026, 12), BudgetPeriod.budgetMonthOf(LocalDate.of(2027, 1, 27), 28))
+    }
 }

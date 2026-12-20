@@ -6,6 +6,7 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.testing.EARLY_MONTH
+import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
@@ -22,6 +23,7 @@ class BudgetDetailViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeLedgerRepository()
+    private val settings = FakeBudgetSettings()
     private val today = LocalDate.of(2026, 12, 20)
 
     private fun viewModel(categoryId: String, month: String = "2026-12") = BudgetDetailViewModel(
@@ -29,6 +31,7 @@ class BudgetDetailViewModelTest {
             mapOf(BudgetDetailViewModel.KEY_CATEGORY_ID to categoryId, BudgetDetailViewModel.KEY_MONTH to month)
         ),
         repository,
+        settings,
         FakeTimeProvider(today)
     )
 

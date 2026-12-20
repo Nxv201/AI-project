@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,11 @@ class FakeLedgerRepository : LedgerRepository {
 
     override fun observeMonth(month: YearMonth): Flow<List<Transaction>> = items.map { list ->
         list.filter { YearMonth.from(it.date) == month }
+            .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.createdAt })
+    }
+
+    override fun observeBetween(start: LocalDate, end: LocalDate): Flow<List<Transaction>> = items.map { list ->
+        list.filter { it.date in start..end }
             .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.createdAt })
     }
 

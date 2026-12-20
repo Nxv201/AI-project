@@ -31,8 +31,8 @@ class OfflineFirstLedgerRepository @Inject constructor(
     private val timeProvider: TimeProvider
 ) : LedgerRepository {
 
-    override fun observeMonth(month: YearMonth): Flow<List<Transaction>> = combine(
-        dao.observeBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay()),
+    override fun observeBetween(start: LocalDate, end: LocalDate): Flow<List<Transaction>> = combine(
+        dao.observeBetween(start.toEpochDay(), end.toEpochDay()),
         categoryDao.observeAll()
     ) { entities, custom ->
         val categories = categoriesById(custom)
