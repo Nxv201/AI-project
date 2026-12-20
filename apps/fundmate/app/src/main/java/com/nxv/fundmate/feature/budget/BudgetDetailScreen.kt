@@ -30,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +98,7 @@ fun BudgetDetailScreen(
                 title = {
                     Column {
                         Text(title, fontWeight = FontWeight.Bold, maxLines = 1)
-                        val month = stringResource(R.string.ledger_title, uiState.month.monthValue, uiState.month.year)
+                        val month = periodTitle(uiState.span)
                         Text(
                             listOfNotNull(month, uiState.walletName).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
@@ -114,25 +115,37 @@ fun BudgetDetailScreen(
         }
     ) { padding ->
         val detail = uiState.detail ?: return@Scaffold
-        LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            val width = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
-            item(key = "summary") { SummaryCard(detail, uiState.category, uiState.carried, width) }
-            item(key = "stats") { StatGrid(detail, width) }
-            item(key = "chart") { ChartCard(detail, width) }
-            item(key = "items-title") {
-                Text(
-                    stringResource(R.string.budget_detail_items),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = width.padding(top = 4.dp)
-                )
-            }
-            item(key = "items") { BudgetItemsCard(detail.items, uiState.categoryId, onTransactionClick, width) }
+        CompositionLocalProvider(LocalBudgetKind provides uiState.span.kind) {
+            DetailContent(uiState, detail, onTransactionClick, Modifier.padding(padding))
         }
+    }
+}
+
+@Composable
+private fun DetailContent(
+    uiState: BudgetDetailUiState,
+    detail: BudgetDetail,
+    onTransactionClick: (Transaction) -> Unit,
+    modifier: Modifier
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        val width = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
+        item(key = "summary") { SummaryCard(detail, uiState.category, uiState.carried, width) }
+        item(key = "stats") { StatGrid(detail, width) }
+        item(key = "chart") { ChartCard(detail, width) }
+        item(key = "items-title") {
+            Text(
+                stringResource(R.string.budget_detail_items, periodUnit(LocalBudgetKind.current)),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                modifier = width.padding(top = 4.dp)
+            )
+        }
+        item(key = "items") { BudgetItemsCard(detail.items, uiState.categoryId, onTransactionClick, width) }
     }
 }
 
@@ -167,14 +180,18 @@ private fun SummaryCard(detail: BudgetDetail, category: Category?, carried: Long
                             VndFormatter.format(limit)
                         )
                     } else {
-                        stringResource(R.string.budget_detail_no_limit)
+                        stringResource(R.string.budget_detail_no_limit, thisPeriod(LocalBudgetKind.current))
                     },
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (carried > 0) {
                     Text(
-                        stringResource(R.string.budget_carried, VndFormatter.format(carried)),
+                        stringResource(
+                            R.string.budget_carried,
+                            VndFormatter.format(carried),
+                            periodUnit(LocalBudgetKind.current)
+                        ),
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -234,12 +251,12 @@ private fun StatGrid(detail: BudgetDetail, modifier: Modifier) {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
                 value = projected?.let(VndFormatter::format) ?: none,
-                label = stringResource(R.string.budget_stat_projected),
+                label = stringResource(R.string.budget_stat_projected, periodUnit(LocalBudgetKind.current)),
                 valueColor = if (projectedOver) FundMateTheme.colors.expense else Color.Unspecified
             )
             StatTile(
                 value = pluralStringResource(R.plurals.budget_days, detail.daysLeft, detail.daysLeft),
-                label = stringResource(R.string.budget_stat_days)
+                label = stringResource(R.string.budget_stat_days, periodUnit(LocalBudgetKind.current))
             )
         }
     }
@@ -278,7 +295,7 @@ private fun ChartCard(detail: BudgetDetail, modifier: Modifier) {
     GroupedCard(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(R.string.budget_chart_title),
+                stringResource(R.string.budget_chart_title, periodUnit(LocalBudgetKind.current)),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
             )
             BudgetChart(

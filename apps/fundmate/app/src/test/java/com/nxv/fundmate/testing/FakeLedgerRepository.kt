@@ -4,6 +4,7 @@ import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetCarry
 import com.nxv.fundmate.core.model.BudgetEntry
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
@@ -97,35 +98,37 @@ class FakeLedgerRepository : LedgerRepository {
         custom.update { list -> list.filterNot { it.id == category.id } }
     }
 
-    override fun observeBudgets(month: YearMonth, walletId: String?, startDay: Int): Flow<MonthBudgets> =
+    override fun observeBudgets(span: BudgetSpan, walletId: String?, startDay: Int): Flow<MonthBudgets> =
         combine(observeCategories(), budgets, items) { categories, entries, history ->
-            BudgetCarry.monthBudgets(entries, categories, month, walletId, startDay, history)
+            BudgetCarry.budgets(entries, categories, span, walletId, startDay, history)
         }
 
     override suspend fun setBudget(
         categoryId: String,
         amount: Long,
-        from: YearMonth,
+        from: BudgetSpan,
         walletId: String?,
         rollover: Boolean
     ) {
         require(amount > 0)
-        val key = BudgetEntry.key(from)
         budgets.update { list ->
-            list.filterNot { it.matches(categoryId, walletId) && it.fromMonth >= key } +
-                BudgetEntry(categoryId, key, amount, walletId, rollover)
+            list.filterNot { it.matches(categoryId, walletId, from) && it.fromMonth >= from.key } +
+                BudgetEntry(categoryId, from.key, amount, walletId, rollover, from.kind)
         }
     }
 
-    override suspend fun removeBudget(categoryId: String, from: YearMonth, walletId: String?) {
-        val key = BudgetEntry.key(from)
+    override suspend fun removeBudget(categoryId: String, from: BudgetSpan, walletId: String?) {
         budgets.update { list ->
-            val kept = list.filterNot { it.matches(categoryId, walletId) && it.fromMonth >= key }
-            val before = kept.filter { it.matches(categoryId, walletId) }.maxByOrNull { it.fromMonth }
-            if (before != null && before.amount > 0) kept + BudgetEntry(categoryId, key, 0, walletId) else kept
+            val kept = list.filterNot { it.matches(categoryId, walletId, from) && it.fromMonth >= from.key }
+            val before = kept.filter { it.matches(categoryId, walletId, from) }.maxByOrNull { it.fromMonth }
+            if (before != null && before.amount > 0) {
+                kept + BudgetEntry(categoryId, from.key, 0, walletId, period = from.kind)
+            } else {
+                kept
+            }
         }
     }
 
-    private fun BudgetEntry.matches(categoryId: String, walletId: String?) =
-        this.categoryId == categoryId && this.walletId == walletId
+    private fun BudgetEntry.matches(categoryId: String, walletId: String?, span: BudgetSpan) =
+        this.categoryId == categoryId && this.walletId == walletId && period == span.kind
 }

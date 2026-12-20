@@ -107,8 +107,10 @@ data class BudgetOverview(
             month: YearMonth,
             today: LocalDate,
             startDay: Int = 1
-        ): BudgetOverview {
-            val period = BudgetPeriod.month(month, startDay)
+        ): BudgetOverview = of(budgets, summary, BudgetPeriod.month(month, startDay), today)
+
+        /** [summary] holds the spending of [period]. */
+        fun of(budgets: MonthBudgets, summary: MonthSummary, period: BudgetPeriod, today: LocalDate): BudgetOverview {
             val rows = BudgetStatus.of(budgets.categories, summary)
                 .sortedWith(compareByDescending<BudgetStatus> { it.share }.thenBy { it.budget.category.id })
             val overall = budgets.overall?.let { BudgetStatusTotal(it, summary.expense) }

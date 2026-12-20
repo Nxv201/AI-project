@@ -1,6 +1,7 @@
 package com.nxv.fundmate.core.data
 
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
@@ -10,6 +11,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("TooManyFunctions") // Month forms of the budget calls stay as defaults beside the period forms.
 interface LedgerRepository {
     /** The month's entries, newest first. */
     fun observeMonth(month: YearMonth): Flow<List<Transaction>> = observeBetween(month.atDay(1), month.atEndOfMonth())
@@ -46,7 +48,11 @@ interface LedgerRepository {
     suspend fun deleteCategory(category: Category)
 
     /** The limits that apply in [month]; category limits in the order of [observeCategories]. */
-    fun observeBudgets(month: YearMonth, walletId: String? = null, startDay: Int = 1): Flow<MonthBudgets>
+    fun observeBudgets(month: YearMonth, walletId: String? = null, startDay: Int = 1): Flow<MonthBudgets> =
+        observeBudgets(BudgetSpan.month(month), walletId, startDay)
+
+    /** The limits that apply in [span] (a week, month, quarter or year); each kind has its own limits. */
+    fun observeBudgets(span: BudgetSpan, walletId: String? = null, startDay: Int = 1): Flow<MonthBudgets>
 
     /**
      * Sets the limit of [categoryId] (an expense category, or [Budget.ALL_EXPENSES_ID]) to [amount] (> 0) from
@@ -58,8 +64,21 @@ interface LedgerRepository {
         from: YearMonth,
         walletId: String? = null,
         rollover: Boolean = false
+    ) = setBudget(categoryId, amount, BudgetSpan.month(from), walletId, rollover)
+
+    /** As the month version, for limits that run a period of [from]'s kind. */
+    suspend fun setBudget(
+        categoryId: String,
+        amount: Long,
+        from: BudgetSpan,
+        walletId: String? = null,
+        rollover: Boolean = false
     )
 
     /** Ends the limit of [categoryId] from month [from] on; earlier months keep theirs. */
-    suspend fun removeBudget(categoryId: String, from: YearMonth, walletId: String? = null)
+    suspend fun removeBudget(categoryId: String, from: YearMonth, walletId: String? = null) =
+        removeBudget(categoryId, BudgetSpan.month(from), walletId)
+
+    /** Ends the limit of [categoryId] from period [from] on, for limits of [from]'s kind. */
+    suspend fun removeBudget(categoryId: String, from: BudgetSpan, walletId: String? = null)
 }

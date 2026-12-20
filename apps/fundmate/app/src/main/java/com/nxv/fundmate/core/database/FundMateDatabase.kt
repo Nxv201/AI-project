@@ -39,6 +39,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
  * v9: transfers between wallets. v10: credit card terms on wallets.
  * v11: budgets with a start month and an overall limit ([MIGRATION_10_11]). v12: budgets for one wallet.
  * v13: budgets that carry what is left over to the next month.
+ * v14: budgets by week, quarter or year besides month.
  */
 @Database(
     entities = [
@@ -58,7 +59,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         WalletEntity::class,
         TransferEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -70,7 +71,8 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 11, to = 12),
-        AutoMigration(from = 12, to = 13)
+        AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14)
     ]
 )
 abstract class FundMateDatabase : RoomDatabase() {

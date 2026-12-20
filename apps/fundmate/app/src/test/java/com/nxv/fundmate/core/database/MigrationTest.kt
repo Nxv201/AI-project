@@ -338,4 +338,20 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate13To14_budgetsRunMonthly() {
+        helper.createDatabase(dbName, 13).use { db ->
+            db.execSQL(
+                "INSERT INTO budgets (id, categoryId, fromMonth, amount, updatedAt, rollover) " +
+                    "VALUES ('FOOD@0', 'FOOD', 0, 9, 5, 0)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 14, true).use { db ->
+            db.query("SELECT period FROM budgets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("MONTH", cursor.getString(0))
+            }
+        }
+    }
 }

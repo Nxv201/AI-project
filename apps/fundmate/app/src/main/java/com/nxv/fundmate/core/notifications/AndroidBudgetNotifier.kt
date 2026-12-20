@@ -13,8 +13,10 @@ import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.domain.BudgetAlert
 import com.nxv.fundmate.core.domain.BudgetNotifier
+import com.nxv.fundmate.core.model.BudgetPeriodKind
 import com.nxv.fundmate.feature.ledger.labelRes
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
 import javax.inject.Inject
 
 /** Posts one notification per limit gone over, on the "Ngân sách" channel; quiet without the permission. */
@@ -61,7 +63,11 @@ class AndroidBudgetNotifier @Inject constructor(@ApplicationContext private val 
         val name = alert.category?.let { category ->
             category.default?.let { context.getString(it.labelRes) } ?: category.customName ?: category.id
         } ?: context.getString(R.string.budget_all)
-        return alert.walletName?.let { "$name · $it" } ?: name
+        // A weekly, quarterly or yearly limit says so: "Ăn uống · tuần này".
+        val period = context.resources.getStringArray(R.array.budget_this_periods)[alert.kind.ordinal]
+            .lowercase(Locale.forLanguageTag("vi"))
+            .takeIf { alert.kind != BudgetPeriodKind.MONTH }
+        return listOfNotNull(name, period, alert.walletName).joinToString(" · ")
     }
 
     private companion object {

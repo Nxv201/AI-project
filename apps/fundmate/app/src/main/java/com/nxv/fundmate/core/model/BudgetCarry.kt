@@ -12,13 +12,23 @@ object BudgetCarry {
 
     /**
      * The limits of [month] for [walletId], budget months starting on [startDay]. [history] must hold the
-     * entries of at least the [MAX_MONTHS] budget months before [month]; only expenses of [walletId] (all when
+     * entries of at least the [MAX_MONTHS] periods before [month]; only expenses of [walletId] (all when
      * null) count, balance adjustments never do.
      */
     fun monthBudgets(
         entries: List<BudgetEntry>,
         categories: List<Category>,
         month: YearMonth,
+        walletId: String?,
+        startDay: Int,
+        history: List<Transaction>
+    ): MonthBudgets = budgets(entries, categories, BudgetSpan.month(month), walletId, startDay, history)
+
+    /** The limits of [span], as [monthBudgets] for a period of any kind. */
+    fun budgets(
+        entries: List<BudgetEntry>,
+        categories: List<Category>,
+        month: BudgetSpan,
         walletId: String?,
         startDay: Int,
         history: List<Transaction>
@@ -40,13 +50,13 @@ object BudgetCarry {
     private fun carry(
         entries: List<BudgetEntry>,
         id: String,
-        month: YearMonth,
+        month: BudgetSpan,
         walletId: String?,
         spending: Spending,
         depth: Int
     ): Long {
         val rollsOver = BudgetEntry.entriesIn(entries, month, walletId)[id]?.rollover == true && depth < MAX_MONTHS
-        val previous = month.minusMonths(1)
+        val previous = month - 1
         val previousEntry = BudgetEntry.entriesIn(entries, previous, walletId)[id]
         if (!rollsOver || previousEntry == null) return 0
         val previousLimit = previousEntry.amount + carry(entries, id, previous, walletId, spending, depth + 1)
@@ -58,10 +68,10 @@ object BudgetCarry {
             it.type == TransactionType.EXPENSE && !it.category.isAdjustment &&
                 (walletId == null || it.walletId == walletId)
         }
-        private val cache = mutableMapOf<Pair<String, YearMonth>, Long>()
+        private val cache = mutableMapOf<Pair<String, BudgetSpan>, Long>()
 
-        fun of(id: String, month: YearMonth): Long = cache.getOrPut(id to month) {
-            val period = BudgetPeriod.month(month, startDay)
+        fun of(id: String, span: BudgetSpan): Long = cache.getOrPut(id to span) {
+            val period = span.period(startDay)
             expenses.filter { it.date in period.start..period.end }
                 .filter { id == Budget.ALL_EXPENSES_ID || it.category.id == id }
                 .sumOf { it.amount }

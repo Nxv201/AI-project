@@ -93,6 +93,8 @@ import com.nxv.fundmate.core.designsystem.ringPercent
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetLevel
 import com.nxv.fundmate.core.model.BudgetOverview
+import com.nxv.fundmate.core.model.BudgetPeriodKind
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.MonthSummary
@@ -114,7 +116,7 @@ internal val RangeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d/
 @Composable
 fun BudgetRoute(
     onBack: () -> Unit,
-    onOpenDetail: (categoryId: String, month: YearMonth, walletId: String?) -> Unit = { _, _, _ -> },
+    onOpenDetail: (categoryId: String, span: BudgetSpan, walletId: String?) -> Unit = { _, _, _ -> },
     viewModel: BudgetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -149,8 +151,9 @@ fun BudgetRoute(
             onCreate = viewModel::onCreate,
             onEdit = viewModel::onEdit,
             onRemove = viewModel::onRemove,
-            onOpen = { onOpenDetail(it, uiState.month, uiState.walletId) },
+            onOpen = { onOpenDetail(it, uiState.span, uiState.walletId) },
             onWalletChange = viewModel::onWalletChange,
+            onKindChange = viewModel::onKindChange,
             onStartDayChange = viewModel::onStartDayChange,
             onAlertsChange = viewModel::onAlertsChange,
             onAllowNotifications = {
@@ -188,7 +191,8 @@ data class BudgetActions(
     val onStartDayChange: (Int) -> Unit = {},
     val onAlertsChange: (Boolean) -> Unit = {},
     val onAllowNotifications: () -> Unit = {},
-    val onWalletChange: (String?) -> Unit = {}
+    val onWalletChange: (String?) -> Unit = {},
+    val onKindChange: (BudgetPeriodKind) -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -248,7 +252,7 @@ fun BudgetScreen(
             onDismiss = { actionsFor = null }
         )
     }
-    uiState.editor?.let { BudgetEditorSheet(it, uiState.month, editorActions) }
+    uiState.editor?.let { BudgetEditorSheet(it, uiState.span, editorActions) }
     if (showStartDay) {
         BudgetSettingsDialog(
             startDay = uiState.startDay,
@@ -278,12 +282,13 @@ private fun BudgetContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        item(key = "kinds") { PeriodKindPicker(uiState.span.kind, actions.onKindChange) }
         item(key = "month") { MonthSwitcher(uiState, actions.onPreviousMonth, actions.onNextMonth) }
         if (uiState.wallets.isNotEmpty()) {
             item(key = "wallets") { WalletPicker(uiState.wallets, uiState.walletId, actions.onWalletChange) }
         }
         if (overview != null) {
-            item(key = "hero") { BudgetHero(overview, Modifier.widthIn(max = ContentMaxWidth)) }
+            item(key = "hero") { BudgetHero(overview, uiState.span.kind, Modifier.widthIn(max = ContentMaxWidth)) }
         }
         item(key = "action") {
             if (uiState.canEdit) {
@@ -309,7 +314,7 @@ private fun BudgetContent(
             item(key = "empty") {
                 EmptyState(
                     icon = Icons.Outlined.PieChart,
-                    title = stringResource(R.string.budget_empty_title),
+                    title = stringResource(R.string.budget_empty_title, thisPeriodInSentence(uiState.span.kind)),
                     message = stringResource(R.string.budget_empty_message),
                     modifier = Modifier.testTag(BudgetTestTags.EMPTY)
                 )
@@ -318,6 +323,7 @@ private fun BudgetContent(
             item(key = "rows") {
                 BudgetRows(
                     overview = overview,
+                    unit = periodUnit(uiState.span.kind),
                     onClick = actions.onOpen,
                     onLongClick = { if (uiState.canEdit) onLongClick(it) },
                     modifier = Modifier.widthIn(max = ContentMaxWidth)
@@ -327,7 +333,7 @@ private fun BudgetContent(
     }
 }
 
-/** "‹ Tháng 12/2026 ›", with "Đặt trước" under a month that has not started. */
+/** "‹ Tháng 12/2026 ›" (or the week, quarter, year), with "Đặt trước" under a period that has not started. */
 @Composable
 private fun MonthSwitcher(uiState: BudgetUiState, onPrevious: () -> Unit, onNext: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -336,11 +342,11 @@ private fun MonthSwitcher(uiState: BudgetUiState, onPrevious: () -> Unit, onNext
         }
         Column(Modifier.widthIn(min = 150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                stringResource(R.string.ledger_title, uiState.month.monthValue, uiState.month.year),
+                periodTitle(uiState.span),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
             )
             val period = uiState.overview?.period
-            if (uiState.startDay != 1 && period != null) {
+            if (uiState.span.kind == BudgetPeriodKind.MONTH && uiState.startDay != 1 && period != null) {
                 Text(
                     stringResource(
                         R.string.budget_period_range,
@@ -367,7 +373,7 @@ private fun MonthSwitcher(uiState: BudgetUiState, onPrevious: () -> Unit, onNext
 
 /** Gradient card: the gauge with "Số tiền bạn có thể chi", then total, spent and days left. */
 @Composable
-private fun BudgetHero(overview: BudgetOverview, modifier: Modifier = Modifier) {
+private fun BudgetHero(overview: BudgetOverview, kind: BudgetPeriodKind, modifier: Modifier = Modifier) {
     val colors = FundMateTheme.colors
     val gradient = Brush.linearGradient(listOf(colors.heroGradientStart, colors.heroGradientEnd))
     val over = overview.level == BudgetLevel.OVER
@@ -419,7 +425,7 @@ private fun BudgetHero(overview: BudgetOverview, modifier: Modifier = Modifier) 
                 HeroStat(VndFormatter.short(overview.spent), stringResource(R.string.budget_spent_total))
                 HeroStat(
                     pluralStringResource(R.plurals.budget_days, overview.daysLeft, overview.daysLeft),
-                    stringResource(R.string.budget_days_label)
+                    stringResource(R.string.budget_days_label, periodUnit(kind))
                 )
             }
         }
@@ -459,6 +465,7 @@ private fun RowScope.HeroStat(value: String, label: String) {
 @Composable
 private fun BudgetRows(
     overview: BudgetOverview,
+    unit: String,
     onClick: (String) -> Unit,
     onLongClick: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -490,6 +497,7 @@ private fun BudgetRows(
             }
             BudgetLineRow(
                 line = line,
+                unit = unit,
                 todayFraction = overview.todayFraction,
                 showTodayLabel = index == 0,
                 onClick = { onClick(line.id) },
@@ -515,6 +523,7 @@ private data class BudgetLine(
 @Composable
 private fun BudgetLineRow(
     line: BudgetLine,
+    unit: String,
     todayFraction: Float?,
     showTodayLabel: Boolean,
     onClick: () -> Unit,
@@ -547,7 +556,7 @@ private fun BudgetLineRow(
             }
             if (line.carried > 0) {
                 Text(
-                    stringResource(R.string.budget_carried, VndFormatter.format(line.carried)),
+                    stringResource(R.string.budget_carried, VndFormatter.format(line.carried), unit),
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.End,
@@ -626,6 +635,8 @@ object BudgetTestTags {
     const val SETTINGS = "budget_settings"
     const val WALLETS = "budget_wallets"
     const val ROLLOVER = "budget_rollover"
+    const val KINDS = "budget_kinds"
+    fun kind(kind: BudgetPeriodKind) = "budget_kind_${kind.name}"
     fun wallet(id: String?) = "budget_wallet_${id ?: "all"}"
     const val START_DAY = "budget_start_day"
     const val ALERTS = "budget_alerts"

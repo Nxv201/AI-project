@@ -38,7 +38,7 @@ internal fun BudgetItemsCard(
     GroupedCard(modifier.testTag(BudgetDetailTestTags.ITEMS)) {
         if (items.isEmpty()) {
             Text(
-                stringResource(R.string.budget_detail_no_items),
+                stringResource(R.string.budget_detail_no_items, thisPeriodInSentence(LocalBudgetKind.current)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)

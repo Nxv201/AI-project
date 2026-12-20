@@ -46,8 +46,9 @@ import com.nxv.fundmate.core.designsystem.AmountField
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.model.BudgetPeriodKind
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.feature.ledger.categoryLabel
-import java.time.YearMonth
 
 private const val GRID_COLUMNS = 4
 private const val TAKEN_ALPHA = 0.45f
@@ -68,15 +69,16 @@ data class BudgetEditorActions(
 /**
  * "Tạo ngân sách" / "Sửa ngân sách": the category grid ("Tất cả khoản chi" first; ones that already have a limit
  * this month are faded and say "Đã đặt"), the amount on the calculator keypad, a suggestion from the last three
- * months, and whether the limit starts this month or next.
+ * periods, and whether the limit starts in the period on screen or the next one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BudgetEditorSheet(editor: BudgetEditorState, month: YearMonth, actions: BudgetEditorActions) {
+internal fun BudgetEditorSheet(editor: BudgetEditorState, span: BudgetSpan, actions: BudgetEditorActions) {
     ModalBottomSheet(
         onDismissRequest = actions.onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
+        val unit = periodUnit(span.kind)
         Column(
             Modifier
                 .navigationBarsPadding()
@@ -93,7 +95,7 @@ internal fun BudgetEditorSheet(editor: BudgetEditorState, month: YearMonth, acti
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
                 Text(
-                    stringResource(R.string.ledger_title, month.monthValue, month.year),
+                    periodTitle(span),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -110,20 +112,20 @@ internal fun BudgetEditorSheet(editor: BudgetEditorState, month: YearMonth, acti
             AmountField(
                 digits = editor.amountText,
                 onDigitsChange = actions.onAmountChange,
-                label = stringResource(R.string.budget_amount),
+                label = stringResource(R.string.budget_amount, unit),
                 errorText = if (editor.showAmountError) stringResource(R.string.add_amount_error) else null,
                 modifier = Modifier.fillMaxWidth()
             )
             editor.suggestion?.let { suggestion ->
                 AssistChip(
                     onClick = actions.onUseSuggestion,
-                    label = { Text(stringResource(R.string.budget_suggestion, VndFormatter.format(suggestion))) }
+                    label = { Text(stringResource(R.string.budget_suggestion, unit, VndFormatter.format(suggestion))) }
                 )
             }
-            if (editor.canPickNextMonth) ApplyFrom(editor.fromNextMonth, actions.onFromNextMonthChange)
-            RolloverSwitch(editor.rollover, actions.onRolloverChange)
+            if (editor.canPickNextMonth) ApplyFrom(span.kind, editor.fromNextMonth, actions.onFromNextMonthChange)
+            RolloverSwitch(unit, editor.rollover, actions.onRolloverChange)
             Text(
-                stringResource(R.string.budget_repeat_note),
+                stringResource(R.string.budget_repeat_note, unit),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -133,7 +135,7 @@ internal fun BudgetEditorSheet(editor: BudgetEditorState, month: YearMonth, acti
 }
 
 @Composable
-private fun RolloverSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun RolloverSwitch(unit: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -143,9 +145,9 @@ private fun RolloverSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.budget_rollover), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.budget_rollover, unit), style = MaterialTheme.typography.bodyLarge)
             Text(
-                stringResource(R.string.budget_rollover_note),
+                stringResource(R.string.budget_rollover_note, unit),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -155,18 +157,18 @@ private fun RolloverSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ApplyFrom(fromNextMonth: Boolean, onChange: (Boolean) -> Unit) {
+private fun ApplyFrom(kind: BudgetPeriodKind, fromNextMonth: Boolean, onChange: (Boolean) -> Unit) {
     SectionLabel(stringResource(R.string.budget_apply_from))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = !fromNextMonth,
             onClick = { onChange(false) },
-            label = { Text(stringResource(R.string.budget_this_month)) }
+            label = { Text(thisPeriod(kind)) }
         )
         FilterChip(
             selected = fromNextMonth,
             onClick = { onChange(true) },
-            label = { Text(stringResource(R.string.budget_next_month)) }
+            label = { Text(nextPeriod(kind)) }
         )
     }
 }

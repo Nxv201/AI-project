@@ -1,6 +1,8 @@
 package com.nxv.fundmate.core.domain
 
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetPeriodKind
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -62,6 +64,25 @@ class BudgetAlertsTest {
         alerts.watch(today, Wallet.DEFAULT_ID) {
             repository.set(spend("old", 90_000).copy(date = LocalDate.of(2026, 11, 24)), spend("b", 50_000))
         }
+
+        assertTrue(notifier.sent.isEmpty())
+    }
+
+    /** A weekly limit alerts on its own, and says it is weekly. */
+    @Test fun weeklyLimit_alertsWithItsKind() = runTest {
+        repository.setBudget(Category.FOOD.id, 100_000, BudgetSpan.of(BudgetPeriodKind.WEEK, today), null, false)
+        repository.setBudget(Category.FOOD.id, 1_000_000, EARLY_MONTH)
+
+        alerts.watch(today, Wallet.DEFAULT_ID) { repository.set(spend("a", 150_000)) }
+
+        assertEquals(listOf(BudgetPeriodKind.WEEK), notifier.sent.map { it.kind })
+    }
+
+    @Test fun lastWeek_staysQuiet() = runTest {
+        repository.setBudget(Category.FOOD.id, 100_000, BudgetSpan.of(BudgetPeriodKind.WEEK, today) - 1, null, false)
+        val lastWeek = today.minusDays(7)
+
+        alerts.watch(lastWeek, Wallet.DEFAULT_ID) { repository.set(spend("a", 150_000).copy(date = lastWeek)) }
 
         assertTrue(notifier.sent.isEmpty())
     }

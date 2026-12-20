@@ -8,6 +8,8 @@ import com.nxv.fundmate.core.backup.InvalidBackupException
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetPeriodKind
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
@@ -415,5 +417,28 @@ class BackupRepositoryTest {
             fail("Expected InvalidBackupException")
         } catch (_: InvalidBackupException) {
         }
+    }
+
+    /** AC44: weekly, quarterly and yearly limits round-trip; files from before them only hold monthly ones. */
+    @Test fun periodLimits_roundTrip_andOlderFilesAreMonthly() = runTest {
+        val source = newApp()
+        val week = BudgetSpan.of(BudgetPeriodKind.WEEK, LocalDate.of(2026, 12, 20))
+        source.ledger.setBudget(Category.FOOD.id, 500_000, week, null, false)
+        source.ledger.setBudget(Category.FOOD.id, 2_000_000, YearMonth.of(2026, 12))
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+        assertEquals(500_000L, target.ledger.observeBudgets(week, null, 1).first().categories.single().amount)
+        assertEquals(
+            2_000_000L,
+            target.ledger.observeBudgets(YearMonth.of(2026, 12)).first().categories.single().amount
+        )
+
+        val v10 = JSONObject(source.backup.export()).put("formatVersion", 10)
+        val budgets = v10.getJSONArray("budgets")
+        for (i in 0 until budgets.length()) budgets.getJSONObject(i).remove("period")
+        val old = newApp()
+        old.backup.import(v10.toString())
+        assertTrue(old.ledger.observeBudgets(week, null, 1).first().isEmpty)
     }
 }

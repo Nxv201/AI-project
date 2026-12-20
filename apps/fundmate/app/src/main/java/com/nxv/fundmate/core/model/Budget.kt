@@ -14,13 +14,15 @@ data class Budget(val category: Category, val amount: Long) {
  * One stored limit: [amount] for [categoryId] from [fromMonth] (yyyyMM, 0 = every month); 0 ends it.
  * [walletId] null counts every wallet; otherwise only that wallet, which keeps its own set of limits.
  * [rollover] adds what was left of the month before to each month's limit ([BudgetCarry]).
+ * [period] is how long the limit runs; for kinds other than months [fromMonth] holds a [BudgetSpan.key].
  */
 data class BudgetEntry(
     val categoryId: String,
     val fromMonth: Int,
     val amount: Long,
     val walletId: String? = null,
-    val rollover: Boolean = false
+    val rollover: Boolean = false,
+    val period: BudgetPeriodKind = BudgetPeriodKind.MONTH
 ) {
     companion object {
         /** yyyyMM, the form [fromMonth] is stored in. */
@@ -38,13 +40,19 @@ data class BudgetEntry(
             entries: List<BudgetEntry>,
             month: YearMonth,
             walletId: String? = null
-        ): Map<String, BudgetEntry> {
-            val key = key(month)
-            return entries.filter { it.fromMonth <= key && it.walletId == walletId }
-                .groupBy { it.categoryId }
-                .mapValues { (_, rows) -> rows.maxBy { it.fromMonth } }
-                .filterValues { it.amount > 0 }
+        ): Map<String, BudgetEntry> = entriesIn(entries, BudgetSpan.month(month), walletId)
+
+        /** The entry in force in [span] for each category of [walletId], leaving out ended limits. */
+        fun entriesIn(
+            entries: List<BudgetEntry>,
+            span: BudgetSpan,
+            walletId: String? = null
+        ): Map<String, BudgetEntry> = entries.filter {
+            it.period == span.kind && it.fromMonth <= span.key && it.walletId == walletId
         }
+            .groupBy { it.categoryId }
+            .mapValues { (_, rows) -> rows.maxBy { it.fromMonth } }
+            .filterValues { it.amount > 0 }
 
         private const val MONTHS_KEY = 100
     }
