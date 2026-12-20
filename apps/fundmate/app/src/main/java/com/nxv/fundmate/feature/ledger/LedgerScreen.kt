@@ -371,8 +371,8 @@ private fun LedgerContent(
                 CategoryTotalsCard(state.summary.expenseByCategory, Modifier.padding(bottom = SectionGap))
             }
         }
-        if (state.budgets.isNotEmpty()) {
-            item(key = "budgets") { BudgetsCard(state.budgets, onBudgets, Modifier.padding(bottom = SectionGap)) }
+        if (state.budget != null) {
+            item(key = "budgets") { BudgetsCard(state.budget, onBudgets, Modifier.padding(bottom = SectionGap)) }
         }
         transactionSection(state, days, onDelete, onEdit, onCopy)
         transferSection(state.transfers, onDeleteTransfer)

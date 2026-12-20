@@ -1,146 +1,554 @@
 package com.nxv.fundmate.feature.budget
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nxv.fundmate.R
-import com.nxv.fundmate.core.designsystem.AmountField
+import com.nxv.fundmate.core.designsystem.BudgetBar
+import com.nxv.fundmate.core.designsystem.BudgetGauge
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
+import com.nxv.fundmate.core.designsystem.EmptyState
 import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.designsystem.GaugeOverColor
+import com.nxv.fundmate.core.designsystem.GroupedCard
+import com.nxv.fundmate.core.designsystem.HeroCardCorner
+import com.nxv.fundmate.core.designsystem.MoneyText
+import com.nxv.fundmate.core.designsystem.RoundIconButton
+import com.nxv.fundmate.core.designsystem.TABULAR_NUMBERS
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
+import com.nxv.fundmate.core.designsystem.ringPercent
+import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetLevel
+import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MonthBudgets
+import com.nxv.fundmate.core.model.MonthSummary
+import com.nxv.fundmate.core.model.Transaction
+import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.feature.ledger.categoryLabel
+import java.time.LocalDate
+import java.time.YearMonth
+
+private val ScreenPadding = 20.dp
+private val HeroShape = RoundedCornerShape(HeroCardCorner)
+private val PillShape = RoundedCornerShape(16.dp)
+private val ContentMaxWidth = 640.dp
+private const val PILL_ALPHA = 0.16f
+private const val LABEL_ALPHA = 0.92f
 
 @Composable
 fun BudgetRoute(onBack: () -> Unit, viewModel: BudgetViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lastRemoved by viewModel.lastRemoved.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val removedLabel = lastRemoved?.let { removed ->
+        removed.category?.let { categoryLabel(it) } ?: stringResource(R.string.budget_all)
+    }
+    LaunchedEffect(lastRemoved) {
+        if (lastRemoved == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = resources.getString(R.string.budget_removed, removedLabel.orEmpty()),
+            actionLabel = resources.getString(R.string.ledger_undo),
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.onUndoRemove() else viewModel.onRemovedShown()
+    }
     BudgetScreen(
         uiState = uiState,
-        onBack = onBack,
-        onEdit = viewModel::onEdit,
-        onAmountChange = viewModel::onAmountChange,
-        onSave = viewModel::onSave,
-        onRemove = viewModel::onRemove,
-        onDismiss = viewModel::onDismiss
+        snackbarHostState = snackbarHostState,
+        actions = BudgetActions(
+            onBack = onBack,
+            onPreviousMonth = viewModel::onPreviousMonth,
+            onNextMonth = viewModel::onNextMonth,
+            onCreate = viewModel::onCreate,
+            onEdit = viewModel::onEdit,
+            onRemove = viewModel::onRemove
+        ),
+        editorActions = BudgetEditorActions(
+            onSelect = viewModel::onSelect,
+            onAmountChange = viewModel::onAmountChange,
+            onUseSuggestion = viewModel::onUseSuggestion,
+            onFromNextMonthChange = viewModel::onFromNextMonthChange,
+            onSave = viewModel::onSave,
+            onRemove = viewModel::onRemove,
+            onDismiss = viewModel::onDismiss
+        )
     )
 }
+
+/** What the screen can ask for. [onEdit] and [onRemove] take a category id or [Budget.ALL_EXPENSES_ID]. */
+data class BudgetActions(
+    val onBack: () -> Unit = {},
+    val onPreviousMonth: () -> Unit = {},
+    val onNextMonth: () -> Unit = {},
+    val onCreate: () -> Unit = {},
+    val onEdit: (String) -> Unit = {},
+    val onRemove: (String) -> Unit = {}
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetScreen(
     uiState: BudgetUiState,
-    onBack: () -> Unit,
-    onEdit: (BudgetRowState) -> Unit,
-    onAmountChange: (String) -> Unit,
-    onSave: () -> Unit,
-    onRemove: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    actions: BudgetActions = BudgetActions(),
+    editorActions: BudgetEditorActions = BudgetEditorActions()
 ) {
+    var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = fundMateTopBarColors(),
-                title = { Text(stringResource(R.string.budget_title)) },
+                title = { Text(stringResource(R.string.budget_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = actions.onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
                     }
                 }
             )
         }
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item {
+        BudgetContent(uiState, actions, onLongClick = { actionsFor = it }, modifier = Modifier.padding(padding))
+    }
+
+    val target = actionsFor
+    if (target != null) {
+        BudgetRowActionsSheet(
+            onEdit = {
+                actionsFor = null
+                actions.onEdit(target)
+            },
+            onDelete = {
+                actionsFor = null
+                actions.onRemove(target)
+            },
+            onDismiss = { actionsFor = null }
+        )
+    }
+    uiState.editor?.let { BudgetEditorSheet(it, uiState.month, editorActions) }
+}
+
+@Composable
+private fun BudgetContent(
+    uiState: BudgetUiState,
+    actions: BudgetActions,
+    onLongClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val overview = uiState.overview
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        item(key = "month") { MonthSwitcher(uiState, actions.onPreviousMonth, actions.onNextMonth) }
+        if (overview != null) {
+            item(key = "hero") { BudgetHero(overview, Modifier.widthIn(max = ContentMaxWidth)) }
+        }
+        item(key = "action") {
+            if (uiState.canEdit) {
+                Button(onClick = actions.onCreate, modifier = Modifier.testTag(BudgetTestTags.CREATE)) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.budget_create), Modifier.padding(start = 8.dp))
+                }
+            } else {
                 Text(
-                    stringResource(R.string.budget_hint),
+                    stringResource(R.string.budget_past),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
             }
-            items(uiState.rows, key = { it.category.id }) { row ->
-                val label = categoryLabel(row.category)
-                ListItem(
-                    headlineContent = { Text(label) },
-                    leadingContent = { CategoryAvatar(row.category) },
-                    trailingContent = {
-                        Text(
-                            row.amount?.let(VndFormatter::format) ?: stringResource(R.string.budget_none),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    },
-                    modifier = Modifier
-                        .animateItem()
-                        .clickable(onClickLabel = stringResource(R.string.budget_set)) { onEdit(row) }
-                        .testTag(BudgetTestTags.row(row.category.id))
+        }
+        if (overview != null && overview.isEmpty) {
+            item(key = "empty") {
+                EmptyState(
+                    icon = Icons.Outlined.PieChart,
+                    title = stringResource(R.string.budget_empty_title),
+                    message = stringResource(R.string.budget_empty_message),
+                    modifier = Modifier.testTag(BudgetTestTags.EMPTY)
                 )
-                HorizontalDivider()
+            }
+        } else if (overview != null) {
+            item(key = "rows") {
+                BudgetRows(
+                    overview = overview,
+                    onClick = { if (uiState.canEdit) actions.onEdit(it) },
+                    onLongClick = { if (uiState.canEdit) onLongClick(it) },
+                    modifier = Modifier.widthIn(max = ContentMaxWidth)
+                )
             }
         }
     }
+}
 
-    val editing = uiState.editing
-    if (editing != null) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.budget_dialog_title, categoryLabel(editing.category))) },
-            text = {
-                AmountField(
-                    digits = uiState.amountText,
-                    onDigitsChange = onAmountChange,
-                    label = stringResource(R.string.budget_amount),
-                    errorText = if (uiState.showAmountError) stringResource(R.string.add_amount_error) else null,
-                    modifier = Modifier.fillMaxWidth()
+/** "‹ Tháng 12/2026 ›", with "Đặt trước" under a month that has not started. */
+@Composable
+private fun MonthSwitcher(uiState: BudgetUiState, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        RoundIconButton(onClick = onPrevious) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.ledger_previous))
+        }
+        Column(Modifier.widthIn(min = 150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(R.string.ledger_title, uiState.month.monthValue, uiState.month.year),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+            if (uiState.month > YearMonth.from(uiState.today)) {
+                Text(
+                    stringResource(R.string.budget_planned),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
                 )
-            },
-            confirmButton = { TextButton(onClick = onSave) { Text(stringResource(R.string.add_save)) } },
-            dismissButton = {
-                if (editing.amount != null) {
-                    TextButton(onClick = onRemove) { Text(stringResource(R.string.budget_remove)) }
+            }
+        }
+        RoundIconButton(onClick = onNext, enabled = uiState.canGoNext) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.ledger_next))
+        }
+    }
+}
+
+/** Gradient card: the gauge with "Số tiền bạn có thể chi", then total, spent and days left. */
+@Composable
+private fun BudgetHero(overview: BudgetOverview, modifier: Modifier = Modifier) {
+    val colors = FundMateTheme.colors
+    val gradient = Brush.linearGradient(listOf(colors.heroGradientStart, colors.heroGradientEnd))
+    val over = overview.level == BudgetLevel.OVER
+    CompositionLocalProvider(LocalContentColor provides colors.onHero) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(HeroShape)
+                .background(gradient)
+                .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)
+                .testTag(BudgetTestTags.HERO),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BudgetGauge(
+                progress = overview.progress,
+                over = over,
+                description = stringResource(R.string.budget_gauge_cd, ringPercent(overview.progress))
+            ) {
+                if (over) {
+                    Text(
+                        stringResource(R.string.budget_over_total),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.clip(PillShape).background(GaugeOverColor).padding(horizontal = 10.dp)
+                    )
                 } else {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) }
+                    Text(
+                        stringResource(R.string.budget_can_spend),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+                MoneyText(
+                    overview.canSpend,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.onHero
+                )
+                val dailySafe = overview.pace.dailySafe
+                if (dailySafe != null && overview.todayFraction != null) {
+                    Text(
+                        stringResource(R.string.budget_daily_safe, VndFormatter.format(dailySafe)),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TABULAR_NUMBERS)
+                    )
                 }
             }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeroStat(VndFormatter.short(overview.total), stringResource(R.string.budget_total))
+                HeroStat(VndFormatter.short(overview.spent), stringResource(R.string.budget_spent_total))
+                HeroStat(
+                    pluralStringResource(R.plurals.budget_days, overview.daysLeft, overview.daysLeft),
+                    stringResource(R.string.budget_days_label)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.HeroStat(value: String, label: String) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(PillShape)
+            .background(LocalContentColor.current.copy(alpha = PILL_ALPHA))
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = TABULAR_NUMBERS
+            ),
+            maxLines = 1
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalContentColor.current.copy(alpha = LABEL_ALPHA),
+            maxLines = 2,
+            textAlign = TextAlign.Center
         )
     }
 }
 
+/** The overall limit first (when set), then each category limit, the largest share spent first. */
+@Composable
+private fun BudgetRows(
+    overview: BudgetOverview,
+    onClick: (String) -> Unit,
+    onLongClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lines = buildList {
+        overview.overall?.let {
+            add(BudgetLine(Budget.ALL_EXPENSES_ID, null, it.limit, it.spent, it.progress, it.level))
+        }
+        overview.rows.forEach {
+            add(
+                BudgetLine(it.budget.category.id, it.budget.category, it.budget.amount, it.spent, it.progress, it.level)
+            )
+        }
+    }
+    GroupedCard(modifier.fillMaxWidth()) {
+        lines.forEachIndexed { index, line ->
+            if (index >
+                0
+            ) {
+                HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+            }
+            BudgetLineRow(
+                line = line,
+                todayFraction = overview.todayFraction,
+                showTodayLabel = index == 0,
+                onClick = { onClick(line.id) },
+                onLongClick = { onLongClick(line.id) }
+            )
+        }
+    }
+}
+
+/** One row of the list; [category] null is "Tất cả khoản chi". */
+private data class BudgetLine(
+    val id: String,
+    val category: Category?,
+    val limit: Long,
+    val spent: Long,
+    val progress: Float,
+    val level: BudgetLevel
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BudgetLineRow(
+    line: BudgetLine,
+    todayFraction: Float?,
+    showTodayLabel: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val label = line.category?.let { categoryLabel(it) } ?: stringResource(R.string.budget_all)
+    val over = line.level == BudgetLevel.OVER
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.budget_action_edit),
+                onLongClick = onLongClick,
+                onClick = onClick
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag(BudgetTestTags.row(line.id)),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (line.category != null) {
+            CategoryAvatar(line.category)
+        } else {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.Layers,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val numbers = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR_NUMBERS)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(
+                    VndFormatter.format(line.limit),
+                    style = numbers.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val small = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMBERS)
+                Text(
+                    stringResource(R.string.budget_spent, VndFormatter.format(line.spent)),
+                    style = small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (over) {
+                    Text(
+                        stringResource(R.string.budget_over_short, VndFormatter.format(line.spent - line.limit)),
+                        style = small.copy(fontWeight = FontWeight.SemiBold),
+                        color = FundMateTheme.colors.expense
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.budget_remaining, VndFormatter.format(line.limit - line.spent)),
+                        style = small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            BudgetBar(
+                progress = line.progress,
+                level = line.level,
+                todayFraction = todayFraction,
+                showTodayLabel = showTodayLabel,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+/** Long press on a row: "Sửa" or "Xoá". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BudgetRowActionsSheet(onEdit: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp).testTag(BudgetTestTags.ACTIONS)) {
+            listOf(
+                Triple(Icons.Outlined.Edit, R.string.budget_action_edit, onEdit),
+                Triple(Icons.Outlined.Delete, R.string.budget_action_delete, onDelete)
+            ).forEach { (icon, label, action) ->
+                TextButton(
+                    onClick = action,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                ) {
+                    Icon(icon, contentDescription = null)
+                    Text(
+                        stringResource(label),
+                        modifier = Modifier.weight(1f).padding(start = 16.dp),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            }
+        }
+    }
+}
+
 object BudgetTestTags {
+    const val HERO = "budget_hero"
+    const val CREATE = "budget_create"
+    const val EMPTY = "budget_empty"
+    const val ACTIONS = "budget_actions"
+    const val EDITOR = "budget_editor"
+    const val SAVE = "budget_save"
     fun row(categoryId: String) = "budget_row_$categoryId"
+    fun choice(id: String) = "budget_choice_$id"
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun BudgetScreenPreview() {
-    val rows = Category.defaults.take(3).mapIndexed { i, c -> BudgetRowState(c, if (i == 0) 3_000_000 else null) }
+    val month = YearMonth.of(2026, 12)
+    val today = LocalDate.of(2026, 12, 20)
+    val budgets = MonthBudgets(null, listOf(Budget(Category.FOOD, 5_000_000), Budget(Category.GROUP_FUND, 1_000_000)))
+    val summary = MonthSummary.from(
+        listOf(
+            Transaction("a", TransactionType.EXPENSE, 3_100_000, Category.FOOD, "", today, 1),
+            Transaction("b", TransactionType.EXPENSE, 1_200_000, Category.GROUP_FUND, "", today, 2)
+        )
+    )
     FundMateTheme(dynamicColor = false) {
-        BudgetScreen(BudgetUiState(rows), {}, {}, {}, {}, {}, {})
+        BudgetScreen(BudgetUiState(month, today, BudgetOverview.of(budgets, summary, month, today), canGoNext = true))
     }
 }

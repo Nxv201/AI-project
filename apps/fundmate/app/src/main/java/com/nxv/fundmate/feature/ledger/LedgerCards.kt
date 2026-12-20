@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -65,6 +66,7 @@ import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.categoryVisual
 import com.nxv.fundmate.core.designsystem.percentages
 import com.nxv.fundmate.core.model.BudgetLevel
+import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.CategoryTotal
 import com.nxv.fundmate.core.model.Transaction
@@ -73,22 +75,50 @@ import com.nxv.fundmate.core.model.Transfer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** "Ngân sách" card: title and "Xem tất cả" inside, then each budget as name, "spent / limit", a bar and a warning. */
+/**
+ * "Ngân sách" card: title and "Xem tất cả", then "Có thể chi X · còn N ngày", the month's total bar with the
+ * "Hôm nay" marker, and the limits closest to (or furthest over) their amount.
+ */
 @Composable
-internal fun BudgetsCard(budgets: List<BudgetStatus>, onSeeAll: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BudgetsCard(overview: BudgetOverview, onSeeAll: () -> Unit, modifier: Modifier = Modifier) {
     GroupedCard(modifier) {
         Column(
             Modifier.padding(horizontal = CardPadding, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardTitle(stringResource(R.string.budget_card_title), Modifier.weight(1f))
                 TextButton(onClick = onSeeAll) { Text(stringResource(R.string.section_see_all)) }
             }
-            budgets.forEach { BudgetRow(it) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.budget_card_can_spend, VndFormatter.format(overview.canSpend)),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = TABULAR_NUMBERS
+                    ),
+                    color = if (overview.level == BudgetLevel.OVER) {
+                        FundMateTheme.colors.expense
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                if (overview.todayFraction != null) {
+                    Text(
+                        pluralStringResource(R.plurals.budget_card_days, overview.daysLeft, overview.daysLeft),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            BudgetBar(overview.progress, overview.level, todayFraction = overview.todayFraction)
+            overview.rows.take(CARD_ROWS).forEach { BudgetRow(it) }
         }
     }
 }
+
+private const val CARD_ROWS = 2
 
 /** Bold title inside a card, e.g. "Ngân sách" or "Chi theo danh mục". */
 @Composable
@@ -102,39 +132,24 @@ private fun CardTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun BudgetRow(status: BudgetStatus) {
-    val colors = FundMateTheme.colors
-    val warning = when (status.level) {
-        BudgetLevel.OK -> null
-        BudgetLevel.OVER -> stringResource(R.string.budget_over, VndFormatter.format(status.overBy))
-    }
-    Column(
+    val over = status.level == BudgetLevel.OVER
+    Row(
         modifier = Modifier.fillMaxWidth().testTag(LedgerTestTags.BUDGET),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                categoryLabel(status.budget.category),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                stringResource(
-                    R.string.budget_spent_of,
-                    VndFormatter.format(status.spent),
-                    VndFormatter.format(status.budget.amount)
-                ),
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        BudgetBar(status)
-        if (warning != null) {
-            Text(
-                warning,
-                color = colors.expense,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
-            )
-        }
+        Text(categoryLabel(status.budget.category), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (over) {
+                stringResource(R.string.budget_over, VndFormatter.format(status.overBy))
+            } else {
+                stringResource(R.string.budget_remaining, VndFormatter.format(status.remaining))
+            },
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFeatureSettings = TABULAR_NUMBERS,
+                fontWeight = if (over) FontWeight.SemiBold else null
+            ),
+            color = if (over) FundMateTheme.colors.expense else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

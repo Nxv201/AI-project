@@ -1,6 +1,6 @@
 package com.nxv.fundmate.feature.ledger
 
-import com.nxv.fundmate.core.model.BudgetStatus
+import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.Transfer
@@ -17,8 +17,8 @@ sealed interface LedgerUiState {
         val items: List<Transaction>,
         /** False on the current month: the ledger does not go into the future. */
         val canGoNext: Boolean = false,
-        /** Every budget with this month's spending, including categories with nothing spent. */
-        val budgets: List<BudgetStatus> = emptyList(),
+        /** The month's budgets at a glance; null when there is no limit or the list is narrowed to a wallet. */
+        val budget: BudgetOverview? = null,
         /** "Tổng các ví": what the wallets that count in the total hold now. */
         val walletsTotal: Long = 0,
         /** The month's transfers between wallets, newest first. Not part of [summary]. */

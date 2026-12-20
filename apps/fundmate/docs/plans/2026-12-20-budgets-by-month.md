@@ -33,6 +33,6 @@ sửa hạn mức áp dụng từ tháng đang xem trở đi; **ngày bắt đ�
 
 ## Nhiệm vụ
 - [x] T1. Dữ liệu: Room v11, `BudgetEntry`, `MonthBudgets`, repository theo tháng, `BudgetOverview`/`BudgetPace`/`BudgetPeriod`, sao lưu v8, bỏ mức 80%. Check: `BudgetOverviewTest`, `BudgetStatusTest`, `OfflineFirstLedgerRepositoryTest`, `BackupRepositoryTest`, `MigrationTest`.
-- [ ] T2. Màn Ngân sách mới: chọn tháng, thẻ gradient với đồng hồ "Số tiền bạn có thể chi", 3 chỉ số, dòng danh mục có vạch Hôm nay, trạng thái vượt và trống; thẻ Ngân sách ở Sổ dùng cùng số liệu.
-- [ ] T3. Tạo / sửa ngân sách trong bảng đáy: lưới danh mục (đã đặt thì mờ), "Tất cả khoản chi", gợi ý trung bình 3 tháng, áp dụng từ tháng này / tháng sau, nhấn giữ Sửa / Xoá có Hoàn tác.
+- [x] T2. Màn Ngân sách mới: chọn tháng, thẻ gradient với đồng hồ "Số tiền bạn có thể chi", 3 chỉ số, dòng danh mục có vạch Hôm nay, trạng thái vượt và trống; thẻ Ngân sách ở Sổ dùng cùng số liệu.
+- [x] T3. Tạo / sửa ngân sách trong bảng đáy: lưới danh mục (đã đặt thì mờ), "Tất cả khoản chi", gợi ý trung bình 3 tháng, áp dụng từ tháng này / tháng sau, nhấn giữ Sửa / Xoá có Hoàn tác.
 - [ ] T4. Màn Chi tiết ngân sách: 4 chỉ số, biểu đồ chi lũy kế so với nhịp đều, giao dịch của danh mục trong tháng; versionName 1.2.0.

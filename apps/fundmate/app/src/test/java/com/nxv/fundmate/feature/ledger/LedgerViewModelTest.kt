@@ -137,7 +137,7 @@ class LedgerViewModelTest {
         repository.setBudget(Category.FOOD, 1_000_000)
         repository.set(tx("nov", TransactionType.EXPENSE, 950_000, date = LocalDate.of(2026, 11, 30)))
         viewModel().uiState.test {
-            val budget = (awaitItem() as LedgerUiState.Success).budgets.single()
+            val budget = (awaitItem() as LedgerUiState.Success).budget!!.rows.single()
             assertEquals(Category.FOOD, budget.budget.category)
             assertEquals(0L, budget.spent)
             assertEquals(BudgetLevel.OK, budget.level)
@@ -148,7 +148,7 @@ class LedgerViewModelTest {
         repository.setBudget(Category.FOOD, 1_000_000)
         repository.set(tx("a", TransactionType.EXPENSE, 1_000_001))
         viewModel().uiState.test {
-            val budget = (awaitItem() as LedgerUiState.Success).budgets.single()
+            val budget = (awaitItem() as LedgerUiState.Success).budget!!.rows.single()
             assertEquals(BudgetLevel.OVER, budget.level)
             assertEquals(1L, budget.overBy)
         }
@@ -197,7 +197,7 @@ class LedgerViewModelTest {
             assertEquals(2, all.items.size)
             assertEquals(listOf(Wallet.DEFAULT_ID, "bank"), all.filterWallets.map { it.id })
             assertEquals("Ngân hàng", all.walletNames["bank"])
-            assertEquals(1, all.budgets.size)
+            assertEquals(1, all.budget?.rows?.size)
 
             vm.onWalletFilter("bank")
             val bank = awaitItem() as LedgerUiState.Success
@@ -205,7 +205,7 @@ class LedgerViewModelTest {
             assertEquals(listOf("salary"), bank.items.map { it.id })
             assertEquals(10_000_000L, bank.summary.income)
             assertEquals(0L, bank.summary.expense)
-            assertTrue(bank.budgets.isEmpty())
+            assertNull(bank.budget)
         }
         // The filter is kept in saved state, so it survives process death.
         assertEquals("bank", handle.get<String>("walletFilter"))
