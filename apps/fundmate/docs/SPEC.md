@@ -80,6 +80,9 @@ AC31-AC38 trong `docs/plans/2026-12-20-budgets-by-month.md`. Ngân sách theo v�
 thông báo đẩy để đợt sau. Bấm một dòng để mở màn Chi tiết: nên chi mỗi ngày, đã chi mỗi ngày, dự kiến cuối tháng, biểu đồ
 chi cộng dồn và các khoản chi trong tháng. Phát hành ở bản 1.2.0.
 
+Phần nâng cao (ngày bắt đầu tháng tuỳ chỉnh, theo ví, cộng dồn, thông báo, chu kỳ): `docs/plans/2026-12-20-budgets-advanced.md`,
+tiêu chí từ AC39.
+
 ## Nguồn tiền (ví), giống Money Lover
 
 Thiết kế người dùng duyệt ngày 18/12/2026. Mỗi giao dịch cá nhân thuộc đúng một ví (Tiền mặt, Ngân hàng, Ví điện tử, Khác).

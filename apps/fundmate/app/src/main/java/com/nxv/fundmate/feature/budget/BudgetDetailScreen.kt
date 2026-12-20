@@ -282,9 +282,9 @@ private fun ChartCard(detail: BudgetDetail, modifier: Modifier) {
             Row {
                 val axis = MaterialTheme.typography.labelSmall
                 val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
-                Text(stringResource(R.string.budget_chart_start), style = axis, color = axisColor)
+                Text(detail.period.start.format(RangeFormatter), style = axis, color = axisColor)
                 Text(
-                    stringResource(R.string.budget_chart_end, detail.period.days),
+                    detail.period.end.format(RangeFormatter),
                     style = axis,
                     color = axisColor,
                     textAlign = TextAlign.End,

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Layers
@@ -95,6 +96,7 @@ import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.feature.ledger.categoryLabel
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 
 private val ScreenPadding = 20.dp
 private val HeroShape = RoundedCornerShape(HeroCardCorner)
@@ -102,6 +104,7 @@ private val PillShape = RoundedCornerShape(16.dp)
 private val ContentMaxWidth = 640.dp
 private const val PILL_ALPHA = 0.16f
 private const val LABEL_ALPHA = 0.92f
+internal val RangeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d/M")
 
 @Composable
 fun BudgetRoute(
@@ -135,7 +138,8 @@ fun BudgetRoute(
             onCreate = viewModel::onCreate,
             onEdit = viewModel::onEdit,
             onRemove = viewModel::onRemove,
-            onOpen = { onOpenDetail(it, uiState.month) }
+            onOpen = { onOpenDetail(it, uiState.month) },
+            onStartDayChange = viewModel::onStartDayChange
         ),
         editorActions = BudgetEditorActions(
             onSelect = viewModel::onSelect,
@@ -160,7 +164,8 @@ data class BudgetActions(
     val onCreate: () -> Unit = {},
     val onEdit: (String) -> Unit = {},
     val onRemove: (String) -> Unit = {},
-    val onOpen: (String) -> Unit = {}
+    val onOpen: (String) -> Unit = {},
+    val onStartDayChange: (Int) -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -173,6 +178,7 @@ fun BudgetScreen(
     editorActions: BudgetEditorActions = BudgetEditorActions()
 ) {
     var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var showStartDay by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -183,6 +189,13 @@ fun BudgetScreen(
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.add_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        showStartDay = true
+                    }, modifier = Modifier.testTag(BudgetTestTags.SETTINGS)) {
+                        Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.budget_settings))
                     }
                 }
             )
@@ -206,6 +219,16 @@ fun BudgetScreen(
         )
     }
     uiState.editor?.let { BudgetEditorSheet(it, uiState.month, editorActions) }
+    if (showStartDay) {
+        BudgetStartDayDialog(
+            current = uiState.startDay,
+            onConfirm = {
+                showStartDay = false
+                actions.onStartDayChange(it)
+            },
+            onDismiss = { showStartDay = false }
+        )
+    }
 }
 
 @Composable
@@ -275,7 +298,19 @@ private fun MonthSwitcher(uiState: BudgetUiState, onPrevious: () -> Unit, onNext
                 stringResource(R.string.ledger_title, uiState.month.monthValue, uiState.month.year),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
             )
-            if (uiState.month > YearMonth.from(uiState.today)) {
+            val period = uiState.overview?.period
+            if (uiState.startDay != 1 && period != null) {
+                Text(
+                    stringResource(
+                        R.string.budget_period_range,
+                        period.start.format(RangeFormatter),
+                        period.end.format(RangeFormatter)
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (period != null && period.start > uiState.today) {
                 Text(
                     stringResource(R.string.budget_planned),
                     style = MaterialTheme.typography.labelMedium,
@@ -540,6 +575,9 @@ object BudgetTestTags {
     const val ACTIONS = "budget_actions"
     const val EDITOR = "budget_editor"
     const val SAVE = "budget_save"
+    const val SETTINGS = "budget_settings"
+    const val START_DAY = "budget_start_day"
+    fun startDay(day: Int) = "budget_start_day_$day"
     fun row(categoryId: String) = "budget_row_$categoryId"
     fun choice(id: String) = "budget_choice_$id"
 }

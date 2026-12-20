@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.FakeWalletRepository
@@ -30,6 +31,7 @@ class LedgerViewModelTest {
 
     private val repository = FakeLedgerRepository()
     private val wallets = FakeWalletRepository()
+    private val budgetSettings = FakeBudgetSettings()
     private val today = LocalDate.of(2026, 12, 17)
 
     private fun tx(id: String, type: TransactionType, amount: Long, date: LocalDate = today, linked: Boolean = false) =
@@ -45,7 +47,7 @@ class LedgerViewModelTest {
         )
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        LedgerViewModel(handle, repository, wallets, FakeTimeProvider(today))
+        LedgerViewModel(handle, repository, wallets, budgetSettings, FakeTimeProvider(today))
 
     @Test fun emptyLedger_isSuccessWithZeroSummary() = runTest {
         viewModel().uiState.test {
@@ -176,6 +178,23 @@ class LedgerViewModelTest {
             vm.onUndoDeleteTransfer()
             assertEquals(1, (awaitItem() as LedgerUiState.Success).transfers.size)
             assertNull(vm.lastDeletedTransfer.value)
+        }
+    }
+
+    /** AC40: the ledger's budget card follows the budget month that today is in. */
+    @Test fun ac40_budgetCardUsesTheBudgetStartDay() = runTest {
+        budgetSettings.setStartDay(20)
+        repository.setBudget(Category.FOOD, 1_000_000)
+        repository.set(
+            Transaction("nov", TransactionType.EXPENSE, 300_000, Category.FOOD, "", LocalDate.of(2026, 11, 25), 1),
+            Transaction("dec", TransactionType.EXPENSE, 100_000, Category.FOOD, "", today, 2)
+        )
+
+        viewModel().uiState.test {
+            val card = (awaitItem() as LedgerUiState.Success).budget!!
+            assertEquals(400_000L, card.spent)
+            assertEquals(3, card.daysLeft)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

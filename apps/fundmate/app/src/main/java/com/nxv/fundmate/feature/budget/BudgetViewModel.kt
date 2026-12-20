@@ -7,10 +7,12 @@ import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetOverview
+import com.nxv.fundmate.core.model.BudgetPeriod
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.preferences.BudgetSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
@@ -53,7 +55,9 @@ data class BudgetUiState(
     val canGoNext: Boolean = false,
     /** Past months are read-only: a change from a past month would rewrite the months after it. */
     val canEdit: Boolean = true,
-    val editor: BudgetEditorState? = null
+    val editor: BudgetEditorState? = null,
+    /** The day budget months start on (1 = calendar months). */
+    val startDay: Int = 1
 )
 
 /** A limit removed with "Xoá", kept for the "Hoàn tác" snackbar. */
@@ -69,12 +73,14 @@ data class RemovedBudget(val categoryId: String, val category: Category?, val am
 class BudgetViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
+    private val budgetSettings: BudgetSettings,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
     private val today: LocalDate = timeProvider.today()
-    private val currentMonth: YearMonth = YearMonth.from(today)
-    private val month = savedStateHandle.getStateFlow(KEY_MONTH, currentMonth.toString())
+
+    /** The month picked with ‹ ›; null is the budget month today is in. */
+    private val pickedMonth = savedStateHandle.getStateFlow<String?>(KEY_MONTH, null)
 
     private val draft = combine(
         savedStateHandle.getStateFlow(KEY_OPEN, false),
@@ -90,38 +96,51 @@ class BudgetViewModel @Inject constructor(
         ::Pair
     )
 
-    val uiState: StateFlow<BudgetUiState> = month.map(YearMonth::parse)
-        .flatMapLatest { month ->
+    val uiState: StateFlow<BudgetUiState> = combine(pickedMonth, budgetSettings.startDay, ::Pair)
+        .flatMapLatest { (picked, startDay) ->
+            val current = BudgetPeriod.budgetMonthOf(today, startDay)
+            val month = picked?.let(YearMonth::parse) ?: current
+            val period = BudgetPeriod.month(month, startDay)
             val data = combine(
                 repository.observeCategories(),
                 repository.observeBudgets(month),
-                repository.observeMonth(month),
-                averages(month)
+                repository.observeBetween(period.start, period.end),
+                averages(month, startDay)
             ) { categories, budgets, items, averages ->
                 Data(categories, budgets, MonthSummary.from(items), averages)
             }
             combine(data, draft, errors) { d, draft, (categoryError, amountError) ->
-                val overview = BudgetOverview.of(d.budgets, d.summary, month, today)
-                val canEdit = month >= currentMonth
+                val canEdit = month >= current
+                val canPickNext = month < current.plusMonths(MONTHS_AHEAD)
                 BudgetUiState(
                     month = month,
                     today = today,
-                    overview = overview,
-                    canGoNext = month < currentMonth.plusMonths(MONTHS_AHEAD),
+                    overview = BudgetOverview.of(d.budgets, d.summary, month, today, startDay),
+                    canGoNext = canPickNext,
                     canEdit = canEdit,
-                    editor = editorState(d, draft, month, categoryError, amountError).takeIf { draft.open && canEdit }
+                    editor = editorState(d, draft, canPickNext, categoryError, amountError)
+                        .takeIf { draft.open && canEdit },
+                    startDay = startDay
                 )
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, BudgetUiState(currentMonth, today))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, BudgetUiState(YearMonth.from(today), today))
 
     private val _lastRemoved = MutableStateFlow<RemovedBudget?>(null)
     val lastRemoved: StateFlow<RemovedBudget?> = _lastRemoved.asStateFlow()
 
-    fun onPreviousMonth() = setMonth(YearMonth.parse(month.value).minusMonths(1))
+    fun onPreviousMonth() = setMonth(uiState.value.month.minusMonths(1))
 
     fun onNextMonth() {
-        if (uiState.value.canGoNext) setMonth(YearMonth.parse(month.value).plusMonths(1))
+        if (uiState.value.canGoNext) setMonth(uiState.value.month.plusMonths(1))
+    }
+
+    /** Budget months start on [day] from now on; the screen goes back to the month today is in. */
+    fun onStartDayChange(day: Int) {
+        if (day !in 1..BudgetPeriod.MAX_START_DAY) return
+        onDismiss()
+        savedStateHandle[KEY_MONTH] = null
+        viewModelScope.launch { budgetSettings.setStartDay(day) }
     }
 
     fun onCreate() = openEditor(editingId = null, selectedId = null, amount = null)
@@ -164,7 +183,7 @@ class BudgetViewModel @Inject constructor(
         savedStateHandle[KEY_CATEGORY_ERROR] = selected == null
         savedStateHandle[KEY_AMOUNT_ERROR] = amount <= 0
         if (selected == null || amount <= 0) return
-        val from = YearMonth.parse(month.value).let { if (editor.fromNextMonth) it.plusMonths(1) else it }
+        val from = uiState.value.month.let { if (editor.fromNextMonth) it.plusMonths(1) else it }
         viewModelScope.launch {
             repository.setBudget(selected, amount, from)
             onDismiss()
@@ -223,7 +242,7 @@ class BudgetViewModel @Inject constructor(
     private fun editorState(
         data: Data,
         draft: Draft,
-        month: YearMonth,
+        canPickNext: Boolean,
         categoryError: Boolean,
         amountError: Boolean
     ): BudgetEditorState {
@@ -237,7 +256,6 @@ class BudgetViewModel @Inject constructor(
         } else {
             all
         }
-        val canPickNext = month < currentMonth.plusMonths(MONTHS_AHEAD)
         return BudgetEditorState(
             editingId = draft.editingId,
             choices = choices,
@@ -252,11 +270,14 @@ class BudgetViewModel @Inject constructor(
     }
 
     /**
-     * Average monthly spending over the three months before [month], per category id and for
+     * Average monthly spending over the three budget months before [month], per category id and for
      * [Budget.ALL_EXPENSES_ID], rounded down to a thousand đồng.
      */
-    private fun averages(month: YearMonth) = combine(
-        (1..SUGGESTION_MONTHS).map { repository.observeMonth(month.minusMonths(it.toLong())) }
+    private fun averages(month: YearMonth, startDay: Int) = combine(
+        (1..SUGGESTION_MONTHS).map {
+            val period = BudgetPeriod.month(month.minusMonths(it.toLong()), startDay)
+            repository.observeBetween(period.start, period.end)
+        }
     ) { months ->
         val summaries = months.map { MonthSummary.from(it.toList()) }
         val byCategory = summaries.flatMap { it.expenseByCategory }

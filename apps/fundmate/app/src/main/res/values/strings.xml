@@ -293,6 +293,11 @@
     <string name="budget_action_delete">Xoá</string>
     <string name="budget_removed">Đã bỏ ngân sách %1$s</string>
     <string name="budget_action_open">Xem chi tiết</string>
+    <string name="budget_settings">Ngày bắt đầu tháng ngân sách</string>
+    <string name="budget_start_day_title">Tháng ngân sách bắt đầu từ ngày</string>
+    <string name="budget_start_day_message">Chọn ngày nhận lương chẳng hạn. Ngày 5 thì tháng 12 tính từ 5/12 đến hết 4/1.</string>
+    <string name="budget_start_day_cd">Ngày %1$d</string>
+    <string name="budget_period_range">%1$s – %2$s</string>
     <string name="budget_detail_left">Còn lại</string>
     <string name="budget_detail_over">Đã vượt</string>
     <string name="budget_detail_of">Đã chi %1$s / %2$s</string>
@@ -307,8 +312,6 @@
     <string name="budget_chart_even">Chi đều tới hạn mức</string>
     <string name="budget_chart_projected">Dự kiến</string>
     <string name="budget_chart_cd">Biểu đồ chi tiêu cộng dồn: đã chi %1$s, hạn mức %2$s</string>
-    <string name="budget_chart_start">Ngày 1</string>
-    <string name="budget_chart_end">Ngày %1$d</string>
     <string name="budget_detail_items">Khoản chi trong tháng</string>
     <string name="budget_detail_no_items">Chưa có khoản chi nào trong tháng này.</string>
     <string name="add_done">Xong</string>
