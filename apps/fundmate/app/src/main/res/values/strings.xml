@@ -299,6 +299,9 @@
     <string name="budget_start_day_cd">Ngày %1$d</string>
     <string name="budget_period_range">%1$s – %2$s</string>
     <string name="budget_all_wallets">Tất cả ví</string>
+    <string name="budget_rollover">Cộng dồn phần dư sang tháng sau</string>
+    <string name="budget_rollover_note">Tiền chưa chi hết cuối tháng sẽ cộng vào hạn mức tháng sau.</string>
+    <string name="budget_carried">+%1$s dư tháng trước</string>
     <string name="budget_detail_left">Còn lại</string>
     <string name="budget_detail_over">Đã vượt</string>
     <string name="budget_detail_of">Đã chi %1$s / %2$s</string>

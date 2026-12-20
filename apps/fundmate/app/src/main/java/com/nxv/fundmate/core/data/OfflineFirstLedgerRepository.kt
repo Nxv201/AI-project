@@ -8,7 +8,9 @@ import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetCarry
 import com.nxv.fundmate.core.model.BudgetEntry
+import com.nxv.fundmate.core.model.BudgetPeriod
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
@@ -116,17 +118,26 @@ class OfflineFirstLedgerRepository @Inject constructor(
         categoryDao.deleteMovingTransactions(category.id, Category.otherFor(category.type).id, timeProvider.nowMillis())
     }
 
-    override fun observeBudgets(month: YearMonth, walletId: String?): Flow<MonthBudgets> =
-        combine(observeCategories(), budgetDao.observeAll()) { categories, rows ->
-            val entries = rows.map { BudgetEntry(it.categoryId, it.fromMonth, it.amount, it.walletId) }
-            val limits = BudgetEntry.limitsIn(entries, month, walletId)
-            MonthBudgets(
-                overall = limits[Budget.ALL_EXPENSES_ID],
-                categories = categories.mapNotNull { category -> limits[category.id]?.let { Budget(category, it) } }
-            )
+    override fun observeBudgets(month: YearMonth, walletId: String?, startDay: Int): Flow<MonthBudgets> {
+        val from = BudgetPeriod.month(month.minusMonths(BudgetCarry.MAX_MONTHS.toLong()), startDay).start
+        val to = BudgetPeriod.month(month.minusMonths(1), startDay).end
+        return combine(observeCategories(), budgetDao.observeAll(), observeBetween(from, to)) {
+                categories,
+                rows,
+                history
+            ->
+            val entries = rows.map { BudgetEntry(it.categoryId, it.fromMonth, it.amount, it.walletId, it.rollover) }
+            BudgetCarry.monthBudgets(entries, categories, month, walletId, startDay, history)
         }
+    }
 
-    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth, walletId: String?) {
+    override suspend fun setBudget(
+        categoryId: String,
+        amount: Long,
+        from: YearMonth,
+        walletId: String?,
+        rollover: Boolean
+    ) {
         require(amount > 0) { "Budget must be positive" }
         if (walletId != null) requireNotNull(walletDao.getById(walletId)) { "Unknown wallet $walletId" }
         if (categoryId != Budget.ALL_EXPENSES_ID) {
@@ -134,7 +145,8 @@ class OfflineFirstLedgerRepository @Inject constructor(
             require(category != null) { "Unknown category" }
             require(category.type == TransactionType.EXPENSE) { "Budgets are for expense categories" }
         }
-        val entity = BudgetEntity.of(categoryId, BudgetEntry.key(from), amount, timeProvider.nowMillis(), walletId)
+        val entity =
+            BudgetEntity.of(categoryId, BudgetEntry.key(from), amount, timeProvider.nowMillis(), walletId, rollover)
         budgetDao.replaceFrom(entity)
     }
 

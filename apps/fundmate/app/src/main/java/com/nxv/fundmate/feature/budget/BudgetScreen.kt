@@ -147,6 +147,7 @@ fun BudgetRoute(
             onAmountChange = viewModel::onAmountChange,
             onUseSuggestion = viewModel::onUseSuggestion,
             onFromNextMonthChange = viewModel::onFromNextMonthChange,
+            onRolloverChange = viewModel::onRolloverChange,
             onSave = viewModel::onSave,
             onRemove = viewModel::onRemove,
             onDismiss = viewModel::onDismiss
@@ -429,11 +430,21 @@ private fun BudgetRows(
 ) {
     val lines = buildList {
         overview.overall?.let {
-            add(BudgetLine(Budget.ALL_EXPENSES_ID, null, it.limit, it.spent, it.progress, it.level))
+            val id = Budget.ALL_EXPENSES_ID
+            add(BudgetLine(id, null, it.limit, it.spent, it.progress, it.level, overview.carried[id] ?: 0L))
         }
         overview.rows.forEach {
+            val id = it.budget.category.id
             add(
-                BudgetLine(it.budget.category.id, it.budget.category, it.budget.amount, it.spent, it.progress, it.level)
+                BudgetLine(
+                    id,
+                    it.budget.category,
+                    it.budget.amount,
+                    it.spent,
+                    it.progress,
+                    it.level,
+                    overview.carried[id] ?: 0L
+                )
             )
         }
     }
@@ -460,7 +471,9 @@ private data class BudgetLine(
     val limit: Long,
     val spent: Long,
     val progress: Float,
-    val level: BudgetLevel
+    val level: BudgetLevel,
+    /** Part of [limit] carried over from the month before. */
+    val carried: Long = 0
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -487,21 +500,7 @@ private fun BudgetLineRow(
             .testTag(BudgetTestTags.row(line.id)),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (line.category != null) {
-            CategoryAvatar(line.category)
-        } else {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Outlined.Layers,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
+        BudgetIcon(line.category, size = 40.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val numbers = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR_NUMBERS)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -509,6 +508,15 @@ private fun BudgetLineRow(
                 Text(
                     VndFormatter.format(line.limit),
                     style = numbers.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+            if (line.carried > 0) {
+                Text(
+                    stringResource(R.string.budget_carried, VndFormatter.format(line.carried)),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_NUMBERS),
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -582,6 +590,7 @@ object BudgetTestTags {
     const val SAVE = "budget_save"
     const val SETTINGS = "budget_settings"
     const val WALLETS = "budget_wallets"
+    const val ROLLOVER = "budget_rollover"
     fun wallet(id: String?) = "budget_wallet_${id ?: "all"}"
     const val START_DAY = "budget_start_day"
     fun startDay(day: Int) = "budget_start_day_$day"

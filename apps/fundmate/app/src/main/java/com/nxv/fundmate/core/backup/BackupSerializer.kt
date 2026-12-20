@@ -58,13 +58,13 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
  * `creditLimit`, `statementDay` and `dueDay` to credit card wallets (left out for other wallets). Version 8
  * adds `fromMonth` (yyyyMM, 0 = every month) to budgets, allows amount 0 (limit ended) and the overall
  * limit `ALL_EXPENSES`; older budgets apply to every month. Version 9 adds an optional `walletId` to budgets
- * (left out for limits on every wallet).
+ * (left out for limits on every wallet). Version 10 adds `rollover` to budgets (false when missing).
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 9
+    const val FORMAT_VERSION = 10
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
@@ -205,6 +205,7 @@ object BackupSerializer {
 
     private fun BudgetEntity.toJson() = JSONObject()
         .put("categoryId", categoryId).put("fromMonth", fromMonth).put("amount", amount).put("updatedAt", updatedAt)
+        .put("rollover", rollover)
         .also { json -> walletId?.let { json.put("walletId", it) } }
 
     /** Before version 8 a budget had no month (it applied to every month) and could not be 0. */
@@ -213,7 +214,8 @@ object BackupSerializer {
         val amount = getLong("amount").also { require(if (withMonths) it >= 0 else it > 0) { "budget amount" } }
         val fromMonth = if (withMonths) getInt("fromMonth").also { require(it >= 0) { "fromMonth < 0" } } else 0
         val walletId = if (has("walletId")) nullableString("walletId") else null
-        return BudgetEntity.of(getString("categoryId"), fromMonth, amount, getLong("updatedAt"), walletId)
+        val rollover = optBoolean("rollover", false)
+        return BudgetEntity.of(getString("categoryId"), fromMonth, amount, getLong("updatedAt"), walletId, rollover)
     }
 
     private fun DebtEntity.toJson() = JSONObject()

@@ -2,6 +2,7 @@ package com.nxv.fundmate.testing
 
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetCarry
 import com.nxv.fundmate.core.model.BudgetEntry
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
@@ -96,21 +97,23 @@ class FakeLedgerRepository : LedgerRepository {
         custom.update { list -> list.filterNot { it.id == category.id } }
     }
 
-    override fun observeBudgets(month: YearMonth, walletId: String?): Flow<MonthBudgets> =
-        combine(observeCategories(), budgets) { categories, entries ->
-            val limits = BudgetEntry.limitsIn(entries, month, walletId)
-            MonthBudgets(
-                overall = limits[Budget.ALL_EXPENSES_ID],
-                categories = categories.mapNotNull { c -> limits[c.id]?.let { Budget(c, it) } }
-            )
+    override fun observeBudgets(month: YearMonth, walletId: String?, startDay: Int): Flow<MonthBudgets> =
+        combine(observeCategories(), budgets, items) { categories, entries, history ->
+            BudgetCarry.monthBudgets(entries, categories, month, walletId, startDay, history)
         }
 
-    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth, walletId: String?) {
+    override suspend fun setBudget(
+        categoryId: String,
+        amount: Long,
+        from: YearMonth,
+        walletId: String?,
+        rollover: Boolean
+    ) {
         require(amount > 0)
         val key = BudgetEntry.key(from)
         budgets.update { list ->
             list.filterNot { it.matches(categoryId, walletId) && it.fromMonth >= key } +
-                BudgetEntry(categoryId, key, amount, walletId)
+                BudgetEntry(categoryId, key, amount, walletId, rollover)
         }
     }
 

@@ -323,4 +323,19 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate12To13_budgetsDoNotCarryOver() {
+        helper.createDatabase(dbName, 12).use { db ->
+            db.execSQL(
+                "INSERT INTO budgets (id, categoryId, fromMonth, amount, updatedAt) VALUES ('FOOD@0', 'FOOD', 0, 9, 5)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 13, true).use { db ->
+            db.query("SELECT rollover FROM budgets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 }

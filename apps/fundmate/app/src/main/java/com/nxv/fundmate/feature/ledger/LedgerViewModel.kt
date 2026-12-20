@@ -103,7 +103,7 @@ class LedgerViewModel @Inject constructor(
         val budgetMonth = if (month == currentMonth) BudgetPeriod.budgetMonthOf(today, startDay) else month
         val period = BudgetPeriod.month(budgetMonth, startDay)
         combine(
-            repository.observeBudgets(budgetMonth, walletId),
+            repository.observeBudgets(budgetMonth, walletId, startDay),
             repository.observeBetween(period.start, period.end)
         ) { budgets, all ->
             val items = if (walletId == null) all else all.filter { it.walletId == walletId }

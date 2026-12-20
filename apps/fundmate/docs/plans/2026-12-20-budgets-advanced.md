@@ -12,6 +12,9 @@ Nối tiếp `2026-12-20-budgets-by-month.md` (bản 1.2.0). Người dùng duy�
   các hạn mức cũ và tính mọi ví. Room v12 thêm cột `walletId` (null = mọi ví), sao lưu bản 9. Chọn ví bằng hàng chip trên màn
   Ngân sách, chỉ hiện khi có từ 2 ví đang dùng. Lọc Sổ theo ví thì thẻ Ngân sách hiện hạn mức của ví đó. Xoá ví thì xoá luôn
   hạn mức của ví; ví lưu trữ thì ẩn khỏi hàng chip.
+- Cộng dồn phần dư: công tắc trong bảng Tạo/Sửa, lưu trên từng hạn mức (Room v13 cột `rollover`, sao lưu bản 10). Hạn mức tháng
+  = hạn mức đặt + phần còn lại của tháng trước (đã gồm phần nó được cộng), chỉ cộng tiền còn dư, không trừ phần chi lố, nhìn lại
+  tối đa 12 tháng. Dòng ngân sách và màn Chi tiết ghi "+X dư tháng trước"; bảng Sửa hiện hạn mức đặt, không gồm phần cộng dồn.
 - Không còn mức cảnh báo 80%: thông báo chỉ báo khi vượt hạn mức.
 - Thứ tự PR: ngày bắt đầu, theo ví, cộng dồn, thông báo, chu kỳ tuần/quý/năm + 1.3.0.
 
@@ -25,11 +28,13 @@ Nối tiếp `2026-12-20-budgets-by-month.md` (bản 1.2.0). Người dùng duy�
 - AC41: Given ví "Ngân hàng" có hạn mức "Ăn uống" 2.000.000đ, chi 500.000đ từ ví đó và 300.000đ tiền mặt, When chọn ví
   "Ngân hàng" trên màn Ngân sách, Then đã chi 500.000đ; "Tất cả ví" không có hạn mức đó.
   Test: `BudgetViewModelTest.ac41_*`, `OfflineFirstLedgerRepositoryTest.ac41_*`.
+- AC42: Given "Ăn uống" 1.000.000đ có cộng dồn từ tháng 11, tháng 11 chi 700.000đ, When mở Ngân sách tháng 12, Then hạn mức
+  1.300.000đ và "+300.000đ dư tháng trước". Test: `BudgetCarryTest.ac42_*`.
 
 ## Việc
 
 - [x] B1. Ngày bắt đầu tháng ngân sách: cài đặt, màn Ngân sách, Chi tiết, thẻ ở Sổ, gợi ý TB 3 tháng theo tháng ngân sách.
 - [x] B2. Ngân sách theo ví.
-- [ ] B3. Cộng dồn phần dư sang tháng sau.
+- [x] B3. Cộng dồn phần dư sang tháng sau.
 - [ ] B4. Thông báo khi vượt hạn mức.
 - [ ] B5. Chu kỳ tuần / quý / năm; versionName 1.3.0.
