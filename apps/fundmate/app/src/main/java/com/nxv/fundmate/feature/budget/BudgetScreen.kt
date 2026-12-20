@@ -104,7 +104,11 @@ private const val PILL_ALPHA = 0.16f
 private const val LABEL_ALPHA = 0.92f
 
 @Composable
-fun BudgetRoute(onBack: () -> Unit, viewModel: BudgetViewModel = hiltViewModel()) {
+fun BudgetRoute(
+    onBack: () -> Unit,
+    onOpenDetail: (categoryId: String, month: YearMonth) -> Unit = { _, _ -> },
+    viewModel: BudgetViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastRemoved by viewModel.lastRemoved.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -130,7 +134,8 @@ fun BudgetRoute(onBack: () -> Unit, viewModel: BudgetViewModel = hiltViewModel()
             onNextMonth = viewModel::onNextMonth,
             onCreate = viewModel::onCreate,
             onEdit = viewModel::onEdit,
-            onRemove = viewModel::onRemove
+            onRemove = viewModel::onRemove,
+            onOpen = { onOpenDetail(it, uiState.month) }
         ),
         editorActions = BudgetEditorActions(
             onSelect = viewModel::onSelect,
@@ -144,14 +149,18 @@ fun BudgetRoute(onBack: () -> Unit, viewModel: BudgetViewModel = hiltViewModel()
     )
 }
 
-/** What the screen can ask for. [onEdit] and [onRemove] take a category id or [Budget.ALL_EXPENSES_ID]. */
+/**
+ * What the screen can ask for. [onEdit], [onRemove] and [onOpen] (the detail screen) take a category id or
+ * [Budget.ALL_EXPENSES_ID].
+ */
 data class BudgetActions(
     val onBack: () -> Unit = {},
     val onPreviousMonth: () -> Unit = {},
     val onNextMonth: () -> Unit = {},
     val onCreate: () -> Unit = {},
     val onEdit: (String) -> Unit = {},
-    val onRemove: (String) -> Unit = {}
+    val onRemove: (String) -> Unit = {},
+    val onOpen: (String) -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -245,7 +254,7 @@ private fun BudgetContent(
             item(key = "rows") {
                 BudgetRows(
                     overview = overview,
-                    onClick = { if (uiState.canEdit) actions.onEdit(it) },
+                    onClick = actions.onOpen,
                     onLongClick = { if (uiState.canEdit) onLongClick(it) },
                     modifier = Modifier.widthIn(max = ContentMaxWidth)
                 )
@@ -390,9 +399,7 @@ private fun BudgetRows(
     }
     GroupedCard(modifier.fillMaxWidth()) {
         lines.forEachIndexed { index, line ->
-            if (index >
-                0
-            ) {
+            if (index > 0) {
                 HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             }
             BudgetLineRow(
@@ -431,7 +438,8 @@ private fun BudgetLineRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClickLabel = stringResource(R.string.budget_action_edit),
+                onClickLabel = stringResource(R.string.budget_action_open),
+                onLongClickLabel = stringResource(R.string.ledger_more),
                 onLongClick = onLongClick,
                 onClick = onClick
             )

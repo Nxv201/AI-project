@@ -27,6 +27,10 @@ data class EditTransactionRoute(val transactionId: String)
 @Serializable
 data object BudgetsRoute
 
+// BudgetDetailViewModel reads `categoryId` (a category id or "ALL_EXPENSES") and `month` ("2026-12").
+@Serializable
+data class BudgetDetailRoute(val categoryId: String, val month: String)
+
 // WalletsViewModel reads `adjustWalletId`: when set, the screen opens on "Điều chỉnh số dư" for that wallet.
 @Serializable
 data class WalletsRoute(val adjustWalletId: String? = null)

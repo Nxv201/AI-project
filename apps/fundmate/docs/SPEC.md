@@ -77,7 +77,8 @@ FundMate làm thêm phần quỹ nhóm ở trên; phần cá nhân đi theo các
 Thiết kế người dùng duyệt ngày 20/12/2026. Hạn mức có tháng bắt đầu (sửa từ một tháng không đổi các tháng trước), có hạn mức
 "Tất cả khoản chi", màn Ngân sách có "Số tiền bạn có thể chi", số ngày còn lại và vạch "Hôm nay". Kế hoạch, công thức và tiêu chí
 AC31-AC38 trong `docs/plans/2026-12-20-budgets-by-month.md`. Ngân sách theo ví, ngày bắt đầu tháng tuỳ chỉnh, cộng dồn phần dư và
-thông báo đẩy để đợt sau.
+thông báo đẩy để đợt sau. Bấm một dòng để mở màn Chi tiết: nên chi mỗi ngày, đã chi mỗi ngày, dự kiến cuối tháng, biểu đồ
+chi cộng dồn và các khoản chi trong tháng. Phát hành ở bản 1.2.0.
 
 ## Nguồn tiền (ví), giống Money Lover
 
