@@ -6,6 +6,7 @@ import com.nxv.fundmate.core.model.BudgetCarry
 import com.nxv.fundmate.core.model.BudgetEntry
 import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -84,10 +85,18 @@ class FakeLedgerRepository : LedgerRepository {
 
     override fun observeCategories(): Flow<List<Category>> = custom.map { Category.defaults + it }
 
-    override suspend fun addCategory(type: TransactionType, name: String): Category {
-        val category = Category("cat${nextId++}", type, name.trim())
+    override suspend fun addCategory(type: TransactionType, name: String, icon: CategoryIcon?): Category {
+        val category = Category("cat${nextId++}", type, name.trim(), icon)
         custom.update { it + category }
         return category
+    }
+
+    override suspend fun updateCategory(category: Category, name: String, icon: CategoryIcon?): Category {
+        require(category.customName != null)
+        val updated = category.copy(customName = name.trim(), icon = icon)
+        custom.update { list -> list.map { if (it.id == category.id) updated else it } }
+        items.update { list -> list.map { if (it.category.id == category.id) it.copy(category = updated) else it } }
+        return updated
     }
 
     override suspend fun deleteCategory(category: Category) {

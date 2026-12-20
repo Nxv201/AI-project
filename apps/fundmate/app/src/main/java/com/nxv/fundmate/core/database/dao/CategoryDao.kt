@@ -19,6 +19,10 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CategoryEntity)
 
+    /** Returns the number of rows changed: 0 when [id] is not a category the user added. */
+    @Query("UPDATE categories SET name = :name, icon = :icon WHERE id = :id")
+    suspend fun update(id: String, name: String, icon: String?): Int
+
     @Query("UPDATE transactions SET category = :toId, updatedAt = :now WHERE category = :fromId")
     suspend fun moveTransactions(fromId: String, toId: String, now: Long)
 

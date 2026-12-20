@@ -41,7 +41,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -62,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -89,6 +87,7 @@ import com.nxv.fundmate.core.designsystem.TABULAR_NUMBERS
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.TransactionType
 import java.time.LocalDate
 
@@ -109,6 +108,7 @@ fun AddTransactionRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: AddT
         onAmountChange = viewModel::onAmountChange,
         onCategoryChange = viewModel::onCategoryChange,
         onAddCategory = viewModel::onAddCategory,
+        onUpdateCategory = viewModel::onUpdateCategory,
         onDeleteCategory = viewModel::onDeleteCategory,
         onNoteChange = viewModel::onNoteChange,
         onDateChange = viewModel::onDateChange,
@@ -129,11 +129,13 @@ fun AddTransactionScreen(
     onDateChange: (LocalDate) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddCategory: (String) -> Unit = {},
+    onAddCategory: (String, CategoryIcon?) -> Unit = { _, _ -> },
     onWalletChange: (String) -> Unit = {},
-    onDeleteCategory: (Category) -> Unit = {}
+    onDeleteCategory: (Category) -> Unit = {},
+    onUpdateCategory: (Category, String, CategoryIcon?) -> Unit = { _, _, _ -> }
 ) {
     var showAddCategory by rememberSaveable { mutableStateOf(false) }
+    var editingCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNote by rememberSaveable { mutableStateOf(false) }
     // The sum typed on the keypad; null until the first key, so an entry being edited shows its saved amount.
@@ -163,7 +165,7 @@ fun AddTransactionScreen(
         ) {
             TypeSwitch(uiState.type, accent, onTypeChange)
             AmountDisplay(shownExpression, uiState.showAmountError, accent)
-            CategoryGrid(uiState, accent, onCategoryChange, onDeleteCategory = { deletingCategoryId = it.id })
+            CategoryGrid(uiState, accent, onCategoryChange, onEditCategory = { editingCategoryId = it.id })
             DetailChips(
                 uiState = uiState,
                 onDateChange = onDateChange,
@@ -174,17 +176,19 @@ fun AddTransactionScreen(
         }
     }
 
-    if (showAddCategory) {
-        val taken = uiState.categories.map { categoryLabel(it).lowercase() }.toSet()
-        AddCategoryDialog(
-            taken = taken,
-            onDismiss = { showAddCategory = false },
-            onConfirm = { name ->
-                onAddCategory(name)
-                showAddCategory = false
-            }
-        )
-    }
+    CategoryDialogs(
+        categories = uiState.categories,
+        accent = accent,
+        adding = showAddCategory,
+        editingId = editingCategoryId,
+        onClose = {
+            showAddCategory = false
+            editingCategoryId = null
+        },
+        onAdd = onAddCategory,
+        onUpdate = onUpdateCategory,
+        onRequestDelete = { deletingCategoryId = it.id }
+    )
     uiState.categories.firstOrNull { it.id == deletingCategoryId }?.let { category ->
         DeleteCategoryDialog(
             name = categoryLabel(category),
@@ -233,39 +237,6 @@ private fun DeleteCategoryDialog(name: String, movesTo: String, onDismiss: () ->
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.ledger_delete), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) } }
-    )
-}
-
-/** Asks for a new category name; [taken] holds the lower-case labels already in use. */
-@Composable
-private fun AddCategoryDialog(taken: Set<String>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val trimmed = name.trim()
-    val duplicate = trimmed.lowercase() in taken
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.category_add_title)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(Category.MAX_NAME_LENGTH) },
-                label = { Text(stringResource(R.string.category_name)) },
-                singleLine = true,
-                isError = duplicate,
-                supportingText = if (duplicate) {
-                    { Text(stringResource(R.string.category_duplicate)) }
-                } else {
-                    null
-                },
-                modifier = Modifier.testTag(LedgerTestTags.CATEGORY_NAME)
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(trimmed) }, enabled = trimmed.isNotEmpty() && !duplicate) {
-                Text(stringResource(R.string.add_save))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) } }

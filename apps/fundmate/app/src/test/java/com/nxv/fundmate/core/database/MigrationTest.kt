@@ -354,4 +354,18 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate14To15_addedCategoriesKeepDefaultIcon() {
+        helper.createDatabase(dbName, 14).use { db ->
+            db.execSQL("INSERT INTO categories (id, type, name, createdAt) VALUES ('c1', 'EXPENSE', 'Cầu lông', 1)")
+        }
+
+        helper.runMigrationsAndValidate(dbName, 15, true).use { db ->
+            db.query("SELECT name, icon FROM categories").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("Cầu lông", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+        }
+    }
 }

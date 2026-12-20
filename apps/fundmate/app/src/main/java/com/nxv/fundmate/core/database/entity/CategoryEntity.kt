@@ -10,5 +10,7 @@ data class CategoryEntity(
     /** [com.nxv.fundmate.core.model.TransactionType] name. */
     val type: String,
     val name: String,
-    val createdAt: Long
+    val createdAt: Long,
+    /** [com.nxv.fundmate.core.model.CategoryIcon] name; null = the default label icon (rows from before v15). */
+    val icon: String? = null
 )

@@ -3,6 +3,7 @@ package com.nxv.fundmate.core.data
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -39,7 +40,13 @@ interface LedgerRepository {
      * Adds a category. [name] is trimmed, must be 1..[Category.MAX_NAME_LENGTH] characters and
      * not already used (ignoring case) by another added category of the same [type].
      */
-    suspend fun addCategory(type: TransactionType, name: String): Category
+    suspend fun addCategory(type: TransactionType, name: String, icon: CategoryIcon? = null): Category
+
+    /**
+     * Renames a category the user added and sets its [icon]. [name] follows the rules of [addCategory]; the
+     * category's own current name does not count as taken. Built-in categories cannot be changed.
+     */
+    suspend fun updateCategory(category: Category, name: String, icon: CategoryIcon?): Category
 
     /**
      * Deletes a category the user added. Its entries move to the built-in "Khác" of the same

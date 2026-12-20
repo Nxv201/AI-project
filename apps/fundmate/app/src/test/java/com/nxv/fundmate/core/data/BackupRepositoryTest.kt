@@ -11,6 +11,7 @@ import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetPeriodKind
 import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.MemberRole
@@ -440,5 +441,31 @@ class BackupRepositoryTest {
         val old = newApp()
         old.backup.import(v10.toString())
         assertTrue(old.ledger.observeBudgets(week, null, 1).first().isEmpty)
+    }
+
+    /** AC47: icons of added categories survive a backup; older files and unknown icons read as no icon. */
+    @Test fun ac47_categoryIcons_roundTrip_andOldFilesStillImport() = runTest {
+        val source = newApp()
+        val badminton = source.ledger.addCategory(TransactionType.EXPENSE, "Cầu lông", CategoryIcon.BADMINTON)
+        val coffee = source.ledger.addCategory(TransactionType.EXPENSE, "Cà phê")
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+        val icons = target.ledger.observeCategories().first().associate { it.id to it.icon }
+        assertEquals(CategoryIcon.BADMINTON, icons[badminton.id])
+        assertEquals(null, icons[coffee.id])
+
+        val v11 = JSONObject(source.backup.export()).put("formatVersion", 11)
+        val categories = v11.getJSONArray("categories")
+        for (i in 0 until categories.length()) categories.getJSONObject(i).remove("icon")
+        val old = newApp()
+        old.backup.import(v11.toString())
+        assertTrue(old.ledger.observeCategories().first().all { it.icon == null })
+
+        val newer = JSONObject(source.backup.export())
+        newer.getJSONArray("categories").getJSONObject(0).put("icon", "ROCKET_FROM_THE_FUTURE")
+        val fromNewer = newApp()
+        fromNewer.backup.import(newer.toString())
+        assertTrue(fromNewer.ledger.observeCategories().first().all { it.icon == null })
     }
 }
