@@ -15,7 +15,10 @@ Nối tiếp `2026-12-20-budgets-by-month.md` (bản 1.2.0). Người dùng duy�
 - Cộng dồn phần dư: công tắc trong bảng Tạo/Sửa, lưu trên từng hạn mức (Room v13 cột `rollover`, sao lưu bản 10). Hạn mức tháng
   = hạn mức đặt + phần còn lại của tháng trước (đã gồm phần nó được cộng), chỉ cộng tiền còn dư, không trừ phần chi lố, nhìn lại
   tối đa 12 tháng. Dòng ngân sách và màn Chi tiết ghi "+X dư tháng trước"; bảng Sửa hiện hạn mức đặt, không gồm phần cộng dồn.
-- Không còn mức cảnh báo 80%: thông báo chỉ báo khi vượt hạn mức.
+- Không còn mức cảnh báo 80%: thông báo chỉ báo khi vượt hạn mức. Kiểm tra ngay lúc lưu khoản chi (Thêm/Sửa, Sao chép sang
+  ngày khác), không cần chạy nền: so các hạn mức đang vượt trước và sau khi lưu, báo những cái mới vượt. Chỉ tháng ngân sách
+  hiện tại, cả "Tất cả ví" lẫn ví của khoản chi. Bật/tắt trong hộp Cài đặt ngân sách (mặc định bật, lưu DataStore). Android 13+
+  cần quyền thông báo: màn Ngân sách hiện thẻ "Cho phép" khi đã có hạn mức mà chưa có quyền.
 - Thứ tự PR: ngày bắt đầu, theo ví, cộng dồn, thông báo, chu kỳ tuần/quý/năm + 1.3.0.
 
 ## Tiêu chí
@@ -30,11 +33,13 @@ Nối tiếp `2026-12-20-budgets-by-month.md` (bản 1.2.0). Người dùng duy�
   Test: `BudgetViewModelTest.ac41_*`, `OfflineFirstLedgerRepositoryTest.ac41_*`.
 - AC42: Given "Ăn uống" 1.000.000đ có cộng dồn từ tháng 11, tháng 11 chi 700.000đ, When mở Ngân sách tháng 12, Then hạn mức
   1.300.000đ và "+300.000đ dư tháng trước". Test: `BudgetCarryTest.ac42_*`.
+- AC43: Given "Ăn uống" 100.000đ, đã chi 80.000đ, When lưu khoản chi 50.000đ hôm nay, Then có một thông báo "Vượt ngân sách
+  Ăn uống: Đã chi 130.000đ / 100.000đ"; khoản chi sau đó không báo lại. Test: `AddTransactionViewModelTest.ac43_*`.
 
 ## Việc
 
 - [x] B1. Ngày bắt đầu tháng ngân sách: cài đặt, màn Ngân sách, Chi tiết, thẻ ở Sổ, gợi ý TB 3 tháng theo tháng ngân sách.
 - [x] B2. Ngân sách theo ví.
 - [x] B3. Cộng dồn phần dư sang tháng sau.
-- [ ] B4. Thông báo khi vượt hạn mức.
+- [x] B4. Thông báo khi vượt hạn mức.
 - [ ] B5. Chu kỳ tuần / quý / năm; versionName 1.3.0.

@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.ledger
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.BudgetLevel
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthSummary
@@ -11,6 +12,7 @@ import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.EARLY_MONTH
+import com.nxv.fundmate.testing.FakeBudgetNotifier
 import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
@@ -47,8 +49,14 @@ class LedgerViewModelTest {
             sourceContributionId = if (linked) "c-$id" else null
         )
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        LedgerViewModel(handle, repository, wallets, budgetSettings, FakeTimeProvider(today))
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = LedgerViewModel(
+        handle,
+        repository,
+        wallets,
+        budgetSettings,
+        BudgetAlerts(repository, wallets, budgetSettings, FakeBudgetNotifier(), FakeTimeProvider(today)),
+        FakeTimeProvider(today)
+    )
 
     @Test fun emptyLedger_isSuccessWithZeroSummary() = runTest {
         viewModel().uiState.test {

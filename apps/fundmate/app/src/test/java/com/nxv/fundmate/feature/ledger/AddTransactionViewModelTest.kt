@@ -1,16 +1,20 @@
 package com.nxv.fundmate.feature.ledger
 
 import androidx.lifecycle.SavedStateHandle
+import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.testing.FakeBudgetNotifier
+import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
+import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -26,8 +30,16 @@ class AddTransactionViewModelTest {
     private val wallets = FakeWalletRepository()
     private val today = LocalDate.of(2026, 12, 17)
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        AddTransactionViewModel(handle, repository, wallets, FakeTimeProvider(today))
+    private val settings = FakeBudgetSettings()
+    private val notifier = FakeBudgetNotifier()
+
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = AddTransactionViewModel(
+        handle,
+        repository,
+        wallets,
+        BudgetAlerts(repository, wallets, settings, notifier, FakeTimeProvider(today)),
+        FakeTimeProvider(today)
+    )
 
     @Test fun defaults() {
         val state = viewModel().uiState.value
@@ -205,5 +217,48 @@ class AddTransactionViewModelTest {
 
         assertTrue(vm.uiState.value.saved)
         assertTrue(repository.updated.isEmpty())
+    }
+
+    /** AC43: saving an expense that takes a limit over sends one alert; later entries stay quiet. */
+    @Test fun ac43_expenseGoingOverTheLimit_notifiesOnce() = runTest {
+        repository.setBudget(Category.FOOD, 100_000)
+        repository.set(Transaction("a", TransactionType.EXPENSE, 80_000, Category.FOOD, "", today, 1))
+
+        viewModel().apply {
+            onAmountChange("50000")
+            onSave()
+        }
+        assertEquals(1, notifier.sent.size)
+        with(notifier.sent.single()) {
+            assertEquals(Category.FOOD.id, categoryId)
+            assertEquals(100_000L, limit)
+            assertEquals(130_000L, spent)
+        }
+
+        viewModel().apply {
+            onAmountChange("10000")
+            onSave()
+        }
+        assertEquals(1, notifier.sent.size)
+    }
+
+    @Test fun alertsOff_orIncome_sendNothing() = runTest {
+        repository.setBudget(Category.FOOD, 100_000)
+        settings.setAlertsEnabled(false)
+        viewModel().apply {
+            onAmountChange("500000")
+            onSave()
+        }
+        assertTrue(notifier.sent.isEmpty())
+    }
+
+    @Test fun entryInAnEarlierMonth_staysQuiet() = runTest {
+        repository.setBudget(Category.FOOD, 100_000)
+        viewModel().apply {
+            onAmountChange("500000")
+            onDateChange(today.minusMonths(1))
+            onSave()
+        }
+        assertTrue(notifier.sent.isEmpty())
     }
 }

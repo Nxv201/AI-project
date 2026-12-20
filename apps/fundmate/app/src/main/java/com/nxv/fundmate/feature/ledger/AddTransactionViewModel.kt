@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
+import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -29,6 +30,7 @@ class AddTransactionViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
     private val walletRepository: WalletRepository,
+    private val budgetAlerts: BudgetAlerts,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -107,7 +109,10 @@ class AddTransactionViewModel @Inject constructor(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val input = NewTransaction(state.type, state.amount, state.category, state.note, state.date, walletId)
-            if (editingId == null) repository.add(input) else repository.update(editingId, input)
+            val save: suspend () -> Unit = {
+                if (editingId == null) repository.add(input) else repository.update(editingId, input)
+            }
+            if (input.type == TransactionType.EXPENSE) budgetAlerts.watch(input.date, walletId, save) else save()
             _uiState.update { it.copy(isSaving = false, saved = true) }
         }
     }

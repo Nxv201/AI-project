@@ -1,5 +1,9 @@
 package com.nxv.fundmate.feature.budget
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -60,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -114,6 +119,11 @@ fun BudgetRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastRemoved by viewModel.lastRemoved.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var notificationsAllowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationsAllowed = it
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val removedLabel = lastRemoved?.let { removed ->
@@ -130,6 +140,7 @@ fun BudgetRoute(
     }
     BudgetScreen(
         uiState = uiState,
+        showNotificationPrompt = !notificationsAllowed && uiState.alertsEnabled && uiState.overview?.isEmpty == false,
         snackbarHostState = snackbarHostState,
         actions = BudgetActions(
             onBack = onBack,
@@ -140,7 +151,14 @@ fun BudgetRoute(
             onRemove = viewModel::onRemove,
             onOpen = { onOpenDetail(it, uiState.month, uiState.walletId) },
             onWalletChange = viewModel::onWalletChange,
-            onStartDayChange = viewModel::onStartDayChange
+            onStartDayChange = viewModel::onStartDayChange,
+            onAlertsChange = viewModel::onAlertsChange,
+            onAllowNotifications = {
+                // The prompt only shows from Android 13, where the permission exists.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         ),
         editorActions = BudgetEditorActions(
             onSelect = viewModel::onSelect,
@@ -168,6 +186,8 @@ data class BudgetActions(
     val onRemove: (String) -> Unit = {},
     val onOpen: (String) -> Unit = {},
     val onStartDayChange: (Int) -> Unit = {},
+    val onAlertsChange: (Boolean) -> Unit = {},
+    val onAllowNotifications: () -> Unit = {},
     val onWalletChange: (String?) -> Unit = {}
 )
 
@@ -176,6 +196,7 @@ data class BudgetActions(
 fun BudgetScreen(
     uiState: BudgetUiState,
     modifier: Modifier = Modifier,
+    showNotificationPrompt: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     actions: BudgetActions = BudgetActions(),
     editorActions: BudgetEditorActions = BudgetEditorActions()
@@ -204,7 +225,13 @@ fun BudgetScreen(
             )
         }
     ) { padding ->
-        BudgetContent(uiState, actions, onLongClick = { actionsFor = it }, modifier = Modifier.padding(padding))
+        BudgetContent(
+            uiState = uiState,
+            actions = actions,
+            showNotificationPrompt = showNotificationPrompt,
+            onLongClick = { actionsFor = it },
+            modifier = Modifier.padding(padding)
+        )
     }
 
     val target = actionsFor
@@ -223,11 +250,13 @@ fun BudgetScreen(
     }
     uiState.editor?.let { BudgetEditorSheet(it, uiState.month, editorActions) }
     if (showStartDay) {
-        BudgetStartDayDialog(
-            current = uiState.startDay,
-            onConfirm = {
+        BudgetSettingsDialog(
+            startDay = uiState.startDay,
+            alertsEnabled = uiState.alertsEnabled,
+            onConfirm = { day, alerts ->
                 showStartDay = false
-                actions.onStartDayChange(it)
+                if (day != uiState.startDay) actions.onStartDayChange(day)
+                if (alerts != uiState.alertsEnabled) actions.onAlertsChange(alerts)
             },
             onDismiss = { showStartDay = false }
         )
@@ -238,6 +267,7 @@ fun BudgetScreen(
 private fun BudgetContent(
     uiState: BudgetUiState,
     actions: BudgetActions,
+    showNotificationPrompt: Boolean,
     onLongClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -268,6 +298,11 @@ private fun BudgetContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+            }
+        }
+        if (showNotificationPrompt) {
+            item(key = "notifications") {
+                NotificationPrompt(actions.onAllowNotifications, Modifier.widthIn(max = ContentMaxWidth))
             }
         }
         if (overview != null && overview.isEmpty) {
@@ -593,6 +628,8 @@ object BudgetTestTags {
     const val ROLLOVER = "budget_rollover"
     fun wallet(id: String?) = "budget_wallet_${id ?: "all"}"
     const val START_DAY = "budget_start_day"
+    const val ALERTS = "budget_alerts"
+    const val NOTIFICATION_PROMPT = "budget_notification_prompt"
     fun startDay(day: Int) = "budget_start_day_$day"
     fun row(categoryId: String) = "budget_row_$categoryId"
     fun choice(id: String) = "budget_choice_$id"
