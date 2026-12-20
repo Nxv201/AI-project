@@ -105,10 +105,8 @@ private fun BudgetRow(status: BudgetStatus) {
     val colors = FundMateTheme.colors
     val warning = when (status.level) {
         BudgetLevel.OK -> null
-        BudgetLevel.NEAR -> stringResource(R.string.budget_near_long)
         BudgetLevel.OVER -> stringResource(R.string.budget_over, VndFormatter.format(status.overBy))
     }
-    val warningColor = if (status.level == BudgetLevel.OVER) colors.expense else colors.warningText
     Column(
         modifier = Modifier.fillMaxWidth().testTag(LedgerTestTags.BUDGET),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -133,7 +131,7 @@ private fun BudgetRow(status: BudgetStatus) {
         if (warning != null) {
             Text(
                 warning,
-                color = warningColor,
+                color = colors.expense,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
             )
         }

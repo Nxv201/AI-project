@@ -7,6 +7,7 @@ import com.nxv.fundmate.core.backup.BackupSerializer
 import com.nxv.fundmate.core.backup.InvalidBackupException
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
+import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
@@ -23,6 +24,8 @@ import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.observeBudgets
+import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -233,6 +236,36 @@ class BackupRepositoryTest {
         val json = JSONObject(newApp().apply { fill() }.backup.export())
         json.getJSONArray("budgets").getJSONObject(0).put("categoryId", "SALARY")
         newApp().backup.import(json.toString())
+    }
+
+    /** AC33: a budget from a file made before budgets had months applies to every month. */
+    @Test fun ac33_fileBeforeBudgetMonths_budgetsApplyToEveryMonth() = runTest {
+        val v7 = JSONObject(newApp().apply { fill() }.backup.export()).put("formatVersion", 7)
+        val budgets = v7.getJSONArray("budgets")
+        for (i in 0 until budgets.length()) budgets.getJSONObject(i).remove("fromMonth")
+        val target = newApp()
+
+        target.backup.import(v7.toString())
+
+        val food = Budget(Category.FOOD, 3_000_000)
+        assertTrue(food in target.ledger.observeBudgets(YearMonth.of(1990, 1)).first().categories)
+        assertTrue(food in target.ledger.observeBudgets(YearMonth.of(2026, 12)).first().categories)
+        assertEquals(0, BackupSerializer.decode(target.backup.export()).budgets.first().fromMonth)
+    }
+
+    @Test fun budgetMonthsAndOverallLimit_roundTrip() = runTest {
+        val source = newApp()
+        source.ledger.setBudget(Budget.ALL_EXPENSES_ID, 9_000_000, YearMonth.of(2026, 11))
+        source.ledger.setBudget(Category.FOOD.id, 1_000_000, YearMonth.of(2026, 11))
+        source.ledger.removeBudget(Category.FOOD.id, YearMonth.of(2026, 12))
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+
+        for (month in listOf(YearMonth.of(2026, 11), YearMonth.of(2026, 12))) {
+            assertEquals(source.ledger.observeBudgets(month).first(), target.ledger.observeBudgets(month).first())
+        }
+        assertTrue(target.ledger.observeBudgets(YearMonth.of(2026, 12)).first().categories.isEmpty())
     }
 
     @Test fun ac12_releaseTwoFile_restoresBudgetsWithoutDebts() = runTest {

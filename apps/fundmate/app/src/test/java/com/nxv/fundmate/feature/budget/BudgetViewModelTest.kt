@@ -4,7 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.testing.FakeLedgerRepository
+import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
+import com.nxv.fundmate.testing.observeBudgets
+import com.nxv.fundmate.testing.setBudget
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,13 +25,13 @@ class BudgetViewModelTest {
     private fun BudgetViewModel.food() = uiState.value.rows.first { it.category == Category.FOOD }
 
     @Test fun listsOnlyExpenseCategories() {
-        val vm = BudgetViewModel(SavedStateHandle(), repository)
+        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
         assertTrue(vm.uiState.value.rows.isNotEmpty())
         assertTrue(vm.uiState.value.rows.none { it.category == Category.SALARY })
     }
 
     @Test fun ac6_1_setThreeMillion_isSaved() = runTest {
-        val vm = BudgetViewModel(SavedStateHandle(), repository)
+        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
         vm.onEdit(vm.food())
         vm.onAmountChange("3.000.000")
         vm.onSave()
@@ -39,7 +42,7 @@ class BudgetViewModelTest {
     }
 
     @Test fun ac6_2_emptyOrZero_showsErrorAndSavesNothing() = runTest {
-        val vm = BudgetViewModel(SavedStateHandle(), repository)
+        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
         vm.onEdit(vm.food())
         vm.onSave()
         assertTrue(vm.uiState.value.showAmountError)
@@ -56,7 +59,7 @@ class BudgetViewModelTest {
 
     @Test fun ac6_3_removeBudget() = runTest {
         repository.setBudget(Category.FOOD, 3_000_000)
-        val vm = BudgetViewModel(SavedStateHandle(), repository)
+        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
         vm.onEdit(vm.food())
         assertEquals("3000000", vm.uiState.value.amountText)
 
@@ -68,11 +71,11 @@ class BudgetViewModelTest {
 
     @Test fun openDialogSurvivesProcessDeath() {
         val handle = SavedStateHandle()
-        BudgetViewModel(handle, repository).apply {
+        BudgetViewModel(handle, repository, FakeTimeProvider()).apply {
             onEdit(food())
             onAmountChange("150000")
         }
-        val restored = BudgetViewModel(handle, repository).uiState.value
+        val restored = BudgetViewModel(handle, repository, FakeTimeProvider()).uiState.value
         assertEquals(Category.FOOD, restored.editing?.category)
         assertEquals("150000", restored.amountText)
     }

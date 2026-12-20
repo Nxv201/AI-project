@@ -82,7 +82,7 @@
     <string name="ledger_more">Thêm tuỳ chọn</string>
     <string name="ledger_by_category">Chi theo danh mục</string>
     <string name="budget_title">Ngân sách</string>
-    <string name="budget_hint" formatted="false">Đặt hạn mức chi mỗi tháng cho từng danh mục. App cảnh báo khi chi từ 80% hạn mức.</string>
+    <string name="budget_hint" formatted="false">Đặt hạn mức chi mỗi tháng cho từng danh mục. App báo khi chi vượt hạn mức.</string>
     <string name="budget_none">Chưa đặt</string>
     <string name="budget_set">Đặt ngân sách</string>
     <string name="budget_dialog_title">Ngân sách: %1$s</string>
@@ -261,7 +261,6 @@
     <string name="keypad_delete">Xoá một chữ số</string>
     <string name="add_close">Đóng</string>
     <string name="chart_percent">%1$d%%</string>
-    <string name="budget_near_long">Gần vượt ngân sách</string>
     <string name="budget_card_title">Ngân sách</string>
     <string name="add_done">Xong</string>
     <string name="hero_total_balance">Tổng số dư</string>

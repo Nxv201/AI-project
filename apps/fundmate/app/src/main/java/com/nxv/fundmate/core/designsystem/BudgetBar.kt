@@ -27,7 +27,7 @@ private val BarHeight = 8.dp
 private const val SAMPLE_LIMIT = 1_000_000L
 private val SampleSpent = listOf(300_000L, 850_000L, 1_400_000L)
 
-/** Spending against a limit: green, amber from 80 % ([BudgetStatus.NEAR_PERCENT]), red once over. */
+/** Spending against a limit: green within it, red once over. */
 @Composable
 fun BudgetBar(status: BudgetStatus, modifier: Modifier = Modifier) {
     val color = budgetBarColor(status.level, FundMateTheme.colors, MaterialTheme.colorScheme.primary)

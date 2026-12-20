@@ -68,9 +68,16 @@ FundMate làm thêm phần quỹ nhóm ở trên; phần cá nhân đi theo các
 | Đợt | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Ghi, **sửa**, xoá giao dịch; danh mục có sẵn + **tự thêm**; tổng theo tháng (thu, chi, chênh lệch, **chi theo danh mục từ nhiều đến ít**, **chọn tháng**); **xuất/nhập sao lưu** gồm cả dữ liệu nhóm | Xong (PR #8) |
-| 2 | Ngân sách theo danh mục và cảnh báo ("gần vượt" từ 80%, "vượt ngân sách X") | Xong (PR #10) |
+| 2 | Ngân sách theo danh mục và cảnh báo ("vượt ngân sách X"; mức "gần vượt" 80% bỏ từ bản 1.2.0 theo yêu cầu ngày 20/12/2026) | Xong (PR #10) |
 | 3 | Theo dõi nợ và cho vay, gộp với số dư của "tôi" trong các quỹ nhóm (tab Nợ) | Xong (PR #11) |
 | 4 | Mục tiêu tiết kiệm (tab Tiết kiệm, gửi thêm / rút ra) | Xong (PR #12) |
+
+## Ngân sách theo tháng, giống Money Lover
+
+Thiết kế người dùng duyệt ngày 20/12/2026. Hạn mức có tháng bắt đầu (sửa từ một tháng không đổi các tháng trước), có hạn mức
+"Tất cả khoản chi", màn Ngân sách có "Số tiền bạn có thể chi", số ngày còn lại và vạch "Hôm nay". Kế hoạch, công thức và tiêu chí
+AC31-AC38 trong `docs/plans/2026-12-20-budgets-by-month.md`. Ngân sách theo ví, ngày bắt đầu tháng tuỳ chỉnh, cộng dồn phần dư và
+thông báo đẩy để đợt sau.
 
 ## Nguồn tiền (ví), giống Money Lover
 

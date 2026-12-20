@@ -64,7 +64,7 @@ class MigrationTest {
             ApplicationProvider.getApplicationContext(),
             FundMateDatabase::class.java,
             dbName
-        ).addMigrations(MIGRATION_7_8).allowMainThreadQueries().build()
+        ).addMigrations(MIGRATION_7_8, MIGRATION_10_11).allowMainThreadQueries().build()
         try {
             val rows = database.transactionDao().observeBetween(day, day).first()
             assertEquals(listOf("a"), rows.map { it.id })
@@ -240,7 +240,10 @@ class MigrationTest {
             ApplicationProvider.getApplicationContext(),
             FundMateDatabase::class.java,
             dbName
-        ).addMigrations(MIGRATION_7_8).addCallback(SEED_DEFAULT_WALLET).allowMainThreadQueries().build()
+        ).addMigrations(
+            MIGRATION_7_8,
+            MIGRATION_10_11
+        ).addCallback(SEED_DEFAULT_WALLET).allowMainThreadQueries().build()
         try {
             val sums = database.walletDao().observeSums().first()
             assertEquals(listOf(WalletSum(Wallet.DEFAULT_ID, -50_000)), sums)
@@ -282,6 +285,24 @@ class MigrationTest {
                 cursor.moveToFirst()
                 assertEquals(500_000L, cursor.getLong(0))
                 assertTrue(cursor.isNull(1) && cursor.isNull(2) && cursor.isNull(3))
+            }
+        }
+    }
+
+    /** AC31: limits set before 1.2.0 keep applying to every month. */
+    @Test fun migrate10To11_keepsBudgets_forEveryMonth() {
+        helper.createDatabase(dbName, 10).use { db ->
+            db.execSQL("INSERT INTO budgets (categoryId, amount, updatedAt) VALUES ('FOOD', 1000000, 5)")
+        }
+
+        helper.runMigrationsAndValidate(dbName, 11, true, MIGRATION_10_11).use { db ->
+            db.query("SELECT id, categoryId, fromMonth, amount, updatedAt FROM budgets").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("FOOD@0", cursor.getString(0))
+                assertEquals("FOOD", cursor.getString(1))
+                assertEquals(0, cursor.getInt(2))
+                assertEquals(1_000_000L, cursor.getLong(3))
+                assertEquals(5L, cursor.getLong(4))
             }
         }
     }

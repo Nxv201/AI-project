@@ -2,7 +2,9 @@ package com.nxv.fundmate.testing
 
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetEntry
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -16,7 +18,7 @@ import kotlinx.coroutines.flow.update
 class FakeLedgerRepository : LedgerRepository {
     private val items = MutableStateFlow<List<Transaction>>(emptyList())
     private val custom = MutableStateFlow<List<Category>>(emptyList())
-    private val budgets = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val budgets = MutableStateFlow<List<BudgetEntry>>(emptyList())
     private var nextId = 1
     val added = mutableListOf<NewTransaction>()
     val updated = mutableListOf<Pair<String, NewTransaction>>()
@@ -84,18 +86,33 @@ class FakeLedgerRepository : LedgerRepository {
         require(category.customName != null)
         val other = Category.otherFor(category.type)
         items.update { list -> list.map { if (it.category.id == category.id) it.copy(category = other) else it } }
-        budgets.update { it - category.id }
+        budgets.update { list -> list.filterNot { it.categoryId == category.id } }
         custom.update { list -> list.filterNot { it.id == category.id } }
     }
 
-    override fun observeBudgets(): Flow<List<Budget>> = combine(observeCategories(), budgets) { categories, limits ->
-        categories.mapNotNull { c -> limits[c.id]?.let { Budget(c, it) } }
-    }
+    override fun observeBudgets(month: YearMonth): Flow<MonthBudgets> =
+        combine(observeCategories(), budgets) { categories, entries ->
+            val limits = BudgetEntry.limitsIn(entries, month)
+            MonthBudgets(
+                overall = limits[Budget.ALL_EXPENSES_ID],
+                categories = categories.mapNotNull { c -> limits[c.id]?.let { Budget(c, it) } }
+            )
+        }
 
-    override suspend fun setBudget(category: Category, amount: Long) {
+    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth) {
         require(amount > 0)
-        budgets.update { it + (category.id to amount) }
+        val key = BudgetEntry.key(from)
+        budgets.update { list ->
+            list.filterNot { it.categoryId == categoryId && it.fromMonth >= key } + BudgetEntry(categoryId, key, amount)
+        }
     }
 
-    override suspend fun removeBudget(categoryId: String) = budgets.update { it - categoryId }
+    override suspend fun removeBudget(categoryId: String, from: YearMonth) {
+        val key = BudgetEntry.key(from)
+        budgets.update { list ->
+            val kept = list.filterNot { it.categoryId == categoryId && it.fromMonth >= key }
+            val before = kept.filter { it.categoryId == categoryId }.maxByOrNull { it.fromMonth }
+            if (before != null && before.amount > 0) kept + BudgetEntry(categoryId, key, 0) else kept
+        }
+    }
 }

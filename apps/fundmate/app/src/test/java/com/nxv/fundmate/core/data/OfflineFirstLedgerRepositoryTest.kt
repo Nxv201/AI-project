@@ -14,7 +14,10 @@ import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.testing.EARLY_MONTH
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.observeBudgets
+import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -28,6 +31,11 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OfflineFirstLedgerRepositoryTest {
+    private val oct = YearMonth.of(2026, 10)
+    private val nov = YearMonth.of(2026, 11)
+    private val dec = YearMonth.of(2026, 12)
+    private val jan = YearMonth.of(2027, 1)
+
     private lateinit var db: FundMateDatabase
     private lateinit var repository: OfflineFirstLedgerRepository
     private val today = LocalDate.of(2026, 12, 17)
@@ -153,7 +161,7 @@ class OfflineFirstLedgerRepositoryTest {
         repository.setBudget(Category.FOOD, 2_000_000)
         assertEquals(listOf(Budget(Category.FOOD, 2_000_000)), repository.observeBudgets().first())
 
-        repository.removeBudget(Category.FOOD.id)
+        repository.removeBudget(Category.FOOD.id, EARLY_MONTH)
         assertTrue(repository.observeBudgets().first().isEmpty())
     }
 
@@ -165,6 +173,63 @@ class OfflineFirstLedgerRepositoryTest {
     @Test(expected = IllegalArgumentException::class)
     fun budget_rejectsIncomeCategory() = runTest {
         repository.setBudget(Category.SALARY, 1_000)
+    }
+
+    /** AC32: a change from December on leaves November's limit as it was, and carries on into January. */
+    @Test fun ac32_budgetChangedFromAMonth_keepsEarlierMonths() = runTest {
+        repository.setBudget(Category.FOOD.id, 1_000_000, nov)
+        repository.setBudget(Category.FOOD.id, 1_500_000, dec)
+
+        assertEquals(listOf(Budget(Category.FOOD, 1_000_000)), repository.observeBudgets(nov).first().categories)
+        assertEquals(listOf(Budget(Category.FOOD, 1_500_000)), repository.observeBudgets(dec).first().categories)
+        assertEquals(listOf(Budget(Category.FOOD, 1_500_000)), repository.observeBudgets(jan).first().categories)
+        assertTrue(repository.observeBudgets(oct).first().isEmpty)
+    }
+
+    /** AC37: a limit set for next month leaves this month without one. */
+    @Test fun ac37_budgetFromNextMonth_leavesThisMonth() = runTest {
+        repository.setBudget(Category.FOOD.id, 2_000_000, jan)
+
+        assertTrue(repository.observeBudgets(dec).first().isEmpty)
+        assertEquals(2_000_000L, repository.observeBudgets(jan).first().categories.single().amount)
+    }
+
+    @Test fun budgetSetFromAMonth_dropsChangesAlreadySetForLaterMonths() = runTest {
+        repository.setBudget(Category.FOOD.id, 2_000_000, jan)
+        repository.setBudget(Category.FOOD.id, 1_000_000, dec)
+
+        assertEquals(1_000_000L, repository.observeBudgets(jan).first().categories.single().amount)
+    }
+
+    @Test fun budgetRemovedFromAMonth_keepsEarlierMonths() = runTest {
+        repository.setBudget(Category.FOOD.id, 1_000_000, nov)
+        repository.removeBudget(Category.FOOD.id, dec)
+
+        assertEquals(1_000_000L, repository.observeBudgets(nov).first().categories.single().amount)
+        assertTrue(repository.observeBudgets(dec).first().isEmpty)
+        assertTrue(repository.observeBudgets(jan).first().isEmpty)
+
+        // Set again later: it starts again from that month.
+        repository.setBudget(Category.FOOD.id, 800_000, jan)
+        assertTrue(repository.observeBudgets(dec).first().isEmpty)
+        assertEquals(800_000L, repository.observeBudgets(jan).first().categories.single().amount)
+    }
+
+    @Test fun overallBudget_isSeparateFromCategories() = runTest {
+        repository.setBudget(Budget.ALL_EXPENSES_ID, 10_000_000, dec)
+        repository.setBudget(Category.FOOD.id, 3_000_000, dec)
+
+        val month = repository.observeBudgets(dec).first()
+        assertEquals(10_000_000L, month.overall)
+        assertEquals(listOf(Budget(Category.FOOD, 3_000_000)), month.categories)
+
+        repository.removeBudget(Budget.ALL_EXPENSES_ID, dec)
+        assertEquals(null, repository.observeBudgets(dec).first().overall)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun budget_rejectsUnknownCategory() = runTest {
+        repository.setBudget("nope", 1_000, dec)
     }
 
     @Test fun deleteCategory_movesEntriesToOtherAndRemovesBudget() = runTest {
