@@ -319,4 +319,12 @@ class BudgetViewModelTest {
         assertEquals(1_400_000L, restored.categories.single().amount)
         assertTrue(Category.FOOD.id in restored.rollover)
     }
+
+    @Test fun alertsSwitch_isSavedInTheSettings() = runTest {
+        val vm = viewModel()
+        assertTrue(vm.uiState.value.alertsEnabled)
+        vm.onAlertsChange(false)
+        assertFalse(settings.alertsEnabled.value)
+        assertFalse(vm.uiState.value.alertsEnabled)
+    }
 }

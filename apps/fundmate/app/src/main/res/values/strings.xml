@@ -302,6 +302,13 @@
     <string name="budget_rollover">Cộng dồn phần dư sang tháng sau</string>
     <string name="budget_rollover_note">Tiền chưa chi hết cuối tháng sẽ cộng vào hạn mức tháng sau.</string>
     <string name="budget_carried">+%1$s dư tháng trước</string>
+    <string name="budget_alert_channel">Ngân sách</string>
+    <string name="budget_alert_title">Vượt ngân sách %1$s</string>
+    <string name="budget_alert_text">Đã chi %1$s / %2$s, vượt %3$s</string>
+    <string name="budget_alerts_setting">Báo khi vượt ngân sách</string>
+    <string name="budget_alerts_note">Thông báo ngay khi một khoản chi làm vượt hạn mức tháng này.</string>
+    <string name="budget_alerts_permission">Cho phép thông báo để biết ngay khi vượt ngân sách.</string>
+    <string name="budget_alerts_allow">Cho phép</string>
     <string name="budget_detail_left">Còn lại</string>
     <string name="budget_detail_over">Đã vượt</string>
     <string name="budget_detail_of">Đã chi %1$s / %2$s</string>

@@ -7,6 +7,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -31,5 +33,12 @@ class DataStoreBudgetSettingsTest {
     @Test(expected = IllegalArgumentException::class)
     fun dayAfterThe28thIsRefused() = runTest(UnconfinedTestDispatcher()) {
         settings().setStartDay(29)
+    }
+
+    @Test fun alertsAreOnByDefault_andCanBeTurnedOff() = runTest(UnconfinedTestDispatcher()) {
+        val settings = settings()
+        assertTrue(settings.alertsEnabled.first())
+        settings.setAlertsEnabled(false)
+        assertFalse(settings.alertsEnabled.first())
     }
 }

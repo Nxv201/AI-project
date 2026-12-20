@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,10 +41,19 @@ import com.nxv.fundmate.core.model.BudgetPeriod
 private const val DAYS_PER_ROW = 7
 private val Weeks: List<List<Int>> = List(BudgetPeriod.MAX_START_DAY) { it + 1 }.chunked(DAYS_PER_ROW)
 
-/** Picks the day budget months start on, 1..28, laid out like a calendar month. */
+/**
+ * Budget settings: the day budget months start on (1..28, laid out like a calendar month) and whether to
+ * notify when spending goes over a limit.
+ */
 @Composable
-fun BudgetStartDayDialog(current: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
-    var picked by rememberSaveable { mutableIntStateOf(current) }
+fun BudgetSettingsDialog(
+    startDay: Int,
+    alertsEnabled: Boolean,
+    onConfirm: (startDay: Int, alertsEnabled: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var picked by rememberSaveable { mutableIntStateOf(startDay) }
+    var alerts by rememberSaveable { mutableStateOf(alertsEnabled) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.budget_start_day_title)) },
@@ -60,15 +72,38 @@ fun BudgetStartDayDialog(current: Int, onConfirm: (Int) -> Unit, onDismiss: () -
                         }
                     }
                 }
+                AlertsSwitch(alerts, onChange = { alerts = it })
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(picked) }) { Text(stringResource(R.string.add_save)) }
+            TextButton(onClick = { onConfirm(picked, alerts) }) { Text(stringResource(R.string.add_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.add_cancel)) }
         }
     )
+}
+
+@Composable
+private fun AlertsSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag(BudgetTestTags.ALERTS),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.budget_alerts_setting), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.budget_alerts_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }
 
 @Composable

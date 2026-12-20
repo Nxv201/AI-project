@@ -2,6 +2,7 @@ package com.nxv.fundmate.core.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.nxv.fundmate.core.model.BudgetPeriod
@@ -15,6 +16,11 @@ interface BudgetSettings {
     val startDay: Flow<Int>
 
     suspend fun setStartDay(day: Int)
+
+    /** "Báo khi vượt ngân sách"; on by default. */
+    val alertsEnabled: Flow<Boolean>
+
+    suspend fun setAlertsEnabled(enabled: Boolean)
 }
 
 class DataStoreBudgetSettings @Inject constructor(private val store: DataStore<Preferences>) : BudgetSettings {
@@ -26,7 +32,14 @@ class DataStoreBudgetSettings @Inject constructor(private val store: DataStore<P
         store.edit { it[START_DAY] = day }
     }
 
+    override val alertsEnabled: Flow<Boolean> = store.data.map { it[ALERTS] ?: true }
+
+    override suspend fun setAlertsEnabled(enabled: Boolean) {
+        store.edit { it[ALERTS] = enabled }
+    }
+
     private companion object {
         val START_DAY = intPreferencesKey("budget_start_day")
+        val ALERTS = booleanPreferencesKey("budget_alerts")
     }
 }

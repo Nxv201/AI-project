@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
+import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.BudgetPeriod
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
+import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
@@ -38,6 +40,7 @@ class LedgerViewModel @Inject constructor(
     private val repository: LedgerRepository,
     private val walletRepository: WalletRepository,
     private val budgetSettings: BudgetSettings,
+    private val budgetAlerts: BudgetAlerts,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -173,7 +176,7 @@ class LedgerViewModel @Inject constructor(
             val archived = walletRepository.observeBalances().first()
                 .any { it.wallet.id == transaction.walletId && it.wallet.archived }
             val walletId = if (archived) walletRepository.defaultWalletId() else transaction.walletId
-            repository.add(
+            val copy =
                 NewTransaction(
                     transaction.type,
                     transaction.amount,
@@ -182,7 +185,11 @@ class LedgerViewModel @Inject constructor(
                     day,
                     walletId
                 )
-            )
+            if (copy.type == TransactionType.EXPENSE) {
+                budgetAlerts.watch(day, walletId) { repository.add(copy) }
+            } else {
+                repository.add(copy)
+            }
             _copiedTo.value = day
         }
     }

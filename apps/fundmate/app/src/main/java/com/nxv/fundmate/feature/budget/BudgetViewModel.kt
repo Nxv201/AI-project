@@ -65,7 +65,9 @@ data class BudgetUiState(
     /** Wallets to pick from (empty with only one wallet); each keeps its own limits. */
     val wallets: List<Wallet> = emptyList(),
     /** The wallet on screen; null is "Tất cả ví" (limits on spending from every wallet). */
-    val walletId: String? = null
+    val walletId: String? = null,
+    /** "Báo khi vượt ngân sách". */
+    val alertsEnabled: Boolean = true
 )
 
 /** A limit removed with "Xoá", kept for the "Hoàn tác" snackbar. */
@@ -105,10 +107,11 @@ class BudgetViewModel @Inject constructor(
         pickedMonth,
         budgetSettings.startDay,
         savedStateHandle.getStateFlow<String?>(KEY_WALLET, null),
-        activeWallets
-    ) { picked, startDay, wallet, wallets ->
+        activeWallets,
+        budgetSettings.alertsEnabled
+    ) { picked, startDay, wallet, wallets, alerts ->
         // A wallet that was archived or deleted falls back to "Tất cả ví".
-        Scope(picked, startDay, wallet?.takeIf { id -> wallets.any { it.id == id } }, wallets)
+        Scope(picked, startDay, wallet?.takeIf { id -> wallets.any { it.id == id } }, wallets, alerts)
     }
 
     private val draft = combine(
@@ -156,7 +159,8 @@ class BudgetViewModel @Inject constructor(
                         .takeIf { draft.open && canEdit },
                     startDay = startDay,
                     wallets = scope.wallets.takeIf { it.size > 1 }.orEmpty(),
-                    walletId = walletId
+                    walletId = walletId,
+                    alertsEnabled = scope.alertsEnabled
                 )
             }
         }
@@ -169,6 +173,10 @@ class BudgetViewModel @Inject constructor(
 
     fun onNextMonth() {
         if (uiState.value.canGoNext) setMonth(uiState.value.month.plusMonths(1))
+    }
+
+    fun onAlertsChange(enabled: Boolean) {
+        viewModelScope.launch { budgetSettings.setAlertsEnabled(enabled) }
     }
 
     /** Shows the limits of [walletId] (null = "Tất cả ví"). */
@@ -346,7 +354,13 @@ class BudgetViewModel @Inject constructor(
 
     private fun roundDown(amount: Long) = amount / ROUND_TO * ROUND_TO
 
-    private data class Scope(val picked: String?, val startDay: Int, val walletId: String?, val wallets: List<Wallet>)
+    private data class Scope(
+        val picked: String?,
+        val startDay: Int,
+        val walletId: String?,
+        val wallets: List<Wallet>,
+        val alertsEnabled: Boolean
+    )
 
     private data class Draft(
         val open: Boolean,
