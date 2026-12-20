@@ -2,6 +2,8 @@ package com.nxv.fundmate.feature.budget
 
 import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetPeriodKind
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -104,5 +106,17 @@ class BudgetDetailViewModelTest {
         assertEquals("Ngân hàng", state.walletName)
         assertEquals(1_000_000L, state.detail!!.limit)
         assertEquals(listOf("bank"), state.detail.items.map { it.id })
+    }
+
+    @Test fun weeklyDetail_usesTheWeek() = runTest {
+        val week = BudgetSpan.of(BudgetPeriodKind.WEEK, today)
+        repository.setBudget(Category.FOOD.id, 700_000, week, null, false)
+        repository.set(spend("a", 300_000), spend("old", 100_000).copy(date = today.minusDays(7)))
+
+        val state = viewModel(Category.FOOD.id, week.toString()).uiState.value
+
+        assertEquals(week, state.span)
+        assertEquals(700_000L, state.detail!!.limit)
+        assertEquals(listOf("a"), state.detail.items.map { it.id })
     }
 }

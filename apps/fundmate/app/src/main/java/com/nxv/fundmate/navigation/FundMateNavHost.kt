@@ -114,8 +114,8 @@ private fun NavGraphBuilder.budgetScreens(navController: NavHostController) {
     composable<BudgetsRoute> {
         BudgetRoute(
             onBack = navController::popBackStack,
-            onOpenDetail = { categoryId, month, walletId ->
-                navController.navigate(BudgetDetailRoute(categoryId, month.toString(), walletId))
+            onOpenDetail = { categoryId, span, walletId ->
+                navController.navigate(BudgetDetailRoute(categoryId, span.toString(), walletId))
             }
         )
     }

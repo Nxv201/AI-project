@@ -35,6 +35,10 @@ Nối tiếp `2026-12-20-budgets-by-month.md` (bản 1.2.0). Người dùng duy�
   1.300.000đ và "+300.000đ dư tháng trước". Test: `BudgetCarryTest.ac42_*`.
 - AC43: Given "Ăn uống" 100.000đ, đã chi 80.000đ, When lưu khoản chi 50.000đ hôm nay, Then có một thông báo "Vượt ngân sách
   Ăn uống: Đã chi 130.000đ / 100.000đ"; khoản chi sau đó không báo lại. Test: `AddTransactionViewModelTest.ac43_*`.
+- AC44: Given hạn mức tháng "Ăn uống" 5.000.000đ, hôm nay Chủ nhật 20/12, When chọn "Tuần" và đặt "Ăn uống" 1.000.000đ, Then
+  tuần 14/12 – 20/12 chỉ có hạn mức 1.000.000đ, tính chi từ thứ Hai 14/12, còn 1 ngày; hạn mức tháng giữ nguyên. Quý và
+  năm theo lịch; mỗi loại chu kỳ có hạn mức, cộng dồn và thông báo riêng. Test: `BudgetViewModelTest.ac44_*`,
+  `BackupRepositoryTest.periodLimits_*`.
 
 ## Việc
 
@@ -42,4 +46,4 @@ Nối tiếp `2026-12-20-budgets-by-month.md` (bản 1.2.0). Người dùng duy�
 - [x] B2. Ngân sách theo ví.
 - [x] B3. Cộng dồn phần dư sang tháng sau.
 - [x] B4. Thông báo khi vượt hạn mức.
-- [ ] B5. Chu kỳ tuần / quý / năm; versionName 1.3.0.
+- [x] B5. Chu kỳ tuần / quý / năm (Room v14, sao lưu v11); versionName 1.3.0.

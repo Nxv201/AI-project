@@ -16,6 +16,7 @@ import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetPeriodKind
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
@@ -59,12 +60,13 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
  * adds `fromMonth` (yyyyMM, 0 = every month) to budgets, allows amount 0 (limit ended) and the overall
  * limit `ALL_EXPENSES`; older budgets apply to every month. Version 9 adds an optional `walletId` to budgets
  * (left out for limits on every wallet). Version 10 adds `rollover` to budgets (false when missing).
+ * Version 11 adds `period` to budgets (WEEK, MONTH, QUARTER or YEAR; MONTH when missing).
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 10
+    const val FORMAT_VERSION = 11
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
@@ -205,7 +207,7 @@ object BackupSerializer {
 
     private fun BudgetEntity.toJson() = JSONObject()
         .put("categoryId", categoryId).put("fromMonth", fromMonth).put("amount", amount).put("updatedAt", updatedAt)
-        .put("rollover", rollover)
+        .put("rollover", rollover).put("period", period)
         .also { json -> walletId?.let { json.put("walletId", it) } }
 
     /** Before version 8 a budget had no month (it applied to every month) and could not be 0. */
@@ -215,7 +217,16 @@ object BackupSerializer {
         val fromMonth = if (withMonths) getInt("fromMonth").also { require(it >= 0) { "fromMonth < 0" } } else 0
         val walletId = if (has("walletId")) nullableString("walletId") else null
         val rollover = optBoolean("rollover", false)
-        return BudgetEntity.of(getString("categoryId"), fromMonth, amount, getLong("updatedAt"), walletId, rollover)
+        val period = BudgetPeriodKind.valueOf(optString("period", BudgetEntity.MONTH)).name
+        return BudgetEntity.of(
+            getString("categoryId"),
+            fromMonth,
+            amount,
+            getLong("updatedAt"),
+            walletId,
+            rollover,
+            period
+        )
     }
 
     private fun DebtEntity.toJson() = JSONObject()

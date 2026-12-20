@@ -9,6 +9,7 @@ import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetDetail
 import com.nxv.fundmate.core.model.BudgetPeriod
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.Transaction
@@ -35,12 +36,14 @@ data class BudgetDetailUiState(
     /** Set for the limit of one wallet. */
     val walletName: String? = null,
     /** Part of the limit carried over from the month before. */
-    val carried: Long = 0
+    val carried: Long = 0,
+    /** The period on screen; [month] is the month it starts in. */
+    val span: BudgetSpan = BudgetSpan.month(month)
 )
 
 /**
  * Detail of one limit in one month. The route passes [KEY_CATEGORY_ID] (a category id or
- * [Budget.ALL_EXPENSES_ID]) and [KEY_MONTH] ("2026-12").
+ * [Budget.ALL_EXPENSES_ID]) and [KEY_MONTH] (a [BudgetSpan] such as "MONTH:202612"; "2026-12" also reads).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -54,15 +57,15 @@ class BudgetDetailViewModel @Inject constructor(
 
     private val today: LocalDate = timeProvider.today()
     private val categoryId: String = checkNotNull(savedStateHandle[KEY_CATEGORY_ID])
-    private val month: YearMonth = savedStateHandle.get<String>(KEY_MONTH)?.let(YearMonth::parse)
-        ?: YearMonth.from(today)
+    private val span: BudgetSpan = savedStateHandle.get<String>(KEY_MONTH)?.let(::parseSpan)
+        ?: BudgetSpan.month(YearMonth.from(today))
     private val walletId: String? = savedStateHandle[KEY_WALLET]
 
     val uiState: StateFlow<BudgetDetailUiState> = budgetSettings.startDay.flatMapLatest { startDay ->
-        val period = BudgetPeriod.month(month, startDay)
+        val period = span.period(startDay)
         combine(
             repository.observeCategories(),
-            repository.observeBudgets(month, walletId, startDay),
+            repository.observeBudgets(span, walletId, startDay),
             repository.observeBetween(period.start, period.end),
             walletRepository.observeBalances()
         ) { categories, budgets, all, wallets ->
@@ -77,15 +80,24 @@ class BudgetDetailViewModel @Inject constructor(
             loaded.budgets.categories.firstOrNull { it.category.id == categoryId }?.amount
         }
         BudgetDetailUiState(
-            month = month,
+            month = span.yearMonth,
             today = today,
             categoryId = categoryId,
+            span = span,
             category = loaded.categories.firstOrNull { it.id == categoryId },
             detail = BudgetDetail.of(categoryId, limit, loaded.items, loaded.period, today),
             walletName = loaded.walletName,
             carried = loaded.budgets.carried[categoryId] ?: 0L
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, BudgetDetailUiState(month, today, categoryId))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        BudgetDetailUiState(span.yearMonth, today, categoryId, span = span)
+    )
+
+    private fun parseSpan(value: String): BudgetSpan? = runCatching { BudgetSpan.parse(value) }
+        .recoverCatching { BudgetSpan.month(YearMonth.parse(value)) }
+        .getOrNull()
 
     private data class Loaded(
         val categories: List<Category>,

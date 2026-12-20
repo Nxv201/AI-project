@@ -2,6 +2,8 @@ package com.nxv.fundmate.feature.budget
 
 import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetPeriodKind
+import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -326,5 +328,50 @@ class BudgetViewModelTest {
         vm.onAlertsChange(false)
         assertFalse(settings.alertsEnabled.value)
         assertFalse(vm.uiState.value.alertsEnabled)
+    }
+
+    /** AC44: each kind of period keeps its own limits; the week on screen runs Monday to Sunday. */
+    @Test fun ac44_weeklyBudget_keepsItsOwnLimits() = runTest {
+        repository.setBudget(Category.FOOD, 5_000_000)
+        repository.set(spend("sun", 300_000), spend("mon", 100_000, LocalDate.of(2026, 12, 14)))
+        val vm = viewModel()
+
+        vm.onKindChange(BudgetPeriodKind.WEEK)
+        val week = BudgetSpan.of(BudgetPeriodKind.WEEK, today)
+        assertEquals(week, vm.uiState.value.span)
+        assertTrue(vm.uiState.value.overview!!.isEmpty)
+
+        vm.onCreate()
+        vm.onSelect(vm.choice(Category.FOOD.id))
+        vm.onAmountChange("1000000")
+        vm.onSave()
+
+        val overview = vm.uiState.value.overview!!
+        assertEquals(1_000_000L, overview.total)
+        assertEquals(400_000L, overview.spent)
+        assertEquals(1, overview.daysLeft)
+        assertEquals(5_000_000L, repository.observeBudgets(dec).first().categories.single().amount)
+    }
+
+    @Test fun weeks_stepByOne_andTheKindSurvivesProcessDeath() {
+        val handle = SavedStateHandle()
+        viewModel(handle).apply {
+            onKindChange(BudgetPeriodKind.QUARTER)
+            onNextMonth()
+        }
+        val restored = viewModel(handle).uiState.value
+        assertEquals(BudgetSpan(BudgetPeriodKind.QUARTER, 20271), restored.span)
+        assertFalse(restored.canGoNext)
+
+        val vm = viewModel(handle)
+        vm.onKindChange(BudgetPeriodKind.YEAR)
+        vm.onPreviousMonth()
+        assertEquals(BudgetSpan(BudgetPeriodKind.YEAR, 2025), vm.uiState.value.span)
+        assertFalse(vm.uiState.value.canEdit)
+    }
+
+    @Test fun monthSavedByAnOlderVersion_stillReads() {
+        val restored = viewModel(SavedStateHandle(mapOf("month" to "2026-11"))).uiState.value
+        assertEquals(YearMonth.of(2026, 11), restored.month)
     }
 }
