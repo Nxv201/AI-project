@@ -129,7 +129,10 @@ private fun DebtsContent(state: DebtsUiState, onSelect: (Debt) -> Unit, modifier
                 )
             }
         }
-        debtSection(R.string.debts_open, state.open, onSelect)
+        // Money owed to me and money I owe get their own sections, in the same order as the two total cards.
+        val (lent, borrowed) = state.open.partition { it.direction == DebtDirection.LENT }
+        debtSection(R.string.debts_open_lent, lent, onSelect)
+        debtSection(R.string.debts_open, borrowed, onSelect)
         if (state.groups.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.debts_groups)) }
             item {
@@ -179,8 +182,8 @@ private fun TotalCard(label: Int, amount: Long, tag: String, modifier: Modifier)
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            // Two cards share the width, so from ten million the big figure is written short ("30 tr", "1,5 tỷ")
-            // and the exact amount goes on a small line under it.
+            // Two cards share the width, so from one million the big figure is written short ("6,46 tr", "1,5 tỷ")
+            // and the exact amount goes on a small line under it. A full "−6.455.555đ" no longer fits on one line.
             val short = abs(amount) >= SHORT_FROM
             MoneyText(
                 amount,
@@ -298,7 +301,7 @@ private fun DebtDialog(debt: Debt, state: DebtsUiState, actions: DebtDialogActio
     )
 }
 
-private const val SHORT_FROM = 10_000_000L
+private const val SHORT_FROM = 1_000_000L
 
 object DebtsTestTags {
     const val EMPTY = "debts_empty"

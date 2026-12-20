@@ -33,6 +33,7 @@
     <string name="debts_title">Nợ và cho vay</string>
     <string name="debts_add">Ghi nợ / cho vay</string>
     <string name="debts_open">Đang nợ</string>
+    <string name="debts_open_lent">Cho vay</string>
     <string name="debts_groups">Với quỹ nhóm</string>
     <string name="debts_settled">Đã xong</string>
     <string name="debts_they_owe_me">%1$s nợ tôi</string>
