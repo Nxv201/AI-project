@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
+import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.BudgetPeriod
@@ -12,6 +13,7 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.preferences.BudgetSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -57,11 +59,21 @@ data class BudgetUiState(
     val canEdit: Boolean = true,
     val editor: BudgetEditorState? = null,
     /** The day budget months start on (1 = calendar months). */
-    val startDay: Int = 1
+    val startDay: Int = 1,
+    /** Wallets to pick from (empty with only one wallet); each keeps its own limits. */
+    val wallets: List<Wallet> = emptyList(),
+    /** The wallet on screen; null is "Tất cả ví" (limits on spending from every wallet). */
+    val walletId: String? = null
 )
 
 /** A limit removed with "Xoá", kept for the "Hoàn tác" snackbar. */
-data class RemovedBudget(val categoryId: String, val category: Category?, val amount: Long, val month: YearMonth)
+data class RemovedBudget(
+    val categoryId: String,
+    val category: Category?,
+    val amount: Long,
+    val month: YearMonth,
+    val walletId: String? = null
+)
 
 /**
  * Budgets screen: the month's overview (can-spend gauge, totals, one row per limit) and the create / edit sheet.
@@ -74,6 +86,7 @@ class BudgetViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
     private val budgetSettings: BudgetSettings,
+    walletRepository: WalletRepository,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -81,6 +94,19 @@ class BudgetViewModel @Inject constructor(
 
     /** The month picked with ‹ ›; null is the budget month today is in. */
     private val pickedMonth = savedStateHandle.getStateFlow<String?>(KEY_MONTH, null)
+
+    private val activeWallets = walletRepository.observeBalances()
+        .map { balances -> balances.map { it.wallet }.filterNot { it.archived } }
+
+    private val scope = combine(
+        pickedMonth,
+        budgetSettings.startDay,
+        savedStateHandle.getStateFlow<String?>(KEY_WALLET, null),
+        activeWallets
+    ) { picked, startDay, wallet, wallets ->
+        // A wallet that was archived or deleted falls back to "Tất cả ví".
+        Scope(picked, startDay, wallet?.takeIf { id -> wallets.any { it.id == id } }, wallets)
+    }
 
     private val draft = combine(
         savedStateHandle.getStateFlow(KEY_OPEN, false),
@@ -96,16 +122,18 @@ class BudgetViewModel @Inject constructor(
         ::Pair
     )
 
-    val uiState: StateFlow<BudgetUiState> = combine(pickedMonth, budgetSettings.startDay, ::Pair)
-        .flatMapLatest { (picked, startDay) ->
+    val uiState: StateFlow<BudgetUiState> = scope
+        .flatMapLatest { scope ->
+            val startDay = scope.startDay
+            val walletId = scope.walletId
             val current = BudgetPeriod.budgetMonthOf(today, startDay)
-            val month = picked?.let(YearMonth::parse) ?: current
+            val month = scope.picked?.let(YearMonth::parse) ?: current
             val period = BudgetPeriod.month(month, startDay)
             val data = combine(
                 repository.observeCategories(),
-                repository.observeBudgets(month),
-                repository.observeBetween(period.start, period.end),
-                averages(month, startDay)
+                repository.observeBudgets(month, walletId),
+                spending(period, walletId),
+                averages(month, startDay, walletId)
             ) { categories, budgets, items, averages ->
                 Data(categories, budgets, MonthSummary.from(items), averages)
             }
@@ -120,7 +148,9 @@ class BudgetViewModel @Inject constructor(
                     canEdit = canEdit,
                     editor = editorState(d, draft, canPickNext, categoryError, amountError)
                         .takeIf { draft.open && canEdit },
-                    startDay = startDay
+                    startDay = startDay,
+                    wallets = scope.wallets.takeIf { it.size > 1 }.orEmpty(),
+                    walletId = walletId
                 )
             }
         }
@@ -133,6 +163,12 @@ class BudgetViewModel @Inject constructor(
 
     fun onNextMonth() {
         if (uiState.value.canGoNext) setMonth(uiState.value.month.plusMonths(1))
+    }
+
+    /** Shows the limits of [walletId] (null = "Tất cả ví"). */
+    fun onWalletChange(walletId: String?) {
+        onDismiss()
+        savedStateHandle[KEY_WALLET] = walletId
     }
 
     /** Budget months start on [day] from now on; the screen goes back to the month today is in. */
@@ -185,7 +221,7 @@ class BudgetViewModel @Inject constructor(
         if (selected == null || amount <= 0) return
         val from = uiState.value.month.let { if (editor.fromNextMonth) it.plusMonths(1) else it }
         viewModelScope.launch {
-            repository.setBudget(selected, amount, from)
+            repository.setBudget(selected, amount, from, uiState.value.walletId)
             onDismiss()
         }
     }
@@ -197,8 +233,8 @@ class BudgetViewModel @Inject constructor(
         val amount = if (categoryId == Budget.ALL_EXPENSES_ID) state.overview?.overall?.limit else row?.budget?.amount
         if (amount == null || !state.canEdit) return
         viewModelScope.launch {
-            repository.removeBudget(categoryId, state.month)
-            _lastRemoved.value = RemovedBudget(categoryId, row?.budget?.category, amount, state.month)
+            repository.removeBudget(categoryId, state.month, state.walletId)
+            _lastRemoved.value = RemovedBudget(categoryId, row?.budget?.category, amount, state.month, state.walletId)
             onDismiss()
         }
     }
@@ -206,7 +242,9 @@ class BudgetViewModel @Inject constructor(
     fun onUndoRemove() {
         val removed = _lastRemoved.value ?: return
         _lastRemoved.value = null
-        viewModelScope.launch { repository.setBudget(removed.categoryId, removed.amount, removed.month) }
+        viewModelScope.launch {
+            repository.setBudget(removed.categoryId, removed.amount, removed.month, removed.walletId)
+        }
     }
 
     fun onRemovedShown() {
@@ -273,11 +311,8 @@ class BudgetViewModel @Inject constructor(
      * Average monthly spending over the three budget months before [month], per category id and for
      * [Budget.ALL_EXPENSES_ID], rounded down to a thousand đồng.
      */
-    private fun averages(month: YearMonth, startDay: Int) = combine(
-        (1..SUGGESTION_MONTHS).map {
-            val period = BudgetPeriod.month(month.minusMonths(it.toLong()), startDay)
-            repository.observeBetween(period.start, period.end)
-        }
+    private fun averages(month: YearMonth, startDay: Int, walletId: String?) = combine(
+        (1..SUGGESTION_MONTHS).map { spending(BudgetPeriod.month(month.minusMonths(it.toLong()), startDay), walletId) }
     ) { months ->
         val summaries = months.map { MonthSummary.from(it.toList()) }
         val byCategory = summaries.flatMap { it.expenseByCategory }
@@ -286,7 +321,13 @@ class BudgetViewModel @Inject constructor(
         byCategory + (Budget.ALL_EXPENSES_ID to roundDown(summaries.sumOf { it.expense } / SUGGESTION_MONTHS))
     }
 
+    /** Entries of [period], only those of [walletId] when one is picked. */
+    private fun spending(period: BudgetPeriod, walletId: String?) = repository.observeBetween(period.start, period.end)
+        .map { items -> if (walletId == null) items else items.filter { it.walletId == walletId } }
+
     private fun roundDown(amount: Long) = amount / ROUND_TO * ROUND_TO
+
+    private data class Scope(val picked: String?, val startDay: Int, val walletId: String?, val wallets: List<Wallet>)
 
     private data class Draft(
         val open: Boolean,
@@ -309,6 +350,7 @@ class BudgetViewModel @Inject constructor(
         const val SUGGESTION_MONTHS = 3
         const val ROUND_TO = 1_000L
         const val KEY_MONTH = "month"
+        const val KEY_WALLET = "wallet"
         const val KEY_OPEN = "editorOpen"
         const val KEY_EDITING = "editing"
         const val KEY_SELECTED = "selected"

@@ -298,6 +298,7 @@
     <string name="budget_start_day_message">Chọn ngày nhận lương chẳng hạn. Ngày 5 thì tháng 12 tính từ 5/12 đến hết 4/1.</string>
     <string name="budget_start_day_cd">Ngày %1$d</string>
     <string name="budget_period_range">%1$s – %2$s</string>
+    <string name="budget_all_wallets">Tất cả ví</string>
     <string name="budget_detail_left">Còn lại</string>
     <string name="budget_detail_over">Đã vượt</string>
     <string name="budget_detail_of">Đã chi %1$s / %2$s</string>

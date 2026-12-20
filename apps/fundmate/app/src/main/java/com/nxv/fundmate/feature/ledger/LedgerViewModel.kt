@@ -54,7 +54,7 @@ class LedgerViewModel @Inject constructor(
         .flatMapLatest { (month, filter) ->
             combine(
                 repository.observeMonth(month),
-                budgetCard(month),
+                budgetCard(month, filter),
                 walletRepository.observeBalances(),
                 walletRepository.observeTransfers(month)
             ) { allItems, budget, wallets, allTransfers ->
@@ -75,7 +75,8 @@ class LedgerViewModel @Inject constructor(
                     items = items,
                     canGoNext = month < currentMonth,
                     // Budgets cover every wallet, so they only make sense on the unfiltered ledger.
-                    budget = budget.takeIf { walletId == null },
+                    // A filter on a wallet shows that wallet's own limits.
+                    budget = budget.takeIf { walletId == filter },
                     walletsTotal = WalletBalance.total(wallets),
                     transfers = transfers.map {
                         TransferRow(it, names[it.fromWalletId].orEmpty(), names[it.toWalletId].orEmpty())
@@ -95,15 +96,17 @@ class LedgerViewModel @Inject constructor(
 
     /**
      * The budget card for the ledger month [month]. On this month it shows the budget month that today is in,
-     * which differs from the calendar month when budget months start on a later day.
+     * which differs from the calendar month when budget months start on a later day. [walletId] picks the limits
+     * of one wallet and only its spending.
      */
-    private fun budgetCard(month: YearMonth) = budgetSettings.startDay.flatMapLatest { startDay ->
+    private fun budgetCard(month: YearMonth, walletId: String?) = budgetSettings.startDay.flatMapLatest { startDay ->
         val budgetMonth = if (month == currentMonth) BudgetPeriod.budgetMonthOf(today, startDay) else month
         val period = BudgetPeriod.month(budgetMonth, startDay)
         combine(
-            repository.observeBudgets(budgetMonth),
+            repository.observeBudgets(budgetMonth, walletId),
             repository.observeBetween(period.start, period.end)
-        ) { budgets, items ->
+        ) { budgets, all ->
+            val items = if (walletId == null) all else all.filter { it.walletId == walletId }
             BudgetOverview.of(budgets, MonthSummary.from(items), budgetMonth, today, startDay)
                 .takeUnless { it.isEmpty }
         }

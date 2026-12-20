@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Transfer
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.testing.EARLY_MONTH
 import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
@@ -195,6 +196,25 @@ class LedgerViewModelTest {
             assertEquals(400_000L, card.spent)
             assertEquals(3, card.daysLeft)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test fun walletFilter_showsThatWalletsOwnBudget() = runTest {
+        val bank = Wallet("bank", "Ngân hàng", WalletType.BANK, 0)
+        wallets.set(Wallet(Wallet.DEFAULT_ID, Wallet.DEFAULT_NAME, WalletType.CASH, 0), bank)
+        repository.setBudget(Category.FOOD.id, 800_000, EARLY_MONTH, bank.id)
+        repository.set(
+            tx("cash", TransactionType.EXPENSE, 300_000),
+            tx("bank", TransactionType.EXPENSE, 200_000).copy(walletId = bank.id)
+        )
+        val vm = viewModel()
+
+        vm.uiState.test {
+            assertNull((awaitItem() as LedgerUiState.Success).budget)
+            vm.onWalletFilter(bank.id)
+            val card = (expectMostRecentItem() as LedgerUiState.Success).budget!!
+            assertEquals(800_000L, card.total)
+            assertEquals(200_000L, card.spent)
         }
     }
 

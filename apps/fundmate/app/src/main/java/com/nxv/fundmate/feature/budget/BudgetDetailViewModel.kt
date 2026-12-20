@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
+import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetDetail
 import com.nxv.fundmate.core.model.BudgetPeriod
@@ -30,7 +31,9 @@ data class BudgetDetailUiState(
     val today: LocalDate,
     val categoryId: String,
     val category: Category? = null,
-    val detail: BudgetDetail? = null
+    val detail: BudgetDetail? = null,
+    /** Set for the limit of one wallet. */
+    val walletName: String? = null
 )
 
 /**
@@ -43,6 +46,7 @@ class BudgetDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: LedgerRepository,
     budgetSettings: BudgetSettings,
+    walletRepository: WalletRepository,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -50,14 +54,20 @@ class BudgetDetailViewModel @Inject constructor(
     private val categoryId: String = checkNotNull(savedStateHandle[KEY_CATEGORY_ID])
     private val month: YearMonth = savedStateHandle.get<String>(KEY_MONTH)?.let(YearMonth::parse)
         ?: YearMonth.from(today)
+    private val walletId: String? = savedStateHandle[KEY_WALLET]
 
     val uiState: StateFlow<BudgetDetailUiState> = budgetSettings.startDay.flatMapLatest { startDay ->
         val period = BudgetPeriod.month(month, startDay)
         combine(
             repository.observeCategories(),
-            repository.observeBudgets(month),
-            repository.observeBetween(period.start, period.end)
-        ) { categories, budgets, items -> Loaded(categories, budgets, items, period) }
+            repository.observeBudgets(month, walletId),
+            repository.observeBetween(period.start, period.end),
+            walletRepository.observeBalances()
+        ) { categories, budgets, all, wallets ->
+            val items = if (walletId == null) all else all.filter { it.walletId == walletId }
+            val walletName = walletId?.let { id -> wallets.firstOrNull { it.wallet.id == id }?.wallet?.name }
+            Loaded(categories, budgets, items, period, walletName)
+        }
     }.map { loaded ->
         val limit = if (categoryId == Budget.ALL_EXPENSES_ID) {
             loaded.budgets.overall
@@ -69,7 +79,8 @@ class BudgetDetailViewModel @Inject constructor(
             today = today,
             categoryId = categoryId,
             category = loaded.categories.firstOrNull { it.id == categoryId },
-            detail = BudgetDetail.of(categoryId, limit, loaded.items, loaded.period, today)
+            detail = BudgetDetail.of(categoryId, limit, loaded.items, loaded.period, today),
+            walletName = loaded.walletName
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, BudgetDetailUiState(month, today, categoryId))
 
@@ -77,11 +88,13 @@ class BudgetDetailViewModel @Inject constructor(
         val categories: List<Category>,
         val budgets: MonthBudgets,
         val items: List<Transaction>,
-        val period: BudgetPeriod
+        val period: BudgetPeriod,
+        val walletName: String?
     )
 
     companion object {
         const val KEY_CATEGORY_ID = "categoryId"
         const val KEY_MONTH = "month"
+        const val KEY_WALLET = "walletId"
     }
 }

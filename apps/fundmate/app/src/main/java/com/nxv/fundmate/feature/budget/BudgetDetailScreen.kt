@@ -96,8 +96,9 @@ fun BudgetDetailScreen(
                 title = {
                     Column {
                         Text(title, fontWeight = FontWeight.Bold, maxLines = 1)
+                        val month = stringResource(R.string.ledger_title, uiState.month.monthValue, uiState.month.year)
                         Text(
-                            stringResource(R.string.ledger_title, uiState.month.monthValue, uiState.month.year),
+                            listOfNotNull(month, uiState.walletName).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

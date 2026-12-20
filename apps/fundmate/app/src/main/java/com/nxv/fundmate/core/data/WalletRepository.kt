@@ -124,6 +124,7 @@ class OfflineFirstWalletRepository @Inject constructor(
         val existing = dao.getById(id) ?: return@withTransaction
         if (dao.countEntries(id) > 0) throw WalletRuleException(Reason.HAS_ENTRIES)
         if (!existing.archived && dao.countActive() <= 1) throw WalletRuleException(Reason.LAST_WALLET)
+        database.budgetDao().deleteForWallet(id)
         dao.delete(id)
     }
 
