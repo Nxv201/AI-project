@@ -5,10 +5,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.feature.budget.BudgetDetailRoute as BudgetDetailScreenRoute
 import com.nxv.fundmate.feature.budget.BudgetRoute
 import com.nxv.fundmate.feature.debts.AddDebtRoute as AddDebtScreenRoute
 import com.nxv.fundmate.feature.debts.DebtsRoute as DebtsScreenRoute
@@ -49,9 +51,7 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
         composable<WalletsRoute> {
             WalletsScreenRoute(onBack = navController::popBackStack)
         }
-        composable<BudgetsRoute> {
-            BudgetRoute(onBack = navController::popBackStack)
-        }
+        budgetScreens(navController)
         composable<AddTransactionRoute> {
             AddTransactionScreenRoute(
                 onBack = navController::popBackStack,
@@ -106,5 +106,23 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
         composable<AddExpenseRoute> {
             AddExpenseScreenRoute(onBack = navController::popBackStack)
         }
+    }
+}
+
+/** Budgets and the detail of one limit. */
+private fun NavGraphBuilder.budgetScreens(navController: NavHostController) {
+    composable<BudgetsRoute> {
+        BudgetRoute(
+            onBack = navController::popBackStack,
+            onOpenDetail = { categoryId, month ->
+                navController.navigate(BudgetDetailRoute(categoryId, month.toString()))
+            }
+        )
+    }
+    composable<BudgetDetailRoute> {
+        BudgetDetailScreenRoute(
+            onBack = navController::popBackStack,
+            onEditTransaction = { navController.navigate(EditTransactionRoute(it)) }
+        )
     }
 }
