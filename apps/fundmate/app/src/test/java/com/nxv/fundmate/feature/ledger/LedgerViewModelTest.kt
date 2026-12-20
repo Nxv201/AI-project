@@ -14,6 +14,7 @@ import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
+import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.test.runTest

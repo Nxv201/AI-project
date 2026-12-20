@@ -52,6 +52,26 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+/**
+ * v10 → v11: budgets get a start month, so a change from one month on leaves earlier months as they were,
+ * and an id. Every old limit becomes a row that applies to every month (`fromMonth` 0), as before.
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `_new_budgets` (`id` TEXT NOT NULL, `categoryId` TEXT NOT NULL, " +
+                "`fromMonth` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "INSERT INTO `_new_budgets` (id, categoryId, fromMonth, amount, updatedAt) " +
+                "SELECT categoryId || '@0', categoryId, 0, amount, updatedAt FROM budgets"
+        )
+        db.execSQL("DROP TABLE budgets")
+        db.execSQL("ALTER TABLE `_new_budgets` RENAME TO `budgets`")
+    }
+}
+
 /** On a fresh install, creates the "Tiền mặt" wallet so there is always one to put entries in. */
 val SEED_DEFAULT_WALLET = object : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) = db.insertDefaultWallet()

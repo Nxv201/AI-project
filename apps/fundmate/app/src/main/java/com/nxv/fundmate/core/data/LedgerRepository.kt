@@ -2,6 +2,7 @@ package com.nxv.fundmate.core.data
 
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -40,12 +41,15 @@ interface LedgerRepository {
      */
     suspend fun deleteCategory(category: Category)
 
-    /** Monthly budgets, in the order of [observeCategories]. */
-    fun observeBudgets(): Flow<List<Budget>>
+    /** The limits that apply in [month]; category limits in the order of [observeCategories]. */
+    fun observeBudgets(month: YearMonth): Flow<MonthBudgets>
 
-    /** Sets the monthly limit of an expense [category]. [amount] must be > 0. */
-    suspend fun setBudget(category: Category, amount: Long)
+    /**
+     * Sets the limit of [categoryId] (an expense category, or [Budget.ALL_EXPENSES_ID]) to [amount] (> 0) from
+     * month [from] on. Earlier months keep the limit they had; any change already set for a later month goes.
+     */
+    suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth)
 
-    /** Removes the limit of [categoryId]; nothing happens if it had none. */
-    suspend fun removeBudget(categoryId: String)
+    /** Ends the limit of [categoryId] from month [from] on; earlier months keep theirs. */
+    suspend fun removeBudget(categoryId: String, from: YearMonth)
 }

@@ -36,7 +36,8 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
  * v4: categories the user added. v5: monthly budgets per expense category.
  * v6: personal debts and their repayments. v7: savings goals and money moved in or out.
  * v8: wallets; every personal entry belongs to one ([MIGRATION_7_8] moves old entries to "Tiền mặt").
- * v9: transfers between wallets.
+ * v9: transfers between wallets. v10: credit card terms on wallets.
+ * v11: budgets with a start month and an overall limit ([MIGRATION_10_11]).
  */
 @Database(
     entities = [
@@ -56,7 +57,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         WalletEntity::class,
         TransferEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),

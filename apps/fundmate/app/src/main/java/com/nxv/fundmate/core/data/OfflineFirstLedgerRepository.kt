@@ -8,7 +8,9 @@ import com.nxv.fundmate.core.database.entity.BudgetEntity
 import com.nxv.fundmate.core.database.entity.CategoryEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetEntry
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -114,22 +116,27 @@ class OfflineFirstLedgerRepository @Inject constructor(
         categoryDao.deleteMovingTransactions(category.id, Category.otherFor(category.type).id, timeProvider.nowMillis())
     }
 
-    override fun observeBudgets(): Flow<List<Budget>> = combine(observeCategories(), budgetDao.observeAll()) {
-            categories,
-            budgets
-        ->
-        val amounts = budgets.associate { it.categoryId to it.amount }
-        categories.mapNotNull { category -> amounts[category.id]?.let { Budget(category, it) } }
-    }
+    override fun observeBudgets(month: YearMonth): Flow<MonthBudgets> =
+        combine(observeCategories(), budgetDao.observeAll()) { categories, rows ->
+            val limits = BudgetEntry.limitsIn(rows.map { BudgetEntry(it.categoryId, it.fromMonth, it.amount) }, month)
+            MonthBudgets(
+                overall = limits[Budget.ALL_EXPENSES_ID],
+                categories = categories.mapNotNull { category -> limits[category.id]?.let { Budget(category, it) } }
+            )
+        }
 
-    override suspend fun setBudget(category: Category, amount: Long) {
+    override suspend fun setBudget(categoryId: String, amount: Long, from: YearMonth) {
         require(amount > 0) { "Budget must be positive" }
-        require(category.type == TransactionType.EXPENSE) { "Budgets are for expense categories" }
-        require(observeCategories().first().any { it.id == category.id }) { "Unknown category" }
-        budgetDao.upsert(BudgetEntity(category.id, amount, timeProvider.nowMillis()))
+        if (categoryId != Budget.ALL_EXPENSES_ID) {
+            val category = observeCategories().first().firstOrNull { it.id == categoryId }
+            require(category != null) { "Unknown category" }
+            require(category.type == TransactionType.EXPENSE) { "Budgets are for expense categories" }
+        }
+        budgetDao.replaceFrom(BudgetEntity.of(categoryId, BudgetEntry.key(from), amount, timeProvider.nowMillis()))
     }
 
-    override suspend fun removeBudget(categoryId: String) = budgetDao.delete(categoryId)
+    override suspend fun removeBudget(categoryId: String, from: YearMonth) =
+        budgetDao.removeFrom(categoryId, BudgetEntry.key(from), timeProvider.nowMillis())
 
     private suspend fun validate(input: NewTransaction) {
         require(input.amount > 0) { "Amount must be positive" }

@@ -4,9 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
+import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.TransactionType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,17 +35,21 @@ data class BudgetUiState(
 @HiltViewModel
 class BudgetViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val repository: LedgerRepository
+    private val repository: LedgerRepository,
+    timeProvider: TimeProvider
 ) : ViewModel() {
+
+    /** Limits set here apply from this month on. */
+    private val month: YearMonth = YearMonth.from(timeProvider.today())
 
     val uiState: StateFlow<BudgetUiState> = combine(
         repository.observeCategories(),
-        repository.observeBudgets(),
+        repository.observeBudgets(month),
         savedStateHandle.getStateFlow<String?>(KEY_EDITING, null),
         savedStateHandle.getStateFlow(KEY_AMOUNT, ""),
         savedStateHandle.getStateFlow(KEY_ERROR, false)
     ) { categories, budgets, editingId, amountText, showError ->
-        val limits = budgets.associate { it.category.id to it.amount }
+        val limits = budgets.categories.associate { it.category.id to it.amount }
         val rows = categories.filter { it.type == TransactionType.EXPENSE }
             .map { BudgetRowState(it, limits[it.id]) }
         BudgetUiState(rows, rows.find { it.category.id == editingId }, amountText, showError)
@@ -69,7 +75,7 @@ class BudgetViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.setBudget(editing.category, amount)
+            repository.setBudget(editing.category.id, amount, month)
             onDismiss()
         }
     }
@@ -77,7 +83,7 @@ class BudgetViewModel @Inject constructor(
     fun onRemove() {
         val editing = uiState.value.editing ?: return
         viewModelScope.launch {
-            repository.removeBudget(editing.category.id)
+            repository.removeBudget(editing.category.id, month)
             onDismiss()
         }
     }

@@ -89,7 +89,6 @@ class ChartMathTest {
     @Test fun budgetBarColor_followsLevel() {
         val ok = Color.Blue
         assertEquals(ok, budgetBarColor(BudgetLevel.OK, LightFundMateColors, ok))
-        assertEquals(LightFundMateColors.warning, budgetBarColor(BudgetLevel.NEAR, LightFundMateColors, ok))
         assertEquals(LightFundMateColors.expense, budgetBarColor(BudgetLevel.OVER, LightFundMateColors, ok))
     }
 }

@@ -3,6 +3,7 @@ package com.nxv.fundmate.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.MIGRATION_10_11
 import com.nxv.fundmate.core.database.MIGRATION_7_8
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.database.dao.BackupDao
@@ -30,7 +31,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): FundMateDatabase =
         Room.databaseBuilder(context, FundMateDatabase::class.java, FundMateDatabase.NAME)
-            .addMigrations(MIGRATION_7_8)
+            .addMigrations(MIGRATION_7_8, MIGRATION_10_11)
             .addCallback(SEED_DEFAULT_WALLET)
             .build()
 

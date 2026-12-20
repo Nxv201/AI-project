@@ -80,10 +80,9 @@ fun barFractions(months: List<MonthBars>): List<BarFraction> {
 fun ringPercent(fraction: Float): Int =
     if (fraction.isNaN()) 0 else (fraction.coerceIn(0f, 1f) * PERCENT_TOTAL).roundToInt()
 
-/** Budget bar colour: [okColor] under 80 %, warning from 80 %, expense colour once over the limit. */
+/** Budget bar colour: [okColor] within the limit, expense colour once over it. */
 fun budgetBarColor(level: BudgetLevel, colors: FundMateColors, okColor: Color): Color = when (level) {
     BudgetLevel.OK -> okColor
-    BudgetLevel.NEAR -> colors.warning
     BudgetLevel.OVER -> colors.expense
 }
 

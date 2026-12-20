@@ -15,6 +15,7 @@ import com.nxv.fundmate.core.database.entity.SavingsMoveEntity
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.database.entity.TransferEntity
 import com.nxv.fundmate.core.database.entity.WalletEntity
+import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
@@ -54,19 +55,22 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
  * `debtPayments`; version 4 adds `savingsGoals` and `savingsMoves`; version 5 adds `wallets` and a
  * `walletId` on every entry. All can be read; missing tables come back empty, and a file older than
  * version 5 gets the "Tiền mặt" wallet holding all its entries. Version 6 adds `transfers`. Version 7 adds
- * `creditLimit`, `statementDay` and `dueDay` to credit card wallets (left out for other wallets).
+ * `creditLimit`, `statementDay` and `dueDay` to credit card wallets (left out for other wallets). Version 8
+ * adds `fromMonth` (yyyyMM, 0 = every month) to budgets, allows amount 0 (limit ended) and the overall
+ * limit `ALL_EXPENSES`; older budgets apply to every month.
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 7
+    const val FORMAT_VERSION = 8
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
     private const val SAVINGS_VERSION = 4
     private const val WALLETS_VERSION = 5
     private const val TRANSFERS_VERSION = 6
+    private const val BUDGET_MONTHS_VERSION = 8
     private const val INDENT = 2
 
     fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
@@ -105,7 +109,7 @@ object BackupSerializer {
                 groupExpenses = root.list("groupExpenses") { it.toGroupExpense() },
                 expenseShares = root.list("expenseShares") { it.toExpenseShare() },
                 guestPayments = root.list("guestPayments") { it.toGuestPayment() },
-                budgets = root.listSince(version, BUDGETS_VERSION, "budgets") { it.toBudget() },
+                budgets = root.listSince(version, BUDGETS_VERSION, "budgets") { it.toBudget(version) },
                 debts = root.listSince(version, DEBTS_VERSION, "debts") { it.toDebt() },
                 debtPayments = root.listSince(version, DEBTS_VERSION, "debtPayments") { it.toDebtPayment() },
                 savingsGoals = root.listSince(version, SAVINGS_VERSION, "savingsGoals") { it.toSavingsGoal() },
@@ -158,7 +162,8 @@ object BackupSerializer {
             if (types[it.category] != it.type) invalid("Entry ${it.id} has unknown category ${it.category}")
         }
         data.budgets.forEach {
-            if (types[it.categoryId] != TransactionType.EXPENSE.name) invalid("Budget for unknown ${it.categoryId}")
+            val known = it.categoryId == Budget.ALL_EXPENSES_ID || types[it.categoryId] == TransactionType.EXPENSE.name
+            if (!known) invalid("Budget for unknown ${it.categoryId}")
         }
     }
 
@@ -195,13 +200,15 @@ object BackupSerializer {
     )
 
     private fun BudgetEntity.toJson() = JSONObject()
-        .put("categoryId", categoryId).put("amount", amount).put("updatedAt", updatedAt)
+        .put("categoryId", categoryId).put("fromMonth", fromMonth).put("amount", amount).put("updatedAt", updatedAt)
 
-    private fun JSONObject.toBudget() = BudgetEntity(
-        categoryId = getString("categoryId"),
-        amount = getLong("amount").also { require(it > 0) { "budget <= 0" } },
-        updatedAt = getLong("updatedAt")
-    )
+    /** Before version 8 a budget had no month (it applied to every month) and could not be 0. */
+    private fun JSONObject.toBudget(version: Int): BudgetEntity {
+        val withMonths = version >= BUDGET_MONTHS_VERSION
+        val amount = getLong("amount").also { require(if (withMonths) it >= 0 else it > 0) { "budget amount" } }
+        val fromMonth = if (withMonths) getInt("fromMonth").also { require(it >= 0) { "fromMonth < 0" } } else 0
+        return BudgetEntity.of(getString("categoryId"), fromMonth, amount, getLong("updatedAt"))
+    }
 
     private fun DebtEntity.toJson() = JSONObject()
         .put("id", id).put("person", person).put("direction", direction).put("amount", amount)

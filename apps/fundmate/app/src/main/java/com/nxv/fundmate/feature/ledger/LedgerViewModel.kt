@@ -51,7 +51,7 @@ class LedgerViewModel @Inject constructor(
         .flatMapLatest { (month, filter) ->
             combine(
                 repository.observeMonth(month),
-                repository.observeBudgets(),
+                repository.observeBudgets(month),
                 walletRepository.observeBalances(),
                 walletRepository.observeTransfers(month)
             ) { allItems, budgets, wallets, allTransfers ->
@@ -72,7 +72,7 @@ class LedgerViewModel @Inject constructor(
                     items = items,
                     canGoNext = month < currentMonth,
                     // Budgets cover every wallet, so they only make sense on the unfiltered ledger.
-                    budgets = if (walletId == null) BudgetStatus.of(budgets, summary) else emptyList(),
+                    budgets = if (walletId == null) BudgetStatus.of(budgets.categories, summary) else emptyList(),
                     walletsTotal = WalletBalance.total(wallets),
                     transfers = transfers.map {
                         TransferRow(it, names[it.fromWalletId].orEmpty(), names[it.toWalletId].orEmpty())
