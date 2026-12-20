@@ -66,6 +66,7 @@ import com.nxv.fundmate.core.designsystem.HeroBalanceCard
 import com.nxv.fundmate.core.designsystem.RoundIconButton
 import com.nxv.fundmate.core.designsystem.fundMateTopBarColors
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.Transaction
@@ -390,6 +391,7 @@ object LedgerTestTags {
     const val LIST = "ledger_list"
     const val EMPTY = "ledger_empty"
     const val CATEGORY_NAME = "category_name"
+    const val CATEGORY_DELETE = "category_delete"
     const val CATEGORY_TOTAL = "category_total"
     const val BUDGET = "budget"
     const val WALLETS_TOTAL = "wallets_total"
@@ -401,6 +403,8 @@ object LedgerTestTags {
     fun wallet(id: String) = "wallet_$id"
 
     fun row(id: String) = "ledger_row_$id"
+
+    fun categoryIcon(icon: CategoryIcon) = "category_icon_${icon.name}"
 }
 
 private val SampleDate: LocalDate = LocalDate.of(2026, 12, 17)

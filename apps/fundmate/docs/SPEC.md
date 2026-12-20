@@ -83,6 +83,11 @@ chi cộng dồn và các khoản chi trong tháng. Phát hành ở bản 1.2.0.
 Phần nâng cao (ngày bắt đầu tháng tuỳ chỉnh, theo ví, cộng dồn, thông báo, chu kỳ): `docs/plans/2026-12-20-budgets-advanced.md`,
 tiêu chí từ AC39.
 
+## Biểu tượng danh mục tự tạo
+
+Bản 1.4.0: chọn icon (108 icon Material Rounded, 9 nhóm) khi thêm danh mục; nhấn giữ danh mục tự tạo để đổi tên, icon
+hoặc xoá. Tiêu chí AC45-AC47 trong `docs/plans/2026-12-20-category-icons.md`.
+
 ## Nguồn tiền (ví), giống Money Lover
 
 Thiết kế người dùng duyệt ngày 18/12/2026. Mỗi giao dịch cá nhân thuộc đúng một ví (Tiền mặt, Ngân hàng, Ví điện tử, Khác).

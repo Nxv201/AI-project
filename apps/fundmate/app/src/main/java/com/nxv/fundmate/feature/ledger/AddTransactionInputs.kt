@@ -155,14 +155,14 @@ internal fun AmountDisplay(expression: String, showError: Boolean, accent: Color
 
 /**
  * The type's categories, four to a row ("Thêm danh mục" is a chip below, so the grid stays two rows).
- * A long press on a category the user added asks to delete it ([onDeleteCategory]).
+ * A long press on a category the user added opens it to change its name or icon, or delete it ([onEditCategory]).
  */
 @Composable
 internal fun CategoryGrid(
     uiState: AddTransactionUiState,
     accent: Color,
     onCategoryChange: (Category) -> Unit,
-    onDeleteCategory: (Category) -> Unit = {}
+    onEditCategory: (Category) -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
         uiState.categories.chunked(GRID_COLUMNS).forEach { row ->
@@ -176,11 +176,11 @@ internal fun CategoryGrid(
                         icon = { CategoryAvatar(category) },
                         label = label,
                         onLongClick = if (category.customName != null) {
-                            { onDeleteCategory(category) }
+                            { onEditCategory(category) }
                         } else {
                             null
                         },
-                        longClickLabel = stringResource(R.string.category_delete_action, label)
+                        longClickLabel = stringResource(R.string.category_edit_action, label)
                     )
                 }
                 repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
@@ -188,7 +188,7 @@ internal fun CategoryGrid(
         }
         if (uiState.categories.any { it.customName != null }) {
             Text(
-                stringResource(R.string.category_delete_hint),
+                stringResource(R.string.category_edit_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

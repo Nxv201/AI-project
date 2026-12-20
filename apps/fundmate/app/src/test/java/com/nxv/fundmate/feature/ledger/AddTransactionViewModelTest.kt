@@ -3,6 +3,7 @@ package com.nxv.fundmate.feature.ledger
 import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -162,6 +163,31 @@ class AddTransactionViewModelTest {
 
         assertFalse(badminton in vm.uiState.value.categories)
         assertEquals(Category.otherFor(TransactionType.EXPENSE), vm.uiState.value.category)
+    }
+
+    @Test fun ac45_addedCategory_withIcon_isSelected() {
+        val vm = viewModel()
+        vm.onAddCategory("Cầu lông", CategoryIcon.BADMINTON)
+        assertEquals(CategoryIcon.BADMINTON, vm.uiState.value.category.icon)
+    }
+
+    @Test fun ac46_updatingCategory_keepsItSelected_withNewNameAndIcon() {
+        val vm = viewModel()
+        vm.onAddCategory("Cà phê")
+        val coffee = vm.uiState.value.category
+
+        vm.onUpdateCategory(coffee, "Trà sữa", CategoryIcon.TEA)
+
+        val selected = vm.uiState.value.category
+        assertEquals(coffee.id, selected.id)
+        assertEquals("Trà sữa", selected.customName)
+        assertEquals(CategoryIcon.TEA, selected.icon)
+    }
+
+    @Test fun updatingBuiltInCategory_isIgnored() {
+        val vm = viewModel()
+        vm.onUpdateCategory(Category.FOOD, "Ăn ngoài", CategoryIcon.COFFEE)
+        assertTrue(Category.FOOD in vm.uiState.value.categories)
     }
 
     @Test fun deletingBuiltInCategory_isIgnored() {

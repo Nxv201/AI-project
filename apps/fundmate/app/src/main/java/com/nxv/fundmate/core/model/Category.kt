@@ -26,9 +26,15 @@ enum class DefaultCategory(val type: TransactionType, val pickable: Boolean = tr
 
 /**
  * A ledger category. Built-in ones have [id] = [DefaultCategory.name] and no [customName]
- * (their label comes from resources); ones the user added have a random id and a [customName].
+ * (their label comes from resources) and a fixed icon; ones the user added have a random id, a [customName]
+ * and the [icon] they picked ([CategoryIcon.LABEL] when null).
  */
-data class Category(val id: String, val type: TransactionType, val customName: String? = null) {
+data class Category(
+    val id: String,
+    val type: TransactionType,
+    val customName: String? = null,
+    val icon: CategoryIcon? = null
+) {
     val default: DefaultCategory?
         get() = if (customName == null) DefaultCategory.entries.firstOrNull { it.name == id } else null
 

@@ -7,6 +7,7 @@ import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewContribution
@@ -271,5 +272,55 @@ class OfflineFirstLedgerRepositoryTest {
     @Test(expected = IllegalArgumentException::class)
     fun deleteCategory_rejectsBuiltIn() = runTest {
         repository.deleteCategory(Category.FOOD)
+    }
+
+    @Test fun ac45_addedCategory_keepsItsIcon_onEntriesToo() = runTest {
+        val badminton = repository.addCategory(TransactionType.EXPENSE, "Cầu lông", CategoryIcon.BADMINTON)
+        repository.add(NewTransaction(TransactionType.EXPENSE, 60_000, badminton, "", today))
+
+        val saved = repository.observeCategories().first().single { it.id == badminton.id }
+        assertEquals(CategoryIcon.BADMINTON, saved.icon)
+        assertEquals(CategoryIcon.BADMINTON, repository.observeMonth(dec).first().single().category.icon)
+    }
+
+    @Test fun ac45_addedCategory_withoutIcon_hasNone() = runTest {
+        val coffee = repository.addCategory(TransactionType.EXPENSE, "Cà phê")
+        assertEquals(null, repository.observeCategories().first().single { it.id == coffee.id }.icon)
+    }
+
+    @Test fun ac46_updateCategory_changesNameAndIcon_everywhere() = runTest {
+        val coffee = repository.addCategory(TransactionType.EXPENSE, "Cà phê")
+        repository.add(NewTransaction(TransactionType.EXPENSE, 30_000, coffee, "", today))
+
+        val updated = repository.updateCategory(coffee, " Trà sữa ", CategoryIcon.TEA)
+
+        assertEquals("Trà sữa", updated.customName)
+        assertEquals(CategoryIcon.TEA, updated.icon)
+        assertEquals(updated, repository.observeCategories().first().single { it.id == coffee.id })
+        assertEquals(updated, repository.observeMonth(dec).first().single().category)
+    }
+
+    @Test fun ac46_updateCategory_keepsOwnNameInOtherCase() = runTest {
+        val coffee = repository.addCategory(TransactionType.EXPENSE, "Cà phê")
+        val updated = repository.updateCategory(coffee, "CÀ PHÊ", CategoryIcon.COFFEE)
+        assertEquals("CÀ PHÊ", updated.customName)
+    }
+
+    @Test fun ac46_updateCategory_canClearIcon() = runTest {
+        val pets = repository.addCategory(TransactionType.EXPENSE, "Thú cưng", CategoryIcon.PETS)
+        repository.updateCategory(pets, "Thú cưng", null)
+        assertEquals(null, repository.observeCategories().first().single { it.id == pets.id }.icon)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun ac46_updateCategory_rejectsNameOfAnotherCategory() = runTest {
+        repository.addCategory(TransactionType.EXPENSE, "Cầu lông")
+        val coffee = repository.addCategory(TransactionType.EXPENSE, "Cà phê")
+        repository.updateCategory(coffee, "cầu lông", null)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun ac46_updateCategory_rejectsBuiltIn() = runTest {
+        repository.updateCategory(Category.FOOD, "Ăn ngoài", CategoryIcon.COFFEE)
     }
 }

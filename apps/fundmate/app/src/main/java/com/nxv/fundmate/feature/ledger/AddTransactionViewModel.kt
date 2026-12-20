@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
@@ -72,13 +73,19 @@ class AddTransactionViewModel @Inject constructor(
         if (category.type == it.type) it.copy(categoryId = category.id) else it
     }
 
-    /** Adds a category of the current type and selects it. The screen checks the name first. */
-    fun onAddCategory(name: String) {
+    /** Adds a category of the current type with [icon] and selects it. The screen checks the name first. */
+    fun onAddCategory(name: String, icon: CategoryIcon? = null) {
         val type = _uiState.value.type
         viewModelScope.launch {
-            val category = runCatching { repository.addCategory(type, name) }.getOrNull() ?: return@launch
+            val category = runCatching { repository.addCategory(type, name, icon) }.getOrNull() ?: return@launch
             edit { if (it.type == category.type) it.copy(categoryId = category.id) else it }
         }
+    }
+
+    /** Renames a category the user added and sets its icon. The screen checks the name first. */
+    fun onUpdateCategory(category: Category, name: String, icon: CategoryIcon?) {
+        if (category.customName == null) return
+        viewModelScope.launch { runCatching { repository.updateCategory(category, name, icon) } }
     }
 
     /** Deletes a category the user added; its entries move to "Khác". A selected one falls back to "Khác" too. */

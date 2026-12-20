@@ -13,6 +13,7 @@ import com.nxv.fundmate.core.model.BudgetEntry
 import com.nxv.fundmate.core.model.BudgetPeriodKind
 import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+@Suppress("TooManyFunctions") // Implements LedgerRepository, one function per operation.
 class OfflineFirstLedgerRepository @Inject constructor(
     private val dao: TransactionDao,
     private val categoryDao: CategoryDao,
@@ -102,16 +104,24 @@ class OfflineFirstLedgerRepository @Inject constructor(
     override fun observeCategories(): Flow<List<Category>> =
         categoryDao.observeAll().map { custom -> Category.defaults + custom.map { it.toModel() } }
 
-    override suspend fun addCategory(type: TransactionType, name: String): Category {
-        val trimmed = name.trim()
-        require(trimmed.isNotEmpty() && trimmed.length <= Category.MAX_NAME_LENGTH) { "Invalid name" }
-        val taken = observeCategories().first().any {
-            it.type == type && it.customName?.equals(trimmed, ignoreCase = true) == true
-        }
-        require(!taken) { "Category $trimmed already exists" }
-        val entity = CategoryEntity(UUID.randomUUID().toString(), type.name, trimmed, timeProvider.nowMillis())
+    override suspend fun addCategory(type: TransactionType, name: String, icon: CategoryIcon?): Category {
+        val trimmed = checkedName(observeCategories().first(), type, name, exceptId = null)
+        val entity = CategoryEntity(
+            UUID.randomUUID().toString(),
+            type.name,
+            trimmed,
+            timeProvider.nowMillis(),
+            icon?.name
+        )
         categoryDao.insert(entity)
         return entity.toModel()
+    }
+
+    override suspend fun updateCategory(category: Category, name: String, icon: CategoryIcon?): Category {
+        require(category.customName != null) { "Built-in categories cannot be changed" }
+        val trimmed = checkedName(observeCategories().first(), category.type, name, exceptId = category.id)
+        require(categoryDao.update(category.id, trimmed, icon?.name) == 1) { "Unknown category ${category.id}" }
+        return category.copy(customName = trimmed, icon = icon)
     }
 
     override suspend fun deleteCategory(category: Category) {
@@ -165,13 +175,24 @@ class OfflineFirstLedgerRepository @Inject constructor(
     }
 }
 
+/** [name] trimmed, if it is 1..[Category.MAX_NAME_LENGTH] long and no other added category of [type] has it. */
+private fun checkedName(categories: List<Category>, type: TransactionType, name: String, exceptId: String?): String {
+    val trimmed = name.trim()
+    require(trimmed.isNotEmpty() && trimmed.length <= Category.MAX_NAME_LENGTH) { "Invalid name" }
+    val taken = categories.any {
+        it.id != exceptId && it.type == type && it.customName?.equals(trimmed, ignoreCase = true) == true
+    }
+    require(!taken) { "Category $trimmed already exists" }
+    return trimmed
+}
+
 private fun categoriesById(custom: List<CategoryEntity>): Map<String, Category> =
     (Category.builtIn + custom.map { it.toModel() }).associateBy { it.id }
 
 private fun BudgetEntity.toEntry() =
     BudgetEntry(categoryId, fromMonth, amount, walletId, rollover, BudgetPeriodKind.valueOf(period))
 
-private fun CategoryEntity.toModel() = Category(id, TransactionType.valueOf(type), name)
+private fun CategoryEntity.toModel() = Category(id, TransactionType.valueOf(type), name, CategoryIcon.fromKey(icon))
 
 private fun TransactionEntity.toModel(categories: Map<String, Category>): Transaction {
     val type = TransactionType.valueOf(type)

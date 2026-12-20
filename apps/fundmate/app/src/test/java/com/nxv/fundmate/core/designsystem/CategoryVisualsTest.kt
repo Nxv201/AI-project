@@ -3,6 +3,7 @@ package com.nxv.fundmate.core.designsystem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.TransactionType
 import org.junit.Assert.assertEquals
@@ -59,5 +60,27 @@ class CategoryVisualsTest {
     @Test fun customCategory_namedLikeBuiltInIdIsStillCustom() {
         val visual = categoryVisual(Category("FOOD", TransactionType.EXPENSE, "Ăn vặt"))
         assertEquals(Icons.AutoMirrored.Rounded.Label, visual.icon)
+    }
+
+    @Test fun ac45_customCategory_usesThePickedIcon_andKeepsItsColour() {
+        val plain = categoryVisual(Category("id-123", TransactionType.EXPENSE, "Cầu lông"))
+        val picked = categoryVisual(Category("id-123", TransactionType.EXPENSE, "Cầu lông", CategoryIcon.BADMINTON))
+        assertEquals(CategoryIcon.BADMINTON.vector, picked.icon)
+        assertEquals(plain.color, picked.color)
+    }
+
+    @Test fun pickableIcons_areAtLeast100_allDifferent_andNoneIsABuiltInIcon() {
+        val vectors = CategoryIcon.entries.map { it.vector }
+        assertTrue(vectors.size >= 100)
+        assertEquals(vectors.size, vectors.toSet().size)
+        val builtIn = DefaultCategory.entries.map { categoryVisual(Category.of(it)).icon }.toSet()
+        assertTrue(vectors.none { it in builtIn })
+        assertEquals(Icons.AutoMirrored.Rounded.Label, CategoryIcon.LABEL.vector)
+    }
+
+    @Test fun iconKeys_readBackByName() {
+        CategoryIcon.entries.forEach { assertEquals(it, CategoryIcon.fromKey(it.name)) }
+        assertEquals(null, CategoryIcon.fromKey(null))
+        assertEquals(null, CategoryIcon.fromKey("UNKNOWN"))
     }
 }

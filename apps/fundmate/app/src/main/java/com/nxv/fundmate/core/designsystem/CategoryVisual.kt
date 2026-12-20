@@ -1,7 +1,6 @@
 package com.nxv.fundmate.core.designsystem
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -17,18 +16,19 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.DefaultCategory
 
-/** The icon and accent colour a category is drawn with. Derived from the category id, never stored. */
+/** The icon and accent colour a category is drawn with. The colour comes from the category id and is never stored. */
 @Immutable
 data class CategoryVisual(val icon: ImageVector, val color: Color)
 
 /**
- * Visual for [category]. Built-in categories have a fixed icon and colour; user-made ones get the label icon and a
- * palette colour picked from the id, so it is the same on every launch.
+ * Visual for [category]. Built-in categories have a fixed icon and colour; user-made ones get the icon the user picked
+ * (the label icon until they pick one) and a palette colour picked from the id, so it is the same on every launch.
  */
 fun categoryVisual(category: Category): CategoryVisual {
-    val default = category.default ?: return customVisual(category.id)
+    val default = category.default ?: return customVisual(category.id, category.icon ?: CategoryIcon.LABEL)
     return when (default) {
         DefaultCategory.FOOD -> CategoryVisual(Icons.Rounded.Restaurant, CategoryOrange)
 
@@ -56,7 +56,7 @@ fun categoryVisual(category: Category): CategoryVisual {
     }
 }
 
-private fun customVisual(id: String) = CategoryVisual(
-    icon = Icons.AutoMirrored.Rounded.Label,
+private fun customVisual(id: String, icon: CategoryIcon) = CategoryVisual(
+    icon = icon.vector,
     color = CategoryPalette[Math.floorMod(id.hashCode(), CategoryPalette.size)]
 )
