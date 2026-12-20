@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -49,7 +46,9 @@ import com.nxv.fundmate.core.model.TransactionType
 
 private const val ICON_COLUMNS = 6
 private val PickerMaxHeight = 300.dp
-private val IconCellSize = 24.dp
+private val IconCellSize = 22.dp
+private val CellSize = 36.dp
+private val CellGap = 6.dp
 
 /**
  * Name and icon of a category the user adds ([editing] null) or changes. [taken] holds the lower-case labels already
@@ -67,36 +66,25 @@ internal fun CategoryEditorDialog(
     var name by rememberSaveable { mutableStateOf(editing?.customName.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(editing?.icon ?: CategoryIcon.LABEL) }
     val trimmed = name.trim()
-    val own = editing?.customName?.lowercase()
-    val duplicate = trimmed.lowercase().let { it in taken && it != own }
+    val duplicate = isTakenName(trimmed, taken, editing)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(if (editing == null) R.string.category_add_title else R.string.category_edit_title))
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(Category.MAX_NAME_LENGTH) },
-                    label = { Text(stringResource(R.string.category_name)) },
-                    leadingIcon = { Icon(icon.vector, contentDescription = null, tint = accent) },
-                    singleLine = true,
-                    isError = duplicate,
-                    supportingText = if (duplicate) {
-                        { Text(stringResource(R.string.category_duplicate)) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag(LedgerTestTags.CATEGORY_NAME)
-                )
-                Text(stringResource(R.string.category_icon), style = MaterialTheme.typography.labelLarge)
-                CategoryIconPicker(selected = icon, accent = accent, onSelect = { icon = it })
-            }
+            CategoryEditorFields(
+                name = name,
+                onNameChange = { name = it.take(Category.MAX_NAME_LENGTH) },
+                icon = icon,
+                onIconChange = { icon = it },
+                duplicate = duplicate,
+                accent = accent
+            )
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(trimmed, icon.takeUnless { it == CategoryIcon.LABEL }) },
+                onClick = { onConfirm(trimmed, icon.storedOrNull()) },
                 enabled = trimmed.isNotEmpty() && !duplicate
             ) {
                 Text(stringResource(R.string.add_save))
@@ -113,6 +101,45 @@ internal fun CategoryEditorDialog(
             }
         }
     )
+}
+
+/** True when [name] (trimmed) is already used by another category; [editing]'s own name stays allowed. */
+internal fun isTakenName(name: String, taken: Set<String>, editing: Category?): Boolean {
+    val key = name.lowercase()
+    return key in taken && key != editing?.customName?.lowercase()
+}
+
+/** What is saved for the picked icon: nothing for the default label icon. */
+internal fun CategoryIcon.storedOrNull(): CategoryIcon? = takeUnless { it == CategoryIcon.LABEL }
+
+/** The name field (with the picked icon in front) and the icon picker of [CategoryEditorDialog]. */
+@Composable
+internal fun CategoryEditorFields(
+    name: String,
+    onNameChange: (String) -> Unit,
+    icon: CategoryIcon,
+    onIconChange: (CategoryIcon) -> Unit,
+    duplicate: Boolean,
+    accent: Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = onNameChange,
+            label = { Text(stringResource(R.string.category_name)) },
+            leadingIcon = { Icon(icon.vector, contentDescription = null, tint = accent) },
+            singleLine = true,
+            isError = duplicate,
+            supportingText = if (duplicate) {
+                { Text(stringResource(R.string.category_duplicate)) }
+            } else {
+                null
+            },
+            modifier = Modifier.fillMaxWidth().testTag(LedgerTestTags.CATEGORY_NAME)
+        )
+        Text(stringResource(R.string.category_icon), style = MaterialTheme.typography.labelLarge)
+        CategoryIconPicker(selected = icon, accent = accent, onSelect = onIconChange)
+    }
 }
 
 /**
@@ -168,7 +195,7 @@ private fun CategoryIconPicker(selected: CategoryIcon, accent: Color, onSelect: 
             .heightIn(max = PickerMaxHeight)
             .verticalScroll(rememberScrollState())
             .selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(CellGap)
     ) {
         CategoryIconGroup.entries.forEach { group ->
             val icons = CategoryIcon.entries.filter { it.group == group }
@@ -179,13 +206,12 @@ private fun CategoryIconPicker(selected: CategoryIcon, accent: Color, onSelect: 
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             icons.chunked(ICON_COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CellGap)) {
                     row.forEach { icon ->
                         val number = icons.indexOf(icon) + 1
                         val description = stringResource(R.string.category_icon_option, groupLabel, number)
                         IconCell(icon, description, icon == selected, accent) { onSelect(icon) }
                     }
-                    repeat(ICON_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -193,17 +219,10 @@ private fun CategoryIconPicker(selected: CategoryIcon, accent: Color, onSelect: 
 }
 
 @Composable
-private fun RowScope.IconCell(
-    icon: CategoryIcon,
-    description: String,
-    selected: Boolean,
-    accent: Color,
-    onClick: () -> Unit
-) {
+private fun IconCell(icon: CategoryIcon, description: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .weight(1f)
-            .aspectRatio(1f)
+            .size(CellSize)
             .clip(CircleShape)
             .background(if (selected) accent else MaterialTheme.colorScheme.surfaceVariant)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
