@@ -3,80 +3,183 @@ package com.nxv.fundmate.feature.budget
 import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.Transaction
+import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.observeBudgets
 import com.nxv.fundmate.testing.setBudget
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Spec release 2, criterion 6 (đặt ngân sách). */
+/** Budgets screen: overview, create / edit sheet (spec release 2 criterion 6, AC34-AC37). */
 class BudgetViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeLedgerRepository()
+    private val today = LocalDate.of(2026, 12, 20)
+    private val dec = YearMonth.of(2026, 12)
+    private val jan = YearMonth.of(2027, 1)
 
-    private fun BudgetViewModel.food() = uiState.value.rows.first { it.category == Category.FOOD }
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
+        BudgetViewModel(handle, repository, FakeTimeProvider(today))
 
-    @Test fun listsOnlyExpenseCategories() {
-        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
-        assertTrue(vm.uiState.value.rows.isNotEmpty())
-        assertTrue(vm.uiState.value.rows.none { it.category == Category.SALARY })
+    private fun spend(id: String, amount: Long, date: LocalDate = today, category: Category = Category.FOOD) =
+        Transaction(id, TransactionType.EXPENSE, amount, category, "", date, 1)
+
+    private fun BudgetViewModel.choice(id: String) = uiState.value.editor!!.choices.first { it.id == id }
+
+    @Test fun ac34_overviewOfThisMonth() = runTest {
+        repository.setBudget(Category.FOOD, 5_000_000)
+        repository.setBudget(Category.GROUP_FUND, 3_000_000)
+        repository.set(spend("a", 3_500_000), spend("b", 2_500_000, category = Category.GROUP_FUND))
+
+        val overview = viewModel().uiState.value.overview!!
+
+        assertEquals(8_000_000L, overview.total)
+        assertEquals(2_000_000L, overview.canSpend)
+        assertEquals(12, overview.daysLeft)
     }
 
-    @Test fun ac6_1_setThreeMillion_isSaved() = runTest {
-        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
-        vm.onEdit(vm.food())
+    @Test fun editorListsExpenseCategories_withTheOverallFirst() {
+        val vm = viewModel()
+        vm.onCreate()
+
+        val choices = vm.uiState.value.editor!!.choices
+        assertEquals(Budget.ALL_EXPENSES_ID, choices.first().id)
+        assertTrue(choices.none { it.category?.type == TransactionType.INCOME })
+        assertTrue(choices.none { it.category?.isAdjustment == true })
+    }
+
+    /** AC36: a category that already has a limit this month is taken and cannot be picked. */
+    @Test fun ac36_categoryWithALimit_isTaken() = runTest {
+        repository.setBudget(Category.FOOD, 1_000_000)
+        val vm = viewModel()
+        vm.onCreate()
+
+        assertTrue(vm.choice(Category.FOOD.id).taken)
+        vm.onSelect(vm.choice(Category.FOOD.id))
+        assertNull(vm.uiState.value.editor!!.selectedId)
+    }
+
+    @Test fun ac6_1_createThreeMillion_isSavedFromThisMonth() = runTest {
+        val vm = viewModel()
+        vm.onCreate()
+        vm.onSelect(vm.choice(Category.FOOD.id))
         vm.onAmountChange("3.000.000")
         vm.onSave()
 
-        assertEquals(listOf(Budget(Category.FOOD, 3_000_000)), repository.observeBudgets().first())
-        assertEquals(3_000_000L, vm.food().amount)
-        assertNull(vm.uiState.value.editing)
+        assertEquals(listOf(Budget(Category.FOOD, 3_000_000)), repository.observeBudgets(dec).first().categories)
+        assertTrue(repository.observeBudgets(YearMonth.of(2026, 11)).first().isEmpty)
+        assertNull(vm.uiState.value.editor)
     }
 
-    @Test fun ac6_2_emptyOrZero_showsErrorAndSavesNothing() = runTest {
-        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
-        vm.onEdit(vm.food())
+    /** AC37: "Tháng sau" leaves this month alone. */
+    @Test fun ac37_fromNextMonth() = runTest {
+        val vm = viewModel()
+        vm.onCreate()
+        vm.onSelect(vm.choice(Budget.ALL_EXPENSES_ID))
+        vm.onAmountChange("10000000")
+        vm.onFromNextMonthChange(true)
         vm.onSave()
-        assertTrue(vm.uiState.value.showAmountError)
 
+        assertNull(repository.observeBudgets(dec).first().overall)
+        assertEquals(10_000_000L, repository.observeBudgets(jan).first().overall)
+    }
+
+    @Test fun ac6_2_noCategoryOrNoAmount_showsErrorsAndSavesNothing() = runTest {
+        val vm = viewModel()
+        vm.onCreate()
+        vm.onSave()
+        assertTrue(vm.uiState.value.editor!!.showCategoryError)
+        assertTrue(vm.uiState.value.editor!!.showAmountError)
+
+        vm.onSelect(vm.choice(Category.FOOD.id))
         vm.onAmountChange("0")
         vm.onSave()
-        assertTrue(vm.uiState.value.showAmountError)
-
-        vm.onAmountChange("abc")
-        vm.onSave()
-        assertTrue(vm.uiState.value.showAmountError)
-        assertTrue(repository.observeBudgets().first().isEmpty())
+        assertFalse(vm.uiState.value.editor!!.showCategoryError)
+        assertTrue(vm.uiState.value.editor!!.showAmountError)
+        assertTrue(repository.observeBudgets(dec).first().isEmpty)
     }
 
-    @Test fun ac6_3_removeBudget() = runTest {
+    @Test fun editOpensWithTheLimit_andOnlyThatCategory() = runTest {
         repository.setBudget(Category.FOOD, 3_000_000)
-        val vm = BudgetViewModel(SavedStateHandle(), repository, FakeTimeProvider())
-        vm.onEdit(vm.food())
-        assertEquals("3000000", vm.uiState.value.amountText)
+        val vm = viewModel()
+        vm.onEdit(Category.FOOD.id)
 
-        vm.onRemove()
-
-        assertTrue(repository.observeBudgets().first().isEmpty())
-        assertNull(vm.food().amount)
+        val editor = vm.uiState.value.editor!!
+        assertEquals("3000000", editor.amountText)
+        assertEquals(listOf(Category.FOOD.id), editor.choices.map { it.id })
+        assertEquals(Category.FOOD.id, editor.selectedId)
     }
 
-    @Test fun openDialogSurvivesProcessDeath() {
+    @Test fun ac6_3_remove_thenUndo() = runTest {
+        repository.setBudget(Category.FOOD, 3_000_000)
+        val vm = viewModel()
+
+        vm.onRemove(Category.FOOD.id)
+        assertTrue(repository.observeBudgets(dec).first().isEmpty)
+        assertEquals(Category.FOOD, vm.lastRemoved.value?.category)
+
+        vm.onUndoRemove()
+        assertEquals(3_000_000L, repository.observeBudgets(dec).first().categories.single().amount)
+        assertNull(vm.lastRemoved.value)
+    }
+
+    @Test fun suggestion_isTheAverageOfTheThreeMonthsBefore() = runTest {
+        repository.set(
+            spend("sep", 900_000, LocalDate.of(2026, 9, 5)),
+            spend("oct", 600_000, LocalDate.of(2026, 10, 5)),
+            spend("nov", 1_050_500, LocalDate.of(2026, 11, 5)),
+            spend("aug", 9_000_000, LocalDate.of(2026, 8, 5))
+        )
+        val vm = viewModel()
+        vm.onCreate()
+        assertNull(vm.uiState.value.editor!!.suggestion)
+
+        vm.onSelect(vm.choice(Category.FOOD.id))
+        assertEquals(850_000L, vm.uiState.value.editor!!.suggestion)
+        vm.onUseSuggestion()
+        assertEquals("850000", vm.uiState.value.editor!!.amountText)
+    }
+
+    @Test fun pastMonths_areReadOnly_andNextMonthIsTheLastOne() {
+        val vm = viewModel()
+        vm.onPreviousMonth()
+        assertFalse(vm.uiState.value.canEdit)
+        vm.onCreate()
+        assertNull(vm.uiState.value.editor)
+
+        vm.onNextMonth()
+        vm.onNextMonth()
+        assertEquals(jan, vm.uiState.value.month)
+        assertFalse(vm.uiState.value.canGoNext)
+        vm.onNextMonth()
+        assertEquals(jan, vm.uiState.value.month)
+        vm.onCreate()
+        assertFalse(vm.uiState.value.editor!!.canPickNextMonth)
+    }
+
+    @Test fun monthAndOpenSheetSurviveProcessDeath() {
         val handle = SavedStateHandle()
-        BudgetViewModel(handle, repository, FakeTimeProvider()).apply {
-            onEdit(food())
+        viewModel(handle).apply {
+            onNextMonth()
+            onCreate()
+            onSelect(choice(Category.FOOD.id))
             onAmountChange("150000")
         }
-        val restored = BudgetViewModel(handle, repository, FakeTimeProvider()).uiState.value
-        assertEquals(Category.FOOD, restored.editing?.category)
-        assertEquals("150000", restored.amountText)
+        val restored = viewModel(handle).uiState.value
+        assertEquals(jan, restored.month)
+        assertEquals(Category.FOOD.id, restored.editor?.selectedId)
+        assertEquals("150000", restored.editor?.amountText)
     }
 }

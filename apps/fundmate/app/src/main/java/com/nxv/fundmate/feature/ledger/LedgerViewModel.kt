@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
-import com.nxv.fundmate.core.model.BudgetStatus
+import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
@@ -72,7 +72,11 @@ class LedgerViewModel @Inject constructor(
                     items = items,
                     canGoNext = month < currentMonth,
                     // Budgets cover every wallet, so they only make sense on the unfiltered ledger.
-                    budgets = if (walletId == null) BudgetStatus.of(budgets.categories, summary) else emptyList(),
+                    budget = if (walletId == null) {
+                        BudgetOverview.of(budgets, summary, month, today).takeUnless { it.isEmpty }
+                    } else {
+                        null
+                    },
                     walletsTotal = WalletBalance.total(wallets),
                     transfers = transfers.map {
                         TransferRow(it, names[it.fromWalletId].orEmpty(), names[it.toWalletId].orEmpty())

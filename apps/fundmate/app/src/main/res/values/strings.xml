@@ -82,13 +82,7 @@
     <string name="ledger_more">Thêm tuỳ chọn</string>
     <string name="ledger_by_category">Chi theo danh mục</string>
     <string name="budget_title">Ngân sách</string>
-    <string name="budget_hint" formatted="false">Đặt hạn mức chi mỗi tháng cho từng danh mục. App báo khi chi vượt hạn mức.</string>
-    <string name="budget_none">Chưa đặt</string>
-    <string name="budget_set">Đặt ngân sách</string>
-    <string name="budget_dialog_title">Ngân sách: %1$s</string>
     <string name="budget_amount">Hạn mức mỗi tháng (đ)</string>
-    <string name="budget_remove">Bỏ ngân sách</string>
-    <string name="budget_spent_of">%1$s / %2$s</string>
     <string name="budget_over">Vượt ngân sách %1$s</string>
     <string name="backup_export">Xuất sao lưu</string>
     <string name="backup_import">Nhập sao lưu</string>
@@ -262,6 +256,42 @@
     <string name="add_close">Đóng</string>
     <string name="chart_percent">%1$d%%</string>
     <string name="budget_card_title">Ngân sách</string>
+    <string name="budget_card_can_spend">Có thể chi %1$s</string>
+    <plurals name="budget_card_days">
+        <item quantity="other">còn %1$d ngày</item>
+    </plurals>
+    <string name="budget_can_spend">Số tiền bạn có thể chi</string>
+    <string name="budget_over_total">Đã vượt ngân sách</string>
+    <string name="budget_daily_safe">Nên chi %1$s/ngày</string>
+    <string name="budget_total">Tổng ngân sách</string>
+    <string name="budget_spent_total">Tổng đã chi</string>
+    <plurals name="budget_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
+    <string name="budget_days_label">Đến cuối tháng</string>
+    <string name="budget_gauge_cd">Đã chi %1$d%% tổng ngân sách</string>
+    <string name="budget_create">Tạo ngân sách</string>
+    <string name="budget_edit_title">Sửa ngân sách</string>
+    <string name="budget_remaining">Còn lại %1$s</string>
+    <string name="budget_over_short">Vượt %1$s</string>
+    <string name="budget_spent">Đã chi %1$s</string>
+    <string name="budget_today">Hôm nay</string>
+    <string name="budget_all">Tất cả khoản chi</string>
+    <string name="budget_planned">Đặt trước</string>
+    <string name="budget_past">Tháng đã qua: chỉ xem, không sửa được.</string>
+    <string name="budget_empty_title">Đặt hạn mức cho tháng này</string>
+    <string name="budget_empty_message">Để biết mỗi ngày còn được chi bao nhiêu và danh mục nào sắp vượt.</string>
+    <string name="budget_category">Danh mục</string>
+    <string name="budget_taken">Đã đặt</string>
+    <string name="budget_pick_category">Chọn một danh mục</string>
+    <string name="budget_suggestion">Gợi ý: TB 3 tháng %1$s</string>
+    <string name="budget_apply_from">Áp dụng từ</string>
+    <string name="budget_this_month">Tháng này</string>
+    <string name="budget_next_month">Tháng sau</string>
+    <string name="budget_repeat_note">Tự lặp lại các tháng sau. Sửa lúc nào cũng được.</string>
+    <string name="budget_action_edit">Sửa</string>
+    <string name="budget_action_delete">Xoá</string>
+    <string name="budget_removed">Đã bỏ ngân sách %1$s</string>
     <string name="add_done">Xong</string>
     <string name="hero_total_balance">Tổng số dư</string>
     <string name="keypad_invalid">Không hợp lệ</string>

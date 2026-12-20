@@ -5,99 +5,295 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
+import com.nxv.fundmate.core.model.Budget
+import com.nxv.fundmate.core.model.BudgetOverview
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.MonthBudgets
+import com.nxv.fundmate.core.model.MonthSummary
 import com.nxv.fundmate.core.model.TransactionType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** One expense category and its monthly limit, or null when it has none. */
-data class BudgetRowState(val category: Category, val amount: Long?)
+/** One tile of the category grid in the editor; [category] null is "Tất cả khoản chi". */
+data class BudgetChoice(val id: String, val category: Category?, val taken: Boolean)
 
-data class BudgetUiState(
-    val rows: List<BudgetRowState> = emptyList(),
-    /** The category whose limit is being edited in the dialog, if any. */
-    val editing: BudgetRowState? = null,
-    /** Digits only. */
-    val amountText: String = "",
+/**
+ * The create / edit sheet. [editingId] is the limit being changed (null when creating). [selectedId] is the
+ * picked tile. [fromNextMonth] applies the limit from the month after the one on screen. [suggestion] is the
+ * average spending of the three months before, for the picked tile (null when there was none).
+ */
+data class BudgetEditorState(
+    val editingId: String?,
+    val choices: List<BudgetChoice>,
+    val selectedId: String?,
+    val amountText: String,
+    val fromNextMonth: Boolean,
+    val canPickNextMonth: Boolean,
+    val suggestion: Long?,
+    val showCategoryError: Boolean = false,
     val showAmountError: Boolean = false
 )
 
+data class BudgetUiState(
+    val month: YearMonth,
+    val today: LocalDate,
+    val overview: BudgetOverview? = null,
+    val canGoNext: Boolean = false,
+    /** Past months are read-only: a change from a past month would rewrite the months after it. */
+    val canEdit: Boolean = true,
+    val editor: BudgetEditorState? = null
+)
+
+/** A limit removed with "Xoá", kept for the "Hoàn tác" snackbar. */
+data class RemovedBudget(val categoryId: String, val category: Category?, val amount: Long, val month: YearMonth)
+
 /**
- * Budgets screen: lists expense categories and edits one limit at a time. The open dialog and its
- * draft live in [SavedStateHandle], so they survive rotation and process death.
+ * Budgets screen: the month's overview (can-spend gauge, totals, one row per limit) and the create / edit sheet.
+ * The month and the sheet's draft live in [SavedStateHandle], so they survive rotation and process death.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
+@Suppress("TooManyFunctions") // One handler per control on the screen and in the sheet.
 class BudgetViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: LedgerRepository,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
-    /** Limits set here apply from this month on. */
-    private val month: YearMonth = YearMonth.from(timeProvider.today())
+    private val today: LocalDate = timeProvider.today()
+    private val currentMonth: YearMonth = YearMonth.from(today)
+    private val month = savedStateHandle.getStateFlow(KEY_MONTH, currentMonth.toString())
 
-    val uiState: StateFlow<BudgetUiState> = combine(
-        repository.observeCategories(),
-        repository.observeBudgets(month),
+    private val draft = combine(
+        savedStateHandle.getStateFlow(KEY_OPEN, false),
         savedStateHandle.getStateFlow<String?>(KEY_EDITING, null),
+        savedStateHandle.getStateFlow<String?>(KEY_SELECTED, null),
         savedStateHandle.getStateFlow(KEY_AMOUNT, ""),
-        savedStateHandle.getStateFlow(KEY_ERROR, false)
-    ) { categories, budgets, editingId, amountText, showError ->
-        val limits = budgets.categories.associate { it.category.id to it.amount }
-        val rows = categories.filter { it.type == TransactionType.EXPENSE }
-            .map { BudgetRowState(it, limits[it.id]) }
-        BudgetUiState(rows, rows.find { it.category.id == editingId }, amountText, showError)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, BudgetUiState())
+        savedStateHandle.getStateFlow(KEY_NEXT, false)
+    ) { open, editing, selected, amount, next -> Draft(open, editing, selected, amount, next) }
 
-    fun onEdit(row: BudgetRowState) {
-        savedStateHandle[KEY_EDITING] = row.category.id
-        savedStateHandle[KEY_AMOUNT] = row.amount?.toString().orEmpty()
-        savedStateHandle[KEY_ERROR] = false
+    private val errors = combine(
+        savedStateHandle.getStateFlow(KEY_CATEGORY_ERROR, false),
+        savedStateHandle.getStateFlow(KEY_AMOUNT_ERROR, false),
+        ::Pair
+    )
+
+    val uiState: StateFlow<BudgetUiState> = month.map(YearMonth::parse)
+        .flatMapLatest { month ->
+            val data = combine(
+                repository.observeCategories(),
+                repository.observeBudgets(month),
+                repository.observeMonth(month),
+                averages(month)
+            ) { categories, budgets, items, averages ->
+                Data(categories, budgets, MonthSummary.from(items), averages)
+            }
+            combine(data, draft, errors) { d, draft, (categoryError, amountError) ->
+                val overview = BudgetOverview.of(d.budgets, d.summary, month, today)
+                val canEdit = month >= currentMonth
+                BudgetUiState(
+                    month = month,
+                    today = today,
+                    overview = overview,
+                    canGoNext = month < currentMonth.plusMonths(MONTHS_AHEAD),
+                    canEdit = canEdit,
+                    editor = editorState(d, draft, month, categoryError, amountError).takeIf { draft.open && canEdit }
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, BudgetUiState(currentMonth, today))
+
+    private val _lastRemoved = MutableStateFlow<RemovedBudget?>(null)
+    val lastRemoved: StateFlow<RemovedBudget?> = _lastRemoved.asStateFlow()
+
+    fun onPreviousMonth() = setMonth(YearMonth.parse(month.value).minusMonths(1))
+
+    fun onNextMonth() {
+        if (uiState.value.canGoNext) setMonth(YearMonth.parse(month.value).plusMonths(1))
+    }
+
+    fun onCreate() = openEditor(editingId = null, selectedId = null, amount = null)
+
+    /** Opens the sheet on the limit of [categoryId] ([Budget.ALL_EXPENSES_ID] for the overall one). */
+    fun onEdit(categoryId: String) {
+        val overview = uiState.value.overview ?: return
+        val amount = if (categoryId == Budget.ALL_EXPENSES_ID) {
+            overview.overall?.limit
+        } else {
+            overview.rows.firstOrNull { it.budget.category.id == categoryId }?.budget?.amount
+        }
+        openEditor(editingId = categoryId, selectedId = categoryId, amount = amount)
+    }
+
+    fun onSelect(choice: BudgetChoice) {
+        if (choice.taken) return
+        savedStateHandle[KEY_SELECTED] = choice.id
+        savedStateHandle[KEY_CATEGORY_ERROR] = false
     }
 
     fun onAmountChange(text: String) {
         savedStateHandle[KEY_AMOUNT] = text.filter(Char::isDigit).trimStart('0').take(MAX_AMOUNT_DIGITS)
-        savedStateHandle[KEY_ERROR] = false
+        savedStateHandle[KEY_AMOUNT_ERROR] = false
     }
 
-    /** Saves the limit; an empty or zero amount shows an error and saves nothing. */
+    fun onUseSuggestion() {
+        uiState.value.editor?.suggestion?.let { onAmountChange(it.toString()) }
+    }
+
+    fun onFromNextMonthChange(next: Boolean) {
+        savedStateHandle[KEY_NEXT] = next && uiState.value.editor?.canPickNextMonth == true
+    }
+
+    /** Saves the limit; no tile or an empty / zero amount shows an error and saves nothing. */
     fun onSave() {
-        val editing = uiState.value.editing ?: return
-        val amount = uiState.value.amountText.toLongOrNull() ?: 0L
-        if (amount <= 0) {
-            savedStateHandle[KEY_ERROR] = true
-            return
-        }
+        val editor = uiState.value.editor ?: return
+        val selected = editor.selectedId
+        val amount = editor.amountText.toLongOrNull() ?: 0L
+        savedStateHandle[KEY_CATEGORY_ERROR] = selected == null
+        savedStateHandle[KEY_AMOUNT_ERROR] = amount <= 0
+        if (selected == null || amount <= 0) return
+        val from = YearMonth.parse(month.value).let { if (editor.fromNextMonth) it.plusMonths(1) else it }
         viewModelScope.launch {
-            repository.setBudget(editing.category.id, amount, month)
+            repository.setBudget(selected, amount, from)
             onDismiss()
         }
     }
 
-    fun onRemove() {
-        val editing = uiState.value.editing ?: return
+    /** Ends the limit of [categoryId] from the month on screen; "Hoàn tác" puts it back. */
+    fun onRemove(categoryId: String) {
+        val state = uiState.value
+        val row = state.overview?.rows?.firstOrNull { it.budget.category.id == categoryId }
+        val amount = if (categoryId == Budget.ALL_EXPENSES_ID) state.overview?.overall?.limit else row?.budget?.amount
+        if (amount == null || !state.canEdit) return
         viewModelScope.launch {
-            repository.removeBudget(editing.category.id, month)
+            repository.removeBudget(categoryId, state.month)
+            _lastRemoved.value = RemovedBudget(categoryId, row?.budget?.category, amount, state.month)
             onDismiss()
         }
+    }
+
+    fun onUndoRemove() {
+        val removed = _lastRemoved.value ?: return
+        _lastRemoved.value = null
+        viewModelScope.launch { repository.setBudget(removed.categoryId, removed.amount, removed.month) }
+    }
+
+    fun onRemovedShown() {
+        _lastRemoved.value = null
     }
 
     fun onDismiss() {
+        savedStateHandle[KEY_OPEN] = false
         savedStateHandle[KEY_EDITING] = null
+        savedStateHandle[KEY_SELECTED] = null
         savedStateHandle[KEY_AMOUNT] = ""
-        savedStateHandle[KEY_ERROR] = false
+        savedStateHandle[KEY_NEXT] = false
+        savedStateHandle[KEY_CATEGORY_ERROR] = false
+        savedStateHandle[KEY_AMOUNT_ERROR] = false
     }
+
+    private fun setMonth(value: YearMonth) {
+        onDismiss()
+        savedStateHandle[KEY_MONTH] = value.toString()
+    }
+
+    private fun openEditor(editingId: String?, selectedId: String?, amount: Long?) {
+        if (!uiState.value.canEdit) return
+        savedStateHandle[KEY_EDITING] = editingId
+        savedStateHandle[KEY_SELECTED] = selectedId
+        savedStateHandle[KEY_AMOUNT] = amount?.toString().orEmpty()
+        savedStateHandle[KEY_NEXT] = false
+        savedStateHandle[KEY_CATEGORY_ERROR] = false
+        savedStateHandle[KEY_AMOUNT_ERROR] = false
+        savedStateHandle[KEY_OPEN] = true
+    }
+
+    private fun editorState(
+        data: Data,
+        draft: Draft,
+        month: YearMonth,
+        categoryError: Boolean,
+        amountError: Boolean
+    ): BudgetEditorState {
+        val taken = data.budgets.categories.map { it.category.id }.toSet() +
+            listOfNotNull(Budget.ALL_EXPENSES_ID.takeIf { data.budgets.overall != null })
+        val all = listOf(BudgetChoice(Budget.ALL_EXPENSES_ID, null, Budget.ALL_EXPENSES_ID in taken)) +
+            data.categories.filter { it.type == TransactionType.EXPENSE && !it.isAdjustment }
+                .map { BudgetChoice(it.id, it, it.id in taken) }
+        val choices = if (draft.editingId != null) {
+            all.filter { it.id == draft.editingId }.map { it.copy(taken = false) }
+        } else {
+            all
+        }
+        val canPickNext = month < currentMonth.plusMonths(MONTHS_AHEAD)
+        return BudgetEditorState(
+            editingId = draft.editingId,
+            choices = choices,
+            selectedId = draft.selectedId,
+            amountText = draft.amount,
+            fromNextMonth = draft.fromNext && canPickNext,
+            canPickNextMonth = canPickNext,
+            suggestion = draft.selectedId?.let { data.averages[it] }?.takeIf { it > 0 },
+            showCategoryError = categoryError,
+            showAmountError = amountError
+        )
+    }
+
+    /**
+     * Average monthly spending over the three months before [month], per category id and for
+     * [Budget.ALL_EXPENSES_ID], rounded down to a thousand đồng.
+     */
+    private fun averages(month: YearMonth) = combine(
+        (1..SUGGESTION_MONTHS).map { repository.observeMonth(month.minusMonths(it.toLong())) }
+    ) { months ->
+        val summaries = months.map { MonthSummary.from(it.toList()) }
+        val byCategory = summaries.flatMap { it.expenseByCategory }
+            .groupBy { it.category.id }
+            .mapValues { (_, totals) -> roundDown(totals.sumOf { it.amount } / SUGGESTION_MONTHS) }
+        byCategory + (Budget.ALL_EXPENSES_ID to roundDown(summaries.sumOf { it.expense } / SUGGESTION_MONTHS))
+    }
+
+    private fun roundDown(amount: Long) = amount / ROUND_TO * ROUND_TO
+
+    private data class Draft(
+        val open: Boolean,
+        val editingId: String?,
+        val selectedId: String?,
+        val amount: String,
+        val fromNext: Boolean
+    )
+
+    private data class Data(
+        val categories: List<Category>,
+        val budgets: MonthBudgets,
+        val summary: MonthSummary,
+        val averages: Map<String, Long>
+    )
 
     private companion object {
         const val MAX_AMOUNT_DIGITS = 12
+        const val MONTHS_AHEAD = 1L
+        const val SUGGESTION_MONTHS = 3
+        const val ROUND_TO = 1_000L
+        const val KEY_MONTH = "month"
+        const val KEY_OPEN = "editorOpen"
         const val KEY_EDITING = "editing"
+        const val KEY_SELECTED = "selected"
         const val KEY_AMOUNT = "amount"
-        const val KEY_ERROR = "error"
+        const val KEY_NEXT = "fromNextMonth"
+        const val KEY_CATEGORY_ERROR = "categoryError"
+        const val KEY_AMOUNT_ERROR = "amountError"
     }
 }
