@@ -86,7 +86,8 @@ tiêu chí từ AC39.
 ## Biểu tượng danh mục tự tạo
 
 Bản 1.4.0: chọn icon (108 icon Material Rounded, 9 nhóm) khi thêm danh mục; nhấn giữ danh mục tự tạo để đổi tên, icon
-hoặc xoá. Tiêu chí AC45-AC47 trong `docs/plans/2026-12-20-category-icons.md`.
+hoặc xoá. Tiêu chí AC45-AC47 trong `docs/plans/2026-12-20-category-icons.md`. Cách thêm icon mới:
+`docs/HOW-TO-ADD-CATEGORY-ICONS.md`.
 
 ## Nguồn tiền (ví), giống Money Lover
 
