@@ -70,6 +70,23 @@
         <item>Chủ nhật</item>
     </string-array>
     <string name="ledger_add">Thêm khoản</string>
+    <string name="ledger_view_list">Danh sách</string>
+    <string name="ledger_view_calendar">Lịch</string>
+    <string name="ledger_calendar_income">↑ Thu</string>
+    <string name="ledger_calendar_expense">↓ Chi</string>
+    <string name="ledger_calendar_net">Chênh lệch</string>
+    <string name="ledger_calendar_income_cd">thu %1$s</string>
+    <string name="ledger_calendar_expense_cd">chi %1$s</string>
+    <string name="ledger_calendar_empty_day">Chưa có khoản nào trong ngày này</string>
+    <string-array name="weekday_short">
+        <item>T2</item>
+        <item>T3</item>
+        <item>T4</item>
+        <item>T5</item>
+        <item>T6</item>
+        <item>T7</item>
+        <item>CN</item>
+    </string-array>
     <string name="ledger_delete">Xoá</string>
     <string name="ledger_deleted">Đã xoá khoản</string>
     <string name="ledger_undo">Hoàn tác</string>

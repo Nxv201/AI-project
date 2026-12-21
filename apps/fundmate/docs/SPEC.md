@@ -89,6 +89,21 @@ Bản 1.4.0: chọn icon (108 icon Material Rounded, 9 nhóm) khi thêm danh m�
 hoặc xoá. Tiêu chí AC45-AC47 trong `docs/plans/2026-12-20-category-icons.md`. Cách thêm icon mới:
 `docs/HOW-TO-ADD-CATEGORY-ICONS.md`.
 
+## Sổ dạng lịch, giống Money Lover
+
+Thiết kế người dùng duyệt ngày 21/12/2026 (mockup bản 2: header giữ nguyên, bỏ 3 tab tháng, thanh điều hướng giữ nguyên).
+Bản 1.5.0. Thanh "Danh sách | Lịch" dưới header Sổ cá nhân; app nhớ chế độ đã chọn. Ở chế độ Lịch: ô Thu / Chi /
+Chênh lệch của tháng, lưới T2 đến CN, mỗi ngày ghi tổng thu (+, xanh lá) và tổng chi (−, đỏ) dạng rút gọn "250k", "1,53tr",
+"11,3tr"; hôm nay tô tròn, ngày đang chọn có viền; bên dưới là các khoản của ngày đang chọn. Điều chỉnh số dư không tính vào ô
+ngày (như tổng tháng). Chuyển tiền giữa ví không hiện ở chế độ Lịch.
+
+- AC48: Given chế độ Lịch, When mở tháng hiện tại, Then ngày hôm nay được chọn và danh sách bên dưới là các khoản của hôm nay.
+- AC49: Given một ngày có thu 7.190.000đ và chi 355.000đ, Then ô ngày đó ghi "+7,19tr" và "−355k".
+- AC50: Given chế độ Lịch, When chạm vào một ngày khác, Then danh sách bên dưới đổi sang các khoản của ngày đó; ngày không có
+  khoản nào ghi "Chưa có khoản nào trong ngày này".
+- AC51: Given đang chọn một ngày trên lịch, When bấm "+", Then form thêm khoản mở sẵn ngày đó (không quá hôm nay).
+- AC52: Given đã chọn Lịch, When mở lại app, Then Sổ vẫn ở chế độ Lịch.
+
 ## Nguồn tiền (ví), giống Money Lover
 
 Thiết kế người dùng duyệt ngày 18/12/2026. Mỗi giao dịch cá nhân thuộc đúng một ví (Tiền mặt, Ngân hàng, Ví điện tử, Khác).

@@ -85,11 +85,14 @@ fun LedgerRoute(
     onBudgetsClick: () -> Unit,
     onWalletsClick: () -> Unit,
     onAdjustCashClick: () -> Unit = onWalletsClick,
+    onAddOnDate: (LocalDate) -> Unit = { onAddClick() },
     viewModel: LedgerViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
-    balanceViewModel: BalanceVisibilityViewModel = hiltViewModel()
+    balanceViewModel: BalanceVisibilityViewModel = hiltViewModel(),
+    viewModeViewModel: LedgerViewModeViewModel = hiltViewModel()
 ) {
     val balanceHidden by balanceViewModel.balanceHidden.collectAsStateWithLifecycle()
+    val viewMode by viewModeViewModel.viewMode.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastDeleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
     val lastDeletedTransfer by viewModel.lastDeletedTransfer.collectAsStateWithLifecycle()
@@ -140,6 +143,7 @@ fun LedgerRoute(
         snackbarHostState = snackbarHostState,
         onAddClick = onAddClick,
         onDelete = viewModel::onDelete,
+        calendar = LedgerCalendarState(viewMode, viewModeViewModel::onChange, onAddOnDate),
         onEdit = { onEditClick(it.id) },
         onCopy = viewModel::onCopy,
         onPreviousMonth = viewModel::onPreviousMonth,
@@ -195,14 +199,20 @@ fun LedgerScreen(
     onDeleteTransfer: (Transfer) -> Unit = {},
     walletActions: LedgerWalletActions = LedgerWalletActions(),
     balance: BalanceCardState = BalanceCardState(),
-    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> }
+    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> },
+    calendar: LedgerCalendarState = LedgerCalendarState()
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
+    val success = uiState as? LedgerUiState.Success
+    // The day picked on the calendar; null until the person taps one, so the default follows the data.
+    var pickedDay by rememberSaveable(success?.month) { mutableStateOf<Long?>(null) }
+    val selectedDay = pickedDay?.let(LocalDate::ofEpochDay)
+        ?: success?.let { defaultCalendarDay(it.month, it.items, it.today ?: LocalDate.now()) }
     Scaffold(
         modifier = modifier,
         topBar = {
             LedgerTopBar(
-                success = uiState as? LedgerUiState.Success,
+                success = success,
                 onPreviousMonth = onPreviousMonth,
                 onNextMonth = onNextMonth,
                 onBudgets = onBudgets,
@@ -210,17 +220,7 @@ fun LedgerScreen(
                 onImport = { confirmImport = true }
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddClick,
-                shape = RoundedCornerShape(LedgerFabCorner),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(LedgerFabSize)
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.ledger_add))
-            }
-        },
+        floatingActionButton = { LedgerFab { calendar.add(selectedDay, onAddClick) } },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         when (uiState) {
@@ -228,17 +228,15 @@ fun LedgerScreen(
                 CircularProgressIndicator()
             }
 
-            is LedgerUiState.Success -> LedgerContent(
+            is LedgerUiState.Success -> LedgerBody(
                 state = uiState,
+                calendar = calendar,
+                selectedDay = selectedDay,
+                onSelectDay = { pickedDay = it.toEpochDay() },
+                rows = LedgerRowActions(onDelete, onEdit, onCopy),
                 balance = balance,
-                onDelete = onDelete,
-                onEdit = onEdit,
-                onWallets = onWallets,
-                onBudgets = onBudgets,
-                onDeleteTransfer = onDeleteTransfer,
-                walletActions = walletActions,
-                modifier = Modifier.padding(padding),
-                onCopy = onCopy
+                links = LedgerLinks(onWallets, onBudgets, onDeleteTransfer, walletActions),
+                modifier = Modifier.padding(padding)
             )
         }
     }
@@ -342,18 +340,72 @@ private fun LedgerActions(
     }
 }
 
+/** Where the list's cards lead: wallets, budgets, deleting a transfer, and the wallet filter and hint. */
+private data class LedgerLinks(
+    val onWallets: () -> Unit,
+    val onBudgets: () -> Unit,
+    val onDeleteTransfer: (Transfer) -> Unit,
+    val walletActions: LedgerWalletActions
+)
+
+/** The "Danh sách | Lịch" switch over the list or the calendar. */
+@Composable
+private fun LedgerBody(
+    state: LedgerUiState.Success,
+    calendar: LedgerCalendarState,
+    selectedDay: LocalDate?,
+    onSelectDay: (LocalDate) -> Unit,
+    rows: LedgerRowActions,
+    balance: BalanceCardState,
+    links: LedgerLinks,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier) {
+        LedgerViewSwitch(
+            mode = calendar.mode,
+            onChange = calendar.onModeChange,
+            modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = SwitchTopGap)
+        )
+        if (calendar.mode == LedgerViewMode.CALENDAR && selectedDay != null) {
+            LedgerCalendarContent(state, selectedDay, onSelectDay, rows, links.walletActions)
+        } else {
+            LedgerContent(
+                state = state,
+                balance = balance,
+                rows = rows,
+                onWallets = links.onWallets,
+                onBudgets = links.onBudgets,
+                onDeleteTransfer = links.onDeleteTransfer,
+                walletActions = links.walletActions
+            )
+        }
+    }
+}
+
+/** "+" at the bottom right. */
+@Composable
+private fun LedgerFab(onClick: () -> Unit) {
+    FloatingActionButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(LedgerFabCorner),
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.size(LedgerFabSize)
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.ledger_add))
+    }
+}
+
 @Composable
 private fun LedgerContent(
     state: LedgerUiState.Success,
     balance: BalanceCardState,
-    onDelete: (Transaction) -> Unit,
-    onEdit: (Transaction) -> Unit,
+    rows: LedgerRowActions,
     onWallets: () -> Unit,
     onBudgets: () -> Unit,
     onDeleteTransfer: (Transfer) -> Unit,
     walletActions: LedgerWalletActions,
-    modifier: Modifier = Modifier,
-    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> }
+    modifier: Modifier = Modifier
 ) {
     val days = remember(state.items) { groupByDay(state.items) }
     LazyColumn(
@@ -375,8 +427,27 @@ private fun LedgerContent(
         if (state.budget != null) {
             item(key = "budgets") { BudgetsCard(state.budget, onBudgets, Modifier.padding(bottom = SectionGap)) }
         }
-        transactionSection(state, days, onDelete, onEdit, onCopy)
+        transactionSection(state, days, rows.onDelete, rows.onEdit, rows.onCopy)
         transferSection(state.transfers, onDeleteTransfer)
+    }
+}
+
+/**
+ * List or calendar, how to switch, and what "+" does on the calendar: [onAddOnDate] opens the add form on the
+ * selected day; null keeps "+" on today.
+ */
+data class LedgerCalendarState(
+    val mode: LedgerViewMode = LedgerViewMode.LIST,
+    val onModeChange: (LedgerViewMode) -> Unit = {},
+    val onAddOnDate: ((LocalDate) -> Unit)? = null
+) {
+    /** "+": on the calendar, the add form opens on [selectedDay]; otherwise [onAddClick] (today). */
+    fun add(selectedDay: LocalDate?, onAddClick: () -> Unit) {
+        if (mode == LedgerViewMode.CALENDAR && selectedDay != null && onAddOnDate != null) {
+            onAddOnDate(selectedDay)
+        } else {
+            onAddClick()
+        }
     }
 }
 
@@ -384,6 +455,7 @@ private fun LedgerContent(
 data class BalanceCardState(val hidden: Boolean = false, val onToggle: () -> Unit = {})
 
 private val ScreenMargin = 16.dp
+private val SwitchTopGap = 8.dp
 private val LedgerFabSize = 60.dp
 private val LedgerFabCorner = 20.dp
 
@@ -399,6 +471,12 @@ object LedgerTestTags {
     const val WALLET_FILTER = "wallet_filter"
     const val BALANCE_HINT = "balance_hint"
     const val ACTIONS = "ledger_actions"
+    const val VIEW_LIST = "ledger_view_list"
+    const val VIEW_CALENDAR = "ledger_view_calendar"
+    const val CALENDAR = "ledger_calendar"
+    const val CALENDAR_EMPTY_DAY = "ledger_calendar_empty_day"
+
+    fun calendarDay(date: LocalDate) = "calendar_day_$date"
 
     fun wallet(id: String) = "wallet_$id"
 

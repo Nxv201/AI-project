@@ -150,6 +150,13 @@ class AddTransactionViewModel @Inject constructor(
         persist(_uiState.value)
     }
 
+    /** The day the add form starts on: the calendar day it was opened from (never after today), or today. */
+    private fun initialDate(): LocalDate =
+        savedStateHandle.get<String>(KEY_INITIAL_DATE)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.let { minOf(it, today) }
+            ?: today
+
     private fun restore(): AddTransactionUiState {
         val type = savedStateHandle.get<String>(KEY_TYPE)?.let(TransactionType::valueOf) ?: TransactionType.EXPENSE
         return AddTransactionUiState(
@@ -158,7 +165,7 @@ class AddTransactionViewModel @Inject constructor(
             categoryId = savedStateHandle[KEY_CATEGORY] ?: Category.defaultFor(type).id,
             note = savedStateHandle[KEY_NOTE] ?: "",
             walletId = savedStateHandle[KEY_WALLET],
-            date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: today,
+            date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: initialDate(),
             maxDate = today,
             isEditing = editingId != null,
             isLoading = editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true
@@ -180,6 +187,7 @@ class AddTransactionViewModel @Inject constructor(
 
         /** Route property of `EditTransactionRoute`. */
         const val KEY_TRANSACTION_ID = "transactionId"
+        const val KEY_INITIAL_DATE = "initialDate"
         private const val KEY_LOADED = "loaded"
         private const val KEY_TYPE = "type"
         private const val KEY_AMOUNT = "amount"

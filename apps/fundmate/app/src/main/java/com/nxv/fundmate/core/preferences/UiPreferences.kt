@@ -14,6 +14,11 @@ interface UiPreferences {
     val balanceHidden: Flow<Boolean>
 
     suspend fun setBalanceHidden(hidden: Boolean)
+
+    /** True when the personal ledger opens as a month calendar instead of a list. List by default. */
+    val ledgerCalendar: Flow<Boolean>
+
+    suspend fun setLedgerCalendar(calendar: Boolean)
 }
 
 class DataStoreUiPreferences @Inject constructor(private val store: DataStore<Preferences>) : UiPreferences {
@@ -23,7 +28,14 @@ class DataStoreUiPreferences @Inject constructor(private val store: DataStore<Pr
         store.edit { it[BALANCE_HIDDEN] = hidden }
     }
 
+    override val ledgerCalendar: Flow<Boolean> = store.data.map { it[LEDGER_CALENDAR] ?: false }
+
+    override suspend fun setLedgerCalendar(calendar: Boolean) {
+        store.edit { it[LEDGER_CALENDAR] = calendar }
+    }
+
     private companion object {
         val BALANCE_HIDDEN = booleanPreferencesKey("balance_hidden")
+        val LEDGER_CALENDAR = booleanPreferencesKey("ledger_calendar")
     }
 }
