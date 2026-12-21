@@ -11,12 +11,7 @@ import java.time.temporal.TemporalAdjusters
 enum class LedgerViewMode { LIST, CALENDAR }
 
 /** One cell of the month calendar: the day, whether it belongs to the month shown, and that day's totals. */
-internal data class CalendarDay(
-    val date: LocalDate,
-    val inMonth: Boolean,
-    val income: Long = 0,
-    val expense: Long = 0
-)
+internal data class CalendarDay(val date: LocalDate, val inMonth: Boolean, val income: Long = 0, val expense: Long = 0)
 
 private const val DAYS_IN_WEEK = 7
 
