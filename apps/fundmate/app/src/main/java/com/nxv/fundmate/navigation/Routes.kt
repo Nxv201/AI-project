@@ -17,8 +17,9 @@ data object AddDebtRoute
 @Serializable
 data object SavingsRoute
 
+// AddTransactionViewModel reads `initialDate` ("2026-12-20", null = today): "+" on a calendar day starts there.
 @Serializable
-data object AddTransactionRoute
+data class AddTransactionRoute(val initialDate: String? = null)
 
 // AddTransactionViewModel reads `transactionId` (AddTransactionViewModel.KEY_TRANSACTION_ID).
 @Serializable

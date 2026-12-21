@@ -50,6 +50,16 @@ class AddTransactionViewModelTest {
         assertFalse(state.canSave)
     }
 
+    @Test fun ac51_startsOnTheCalendarDay() {
+        val handle = SavedStateHandle(mapOf(AddTransactionViewModel.KEY_INITIAL_DATE to "2026-12-05"))
+        assertEquals(LocalDate.of(2026, 12, 5), viewModel(handle).uiState.value.date)
+    }
+
+    @Test fun ac51_calendarDayAfterTodayStartsOnToday() {
+        val handle = SavedStateHandle(mapOf(AddTransactionViewModel.KEY_INITIAL_DATE to "2026-12-25"))
+        assertEquals(today, viewModel(handle).uiState.value.date)
+    }
+
     @Test fun ac2_zeroOrEmptyAmount_showsErrorAndSavesNothing() {
         val vm = viewModel()
         vm.onSave()
