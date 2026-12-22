@@ -323,4 +323,28 @@ class OfflineFirstLedgerRepositoryTest {
     fun ac46_updateCategory_rejectsBuiltIn() = runTest {
         repository.updateCategory(Category.FOOD, "Ăn ngoài", CategoryIcon.COFFEE)
     }
+
+    @Test fun rolloverBudget_followsLastMonthsSpending() = runTest {
+        repository.setBudget(Category.FOOD.id, 1_000_000, nov, rollover = true)
+        val budgets = repository.observeBudgets(dec)
+        assertEquals(2_000_000L, budgets.first().categories.single().amount)
+
+        repository.add(NewTransaction(TransactionType.EXPENSE, 700_000, Category.FOOD, "", nov.atDay(10)))
+
+        assertEquals(1_300_000L, budgets.first().categories.single().amount)
+    }
+
+    @Test fun spendingBetween_sumsExpensesPerCategory() = runTest {
+        repository.add(NewTransaction(TransactionType.EXPENSE, 50_000, Category.FOOD, "", today))
+        repository.add(NewTransaction(TransactionType.EXPENSE, 30_000, Category.FOOD, "", dec.atDay(1)))
+        repository.add(NewTransaction(TransactionType.EXPENSE, 99_000, Category.FOOD, "", nov.atEndOfMonth()))
+        repository.add(NewTransaction(TransactionType.INCOME, 5_000_000, Category.SALARY, "", today))
+
+        assertEquals(mapOf(Category.FOOD.id to 80_000L), repository.spendingBetween(dec.atDay(1), today))
+        assertEquals(
+            mapOf(Category.FOOD.id to 80_000L),
+            repository.spendingBetween(dec.atDay(1), today, Wallet.DEFAULT_ID)
+        )
+        assertTrue(repository.spendingBetween(dec.atDay(1), today, "nope").isEmpty())
+    }
 }

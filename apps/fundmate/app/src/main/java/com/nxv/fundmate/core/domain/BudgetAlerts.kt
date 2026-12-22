@@ -4,11 +4,11 @@ import com.nxv.fundmate.core.data.LedgerRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.model.Budget
-import com.nxv.fundmate.core.model.BudgetOverview
+import com.nxv.fundmate.core.model.BudgetPeriod
 import com.nxv.fundmate.core.model.BudgetPeriodKind
 import com.nxv.fundmate.core.model.BudgetSpan
 import com.nxv.fundmate.core.model.Category
-import com.nxv.fundmate.core.model.MonthSummary
+import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.preferences.BudgetSettings
 import java.time.LocalDate
 import javax.inject.Inject
@@ -33,6 +33,9 @@ data class BudgetAlert(
 
 /** Shows [BudgetAlert]s to the user; the app posts Android notifications. */
 fun interface BudgetNotifier {
+    /** False when nothing would be shown (no permission, or turned off in system settings). */
+    val canNotify: Boolean get() = true
+
     fun notify(alerts: List<BudgetAlert>)
 }
 
@@ -48,60 +51,66 @@ class BudgetAlerts @Inject constructor(
     private val notifier: BudgetNotifier,
     private val timeProvider: TimeProvider
 ) {
-    /** Runs [save] for an entry dated [date] in [walletId], then notifies the limits it took over. */
+    /**
+     * Runs [save] for an entry dated [date] in [walletId], then notifies the limits it took over. Spending is
+     * only read for periods that have a limit, so without one this costs little more than [save].
+     */
     suspend fun <T> watch(date: LocalDate, walletId: String, save: suspend () -> T): T {
-        val before = overLimits(date, walletId).map { it.key }.toSet()
+        val watched = watchedLimits(date, walletId)
+        if (watched.isEmpty()) return save()
+        val before = watched.flatMap { overLimits(it) }.map { it.key }.toSet()
         val result = save()
-        val crossed = overLimits(date, walletId).filterNot { it.key in before }
-        if (crossed.isNotEmpty()) notifier.notify(crossed)
+        // Limits are read again: moving an entry out of a past period can change what was carried over from it.
+        val crossed = watchedLimits(date, walletId).flatMap { overLimits(it) }.filterNot { it.key in before }
+        if (crossed.isNotEmpty()) notifier.notify(withWalletNames(crossed))
         return result
     }
 
     /**
-     * The limits that are over in the periods [date] is in (when they are the current ones), for every wallet
-     * and for [walletId].
+     * The limits in force in the periods [date] is in (when they are the current ones), for every wallet and for
+     * [walletId]. Empty when no alert could be shown.
      */
-    suspend fun overLimits(date: LocalDate, walletId: String): List<BudgetAlert> {
-        if (!settings.alertsEnabled.first()) return emptyList()
+    private suspend fun watchedLimits(date: LocalDate, walletId: String): List<WatchedLimits> {
+        if (!notifier.canNotify || !settings.alertsEnabled.first()) return emptyList()
         val startDay = settings.startDay.first()
         val today = timeProvider.today()
         return BudgetPeriodKind.entries
             .map { BudgetSpan.of(it, date, startDay) }
             .filter { it == BudgetSpan.of(it.kind, today, startDay) }
-            .flatMap { overLimitsIn(it, startDay, today, walletId) }
+            .flatMap { span ->
+                listOf(null, walletId).map { scope ->
+                    val budgets = repository.observeBudgets(span, scope, startDay).first()
+                    WatchedLimits(span.kind, span.period(startDay), scope, budgets)
+                }
+            }
+            .filterNot { it.budgets.isEmpty }
     }
 
-    private suspend fun overLimitsIn(
-        span: BudgetSpan,
-        startDay: Int,
-        today: LocalDate,
-        walletId: String
-    ): List<BudgetAlert> {
-        val period = span.period(startDay)
-        val items = repository.observeBetween(period.start, period.end).first()
-        val walletName = walletRepository.observeBalances().first().firstOrNull {
-            it.wallet.id == walletId
-        }?.wallet?.name
-        return listOf(null, walletId).flatMap { scope ->
-            val budgets = repository.observeBudgets(span, scope, startDay).first()
-            val counted = if (scope == null) items else items.filter { it.walletId == scope }
-            val overview = BudgetOverview.of(budgets, MonthSummary.from(counted), period, today)
-            val name = walletName.takeIf { scope != null }
-            listOfNotNull(
-                overview.overall?.takeIf { it.spent > it.limit }?.let {
-                    BudgetAlert(Budget.ALL_EXPENSES_ID, null, scope, name, it.limit, it.spent, span.kind)
-                }
-            ) + overview.rows.filter { it.spent > it.budget.amount }.map {
-                BudgetAlert(
-                    it.budget.category.id,
-                    it.budget.category,
-                    scope,
-                    name,
-                    it.budget.amount,
-                    it.spent,
-                    span.kind
-                )
-            }
+    /** The limits of [watched] that spending is over now, without wallet names. */
+    private suspend fun overLimits(watched: WatchedLimits): List<BudgetAlert> {
+        val (kind, period, walletId, budgets) = watched
+        val spending = repository.spendingBetween(period.start, period.end, walletId)
+        val total = spending.values.sum()
+        val overall = budgets.overall?.takeIf { total > it }?.let {
+            BudgetAlert(Budget.ALL_EXPENSES_ID, null, walletId, null, it, total, kind)
+        }
+        return listOfNotNull(overall) + budgets.categories.mapNotNull { (category, limit) ->
+            val spent = spending[category.id] ?: 0L
+            if (spent > limit) BudgetAlert(category.id, category, walletId, null, limit, spent, kind) else null
         }
     }
+
+    private suspend fun withWalletNames(alerts: List<BudgetAlert>): List<BudgetAlert> {
+        if (alerts.all { it.walletId == null }) return alerts
+        val names = walletRepository.observeBalances().first().associate { it.wallet.id to it.wallet.name }
+        return alerts.map { it.copy(walletName = names[it.walletId]) }
+    }
+
+    /** The limits of one period, for every wallet ([walletId] null) or one. */
+    private data class WatchedLimits(
+        val kind: BudgetPeriodKind,
+        val period: BudgetPeriod,
+        val walletId: String?,
+        val budgets: MonthBudgets
+    )
 }

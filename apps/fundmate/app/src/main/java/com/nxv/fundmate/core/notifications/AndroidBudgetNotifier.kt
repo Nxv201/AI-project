@@ -22,7 +22,7 @@ import javax.inject.Inject
 /** Posts one notification per limit gone over, on the "Ngân sách" channel; quiet without the permission. */
 class AndroidBudgetNotifier @Inject constructor(@ApplicationContext private val context: Context) : BudgetNotifier {
     override fun notify(alerts: List<BudgetAlert>) {
-        if (!canPost()) return
+        if (!canNotify) return
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -47,17 +47,18 @@ class AndroidBudgetNotifier @Inject constructor(@ApplicationContext private val 
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
-            @Suppress("MissingPermission") // canPost() checked POST_NOTIFICATIONS above.
+            @Suppress("MissingPermission") // canNotify checked POST_NOTIFICATIONS above.
             manager.notify(alert.key.hashCode(), notification)
         }
     }
 
-    private fun canPost(): Boolean {
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
-    }
+    override val canNotify: Boolean
+        get() {
+            val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
 
     private fun label(alert: BudgetAlert): String {
         val name = alert.category?.let { category ->

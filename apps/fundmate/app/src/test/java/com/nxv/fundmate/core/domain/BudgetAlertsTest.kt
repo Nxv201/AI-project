@@ -15,6 +15,7 @@ import com.nxv.fundmate.testing.FakeLedgerRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.FakeWalletRepository
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,6 +84,48 @@ class BudgetAlertsTest {
         val lastWeek = today.minusDays(7)
 
         alerts.watch(lastWeek, Wallet.DEFAULT_ID) { repository.set(spend("a", 150_000).copy(date = lastWeek)) }
+
+        assertTrue(notifier.sent.isEmpty())
+    }
+
+    @Test fun withoutLimits_readsNoSpending() = runTest {
+        alerts.watch(today, Wallet.DEFAULT_ID) { repository.set(spend("a", 400_000)) }
+
+        assertEquals(0, repository.spendingReads)
+        assertTrue(notifier.sent.isEmpty())
+    }
+
+    @Test fun whenNotificationsAreBlocked_savesWithoutReadingSpending() = runTest {
+        notifier.canNotify = false
+        repository.setBudget(Category.FOOD.id, 100_000, EARLY_MONTH)
+
+        val saved = alerts.watch(today, Wallet.DEFAULT_ID) {
+            repository.set(spend("a", 400_000))
+            "saved"
+        }
+
+        assertEquals("saved", saved)
+        assertEquals(0, repository.spendingReads)
+        assertTrue(notifier.sent.isEmpty())
+    }
+
+    /** One monthly limit: the month is read before and after the save, the other kinds not at all. */
+    @Test fun onlyPeriodsWithALimit_areRead() = runTest {
+        repository.setBudget(Category.FOOD.id, 100_000, EARLY_MONTH)
+
+        alerts.watch(today, Wallet.DEFAULT_ID) { repository.set(spend("a", 150_000)) }
+
+        assertEquals(2, repository.spendingReads)
+        assertEquals(listOf(150_000L to 100_000L), notifier.sent.map { it.spent to it.limit })
+    }
+
+    /** Moving an expense from last month to today adds to both today's spending and what last month leaves. */
+    @Test fun rollover_countsWhatIsCarriedAfterTheSave() = runTest {
+        repository.setBudget(Category.FOOD.id, 100_000, YearMonth.of(2026, 11), rollover = true)
+        val old = spend("a", 100_000).copy(date = LocalDate.of(2026, 11, 10))
+        repository.set(old)
+
+        alerts.watch(today, Wallet.DEFAULT_ID) { repository.set(old.copy(date = today, amount = 150_000)) }
 
         assertTrue(notifier.sent.isEmpty())
     }

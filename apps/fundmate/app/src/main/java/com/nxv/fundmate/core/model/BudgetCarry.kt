@@ -12,7 +12,7 @@ object BudgetCarry {
 
     /**
      * The limits of [month] for [walletId], budget months starting on [startDay]. [history] must hold the
-     * entries of at least the [MAX_MONTHS] periods before [month]; only expenses of [walletId] (all when
+     * entries of at least the [historyLength] periods before [month]; only expenses of [walletId] (all when
      * null) count, balance adjustments never do.
      */
     fun monthBudgets(
@@ -44,6 +44,22 @@ object BudgetCarry {
             carried = carried,
             rollover = inForce.filterValues { it.rollover }.keys
         )
+    }
+
+    /**
+     * How many periods before [span] the limits of [walletId] carry money from, 0 to [MAX_MONTHS]: the longest
+     * run of periods with rollover. 0 means past spending does not matter.
+     */
+    fun historyLength(entries: List<BudgetEntry>, span: BudgetSpan, walletId: String?): Int {
+        var ids = BudgetEntry.entriesIn(entries, span, walletId).filterValues { it.rollover }.keys
+        var length = 0
+        while (ids.isNotEmpty() && length < MAX_MONTHS) {
+            val previous = BudgetEntry.entriesIn(entries, span - (length + 1), walletId).filterKeys { it in ids }
+            if (previous.isEmpty()) break
+            length++
+            ids = previous.filterValues { it.rollover }.keys
+        }
+        return length
     }
 
     /** What month [month] gets from the month before for [id]; 0 without rollover or a limit there. */
