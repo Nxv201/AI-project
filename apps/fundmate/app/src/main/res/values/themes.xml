@@ -1,5 +1,22 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.FundMate" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F6F8F7</item>
+        <!-- The splash screen puts these back on the window when it leaves, so they must match enableEdgeToEdge(). -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
+
+    <!-- Shown while the app opens; MainActivity switches to Theme.FundMate. -->
+    <style name="Base.Theme.FundMate.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.FundMate</item>
+        <!-- Light icons on the green background. -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+
+    <style name="Theme.FundMate.Starting" parent="Base.Theme.FundMate.Starting" />
 </resources>

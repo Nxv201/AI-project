@@ -1,0 +1,3 @@
+<resources>
+    <integer name="splash_animation_millis">300</integer>
+</resources>

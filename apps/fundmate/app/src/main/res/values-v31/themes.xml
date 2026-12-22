@@ -1,0 +1,8 @@
+<resources>
+    <!-- Only Android 12+ can animate the icon and show the app name under it. -->
+    <style name="Theme.FundMate.Starting" parent="Base.Theme.FundMate.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_animated</item>
+        <item name="windowSplashScreenAnimationDuration">@integer/splash_animation_millis</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding</item>
+    </style>
+</resources>
