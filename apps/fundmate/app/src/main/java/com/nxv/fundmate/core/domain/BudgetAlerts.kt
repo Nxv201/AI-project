@@ -88,15 +88,20 @@ class BudgetAlerts @Inject constructor(
 
     /** The limits of [watched] that spending is over now, without wallet names. */
     private suspend fun overLimits(watched: WatchedLimits): List<BudgetAlert> {
-        val (kind, period, walletId, budgets) = watched
+        val period = watched.period
+        val walletId = watched.walletId
         val spending = repository.spendingBetween(period.start, period.end, walletId)
         val total = spending.values.sum()
-        val overall = budgets.overall?.takeIf { total > it }?.let {
-            BudgetAlert(Budget.ALL_EXPENSES_ID, null, walletId, null, it, total, kind)
+        val overall = watched.budgets.overall?.takeIf { total > it }?.let {
+            BudgetAlert(Budget.ALL_EXPENSES_ID, null, walletId, null, it, total, watched.kind)
         }
-        return listOfNotNull(overall) + budgets.categories.mapNotNull { (category, limit) ->
+        return listOfNotNull(overall) + watched.budgets.categories.mapNotNull { (category, limit) ->
             val spent = spending[category.id] ?: 0L
-            if (spent > limit) BudgetAlert(category.id, category, walletId, null, limit, spent, kind) else null
+            if (spent > limit) {
+                BudgetAlert(category.id, category, walletId, null, limit, spent, watched.kind)
+            } else {
+                null
+            }
         }
     }
 
