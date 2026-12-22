@@ -106,11 +106,11 @@ ngày (như tổng tháng). Chuyển tiền giữa ví không hiện ở chế �
 
 ## Màn hình mở app
 
-Thiết kế người dùng duyệt ngày 22/12/2026. Bản 1.6.0. Khi mở app: nền xanh FundMate (đậm hơn khi máy ở chế độ tối), ví trắng ở
-giữa, tên "FundMate" ở dưới (chỉ từ Android 12). Khoá ví trượt vào trong 0,3 giây (từ Android 12). Màn hình chỉ hiện tới khi Sổ cá
-nhân có dữ liệu rồi mờ đi trong 0,15 giây, không cố ý bắt người dùng chờ thêm.
+Thiết kế người dùng duyệt ngày 22/12/2026. Bản 1.6.0, thêm 1 giây tối thiểu ở 1.6.1. Khi mở app: nền xanh FundMate (đậm hơn khi máy ở chế độ tối), ví trắng ở
+giữa, tên "FundMate" ở dưới (chỉ từ Android 12). Khoá ví trượt vào trong 0,3 giây (từ Android 12). Màn hình hiện ít nhất
+1 giây để kịp nhìn thấy, chờ tới khi Sổ cá nhân có dữ liệu, rồi mờ đi trong 0,15 giây. Xoay máy thì không hiện lại 1 giây này.
 
-- AC53: Given vừa mở app, When Sổ cá nhân tải xong, Then màn hình mở app mờ đi và Sổ hiện ngay, không qua vòng xoay.
+- AC53: Given vừa mở app, When Sổ cá nhân tải xong và đã đủ 1 giây, Then màn hình mở app mờ đi và Sổ hiện ngay, không qua vòng xoay.
 - AC54: Given dữ liệu tải lâu hơn 1,5 giây, Then màn hình mở app vẫn mờ đi và Sổ hiện vòng xoay như trước.
 
 ## Nguồn tiền (ví), giống Money Lover

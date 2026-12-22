@@ -17,10 +17,11 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val gate = SplashGate(SPLASH_MAX_MILLIS, SystemClock::uptimeMillis)
-        // A restored activity may open on another tab, which never reports that the ledger has loaded.
-        if (savedInstanceState != null) gate.open()
-        splashScreen.setKeepOnScreenCondition { gate.isClosed }
+        val gate = SplashGate(SPLASH_MIN_MILLIS, SPLASH_MAX_MILLIS, SystemClock::uptimeMillis)
+        // Only a fresh start waits: a restored activity (rotation, for example) may also be on another tab, which
+        // never reports that the ledger has loaded.
+        val freshStart = savedInstanceState == null
+        splashScreen.setKeepOnScreenCondition { freshStart && gate.isClosed }
         splashScreen.fadeOutOnExit()
         setContent {
             FundMateTheme {
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val SPLASH_MIN_MILLIS = 1_000L
         const val SPLASH_MAX_MILLIS = 1_500L
         const val SPLASH_FADE_MILLIS = 150L
     }
