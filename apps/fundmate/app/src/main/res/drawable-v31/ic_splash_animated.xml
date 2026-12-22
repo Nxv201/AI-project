@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash">
+    <target
+        android:name="clasp"
+        android:animation="@animator/splash_clasp_slide" />
+    <target
+        android:name="strap"
+        android:animation="@animator/splash_clasp_fade" />
+    <target
+        android:name="button"
+        android:animation="@animator/splash_clasp_fade" />
+</animated-vector>

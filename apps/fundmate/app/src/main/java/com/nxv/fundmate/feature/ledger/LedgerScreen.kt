@@ -86,6 +86,7 @@ fun LedgerRoute(
     onWalletsClick: () -> Unit,
     onAdjustCashClick: () -> Unit = onWalletsClick,
     onAddOnDate: (LocalDate) -> Unit = { onAddClick() },
+    onLoaded: () -> Unit = {},
     viewModel: LedgerViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
     balanceViewModel: BalanceVisibilityViewModel = hiltViewModel(),
@@ -94,6 +95,8 @@ fun LedgerRoute(
     val balanceHidden by balanceViewModel.balanceHidden.collectAsStateWithLifecycle()
     val viewMode by viewModeViewModel.viewMode.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val loaded = uiState is LedgerUiState.Success
+    LaunchedEffect(loaded) { if (loaded) onLoaded() }
     val lastDeleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
     val lastDeletedTransfer by viewModel.lastDeletedTransfer.collectAsStateWithLifecycle()
     val transferDeletedMessage = stringResource(R.string.ledger_transfer_deleted)

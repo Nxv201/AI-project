@@ -28,7 +28,7 @@ private const val ENTER_MILLIS = 150
 private const val EXIT_MILLIS = 100
 
 @Composable
-fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+fun FundMateNavHost(navController: NavHostController, onLedgerLoaded: () -> Unit, modifier: Modifier = Modifier) {
     NavHost(
         navController = navController,
         startDestination = LedgerRoute,
@@ -46,7 +46,8 @@ fun FundMateNavHost(navController: NavHostController, modifier: Modifier = Modif
                 onEditClick = { navController.navigate(EditTransactionRoute(it)) },
                 onBudgetsClick = { navController.navigate(BudgetsRoute) },
                 onWalletsClick = { navController.navigate(WalletsRoute()) },
-                onAdjustCashClick = { navController.navigate(WalletsRoute(adjustWalletId = Wallet.DEFAULT_ID)) }
+                onAdjustCashClick = { navController.navigate(WalletsRoute(adjustWalletId = Wallet.DEFAULT_ID)) },
+                onLoaded = onLedgerLoaded
             )
         }
         composable<WalletsRoute> {

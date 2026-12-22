@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher wallet, with the clasp in a named group so that ic_splash_animated can slide it in. The group starts
+     closed here because Android 8-11 show this drawable as it is, without the animation. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,40h40a4,4 0,0 1,4 4v24a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-24a4,4 0,0 1,4 -4z" />
+    <group android:name="clasp">
+        <path
+            android:name="strap"
+            android:fillColor="#1B6C4A"
+            android:pathData="M60,50h18v12h-18a6,6 0,0 1,0 -12z" />
+        <path
+            android:name="button"
+            android:fillColor="#FFFFFF"
+            android:pathData="M62,56m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    </group>
+</vector>

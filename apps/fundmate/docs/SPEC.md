@@ -104,6 +104,15 @@ ngày (như tổng tháng). Chuyển tiền giữa ví không hiện ở chế �
 - AC51: Given đang chọn một ngày trên lịch, When bấm "+", Then form thêm khoản mở sẵn ngày đó (không quá hôm nay).
 - AC52: Given đã chọn Lịch, When mở lại app, Then Sổ vẫn ở chế độ Lịch.
 
+## Màn hình mở app
+
+Thiết kế người dùng duyệt ngày 22/12/2026. Bản 1.6.0. Khi mở app: nền xanh FundMate (đậm hơn khi máy ở chế độ tối), ví trắng ở
+giữa, tên "FundMate" ở dưới (chỉ từ Android 12). Khoá ví trượt vào trong 0,3 giây (từ Android 12). Màn hình chỉ hiện tới khi Sổ cá
+nhân có dữ liệu rồi mờ đi trong 0,15 giây, không cố ý bắt người dùng chờ thêm.
+
+- AC53: Given vừa mở app, When Sổ cá nhân tải xong, Then màn hình mở app mờ đi và Sổ hiện ngay, không qua vòng xoay.
+- AC54: Given dữ liệu tải lâu hơn 1,5 giây, Then màn hình mở app vẫn mờ đi và Sổ hiện vòng xoay như trước.
+
 ## Nguồn tiền (ví), giống Money Lover
 
 Thiết kế người dùng duyệt ngày 18/12/2026. Mỗi giao dịch cá nhân thuộc đúng một ví (Tiền mặt, Ngân hàng, Ví điện tử, Khác).

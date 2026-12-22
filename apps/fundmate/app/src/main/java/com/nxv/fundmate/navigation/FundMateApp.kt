@@ -55,9 +55,12 @@ private enum class TopLevelTab(
     SAVINGS(SavingsRoute, SavingsRoute::class, R.string.tab_savings, Icons.Outlined.Savings, Icons.Filled.Savings)
 }
 
-/** App shell: bottom bar with the top-level tabs, hidden on detail screens. */
+/**
+ * App shell: bottom bar with the top-level tabs, hidden on detail screens. [onFirstScreenLoaded] is called once the
+ * personal ledger, where the app opens, has its data.
+ */
 @Composable
-fun FundMateApp() {
+fun FundMateApp(onFirstScreenLoaded: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -82,7 +85,11 @@ fun FundMateApp() {
         }
     ) { padding ->
         // Screens have their own Scaffold; consume the insets handled here so they are not applied twice.
-        FundMateNavHost(navController, Modifier.padding(padding).consumeWindowInsets(padding))
+        FundMateNavHost(
+            navController = navController,
+            onLedgerLoaded = onFirstScreenLoaded,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding)
+        )
     }
 }
 

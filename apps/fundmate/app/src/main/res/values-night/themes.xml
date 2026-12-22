@@ -1,5 +1,10 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.FundMate" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0F1412</item>
+        <!-- The splash screen puts these back on the window when it leaves, so they must match enableEdgeToEdge(). -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
 </resources>
