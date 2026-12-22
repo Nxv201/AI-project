@@ -22,9 +22,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @Suppress("TooManyFunctions") // Implements LedgerRepository, one function per operation.
@@ -43,6 +46,11 @@ class OfflineFirstLedgerRepository @Inject constructor(
         val categories = categoriesById(custom)
         entities.map { it.toModel(categories) }
     }
+
+    override suspend fun spendingBetween(start: LocalDate, end: LocalDate, walletId: String?): Map<String, Long> =
+        dao.spendingBetween(start.toEpochDay(), end.toEpochDay(), walletId)
+            .filterNot { it.category == Category.ADJUSTMENT_OUT.id }
+            .associate { it.category to it.total }
 
     override suspend fun getById(id: String): Transaction? =
         dao.getById(id)?.toModel(categoriesById(categoryDao.getAll()))
@@ -129,17 +137,20 @@ class OfflineFirstLedgerRepository @Inject constructor(
         categoryDao.deleteMovingTransactions(category.id, Category.otherFor(category.type).id, timeProvider.nowMillis())
     }
 
-    override fun observeBudgets(span: BudgetSpan, walletId: String?, startDay: Int): Flow<MonthBudgets> {
-        val from = (span - BudgetCarry.MAX_MONTHS).period(startDay).start
-        val to = (span - 1).period(startDay).end
-        return combine(observeCategories(), budgetDao.observeAll(), observeBetween(from, to)) {
-                categories,
-                rows,
-                history
-            ->
-            BudgetCarry.budgets(rows.map { it.toEntry() }, categories, span, walletId, startDay, history)
+    /** Past entries are only read as far back as "cộng dồn phần dư" reaches, and not at all without it. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeBudgets(span: BudgetSpan, walletId: String?, startDay: Int): Flow<MonthBudgets> =
+        combine(observeCategories(), budgetDao.observeAll()) { categories, rows ->
+            categories to rows.map { it.toEntry() }
+        }.flatMapLatest { (categories, entries) ->
+            val periods = BudgetCarry.historyLength(entries, span, walletId)
+            val history = if (periods == 0) {
+                flowOf(emptyList<Transaction>())
+            } else {
+                observeBetween((span - periods).period(startDay).start, (span - 1).period(startDay).end)
+            }
+            history.map { BudgetCarry.budgets(entries, categories, span, walletId, startDay, it) }
         }
-    }
 
     override suspend fun setBudget(
         categoryId: String,

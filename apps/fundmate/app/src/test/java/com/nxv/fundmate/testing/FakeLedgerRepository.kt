@@ -24,6 +24,10 @@ class FakeLedgerRepository : LedgerRepository {
     private val custom = MutableStateFlow<List<Category>>(emptyList())
     private val budgets = MutableStateFlow<List<BudgetEntry>>(emptyList())
     private var nextId = 1
+
+    /** How many times [spendingBetween] was called. */
+    var spendingReads = 0
+        private set
     val added = mutableListOf<NewTransaction>()
     val updated = mutableListOf<Pair<String, NewTransaction>>()
 
@@ -37,6 +41,15 @@ class FakeLedgerRepository : LedgerRepository {
     override fun observeBetween(start: LocalDate, end: LocalDate): Flow<List<Transaction>> = items.map { list ->
         list.filter { it.date in start..end }
             .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.createdAt })
+    }
+
+    override suspend fun spendingBetween(start: LocalDate, end: LocalDate, walletId: String?): Map<String, Long> {
+        spendingReads++
+        return items.value
+            .filter { it.date in start..end && it.type == TransactionType.EXPENSE && !it.category.isAdjustment }
+            .filter { walletId == null || it.walletId == walletId }
+            .groupBy { it.category.id }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
     }
 
     override suspend fun getById(id: String): Transaction? = items.value.find { it.id == id }

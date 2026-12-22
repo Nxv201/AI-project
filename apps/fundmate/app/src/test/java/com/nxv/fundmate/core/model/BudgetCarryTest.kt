@@ -109,4 +109,25 @@ class BudgetCarryTest {
         // Twelve months of 100.000 left over at most, on top of December's own limit.
         assertEquals(100_000L * (BudgetCarry.MAX_MONTHS + 1), result.categories.single().amount)
     }
+
+    private fun historyLength(vararg entries: BudgetEntry) =
+        BudgetCarry.historyLength(entries.toList(), BudgetSpan.month(dec), null)
+
+    @Test fun historyLength_isZeroWithoutRolloverOrLimit() {
+        assertEquals(0, historyLength())
+        assertEquals(0, historyLength(entry(oct, 1_000_000, rollover = false)))
+        // Set this month: there is no earlier limit to carry from.
+        assertEquals(0, historyLength(entry(dec, 1_000_000)))
+    }
+
+    @Test fun historyLength_goesBackToTheFirstPeriodThatCarries() {
+        assertEquals(2, historyLength(entry(oct, 1_000_000)))
+        // November does not take anything from October, but its own leftover still goes to December.
+        assertEquals(
+            1,
+            historyLength(entry(oct, 1_000_000), entry(nov, 1_000_000, rollover = false), entry(dec, 1_000_000))
+        )
+        assertEquals(2, historyLength(entry(nov, 1_000_000), entry(oct, 1_000_000, id = Category.GROUP_FUND.id)))
+        assertEquals(BudgetCarry.MAX_MONTHS, historyLength(entry(YearMonth.of(2020, 1), 1_000_000)))
+    }
 }

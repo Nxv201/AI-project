@@ -6,6 +6,9 @@ import androidx.room.Upsert
 import com.nxv.fundmate.core.database.entity.TransactionEntity
 import kotlinx.coroutines.flow.Flow
 
+/** What was spent in one category; [category] is a `Category` id. */
+data class CategorySpending(val category: String, val total: Long)
+
 @Dao
 interface TransactionDao {
     /** Entries with [startEpochDay] <= epochDay <= [endEpochDay], newest first. */
@@ -17,6 +20,17 @@ interface TransactionDao {
         """
     )
     fun observeBetween(startEpochDay: Long, endEpochDay: Long): Flow<List<TransactionEntity>>
+
+    /** Expenses per category with [startEpochDay] <= epochDay <= [endEpochDay]; [walletId] null = every wallet. */
+    @Query(
+        """
+        SELECT category, SUM(amount) AS total FROM transactions
+        WHERE epochDay BETWEEN :startEpochDay AND :endEpochDay AND type = 'EXPENSE'
+            AND (:walletId IS NULL OR walletId = :walletId)
+        GROUP BY category
+        """
+    )
+    suspend fun spendingBetween(startEpochDay: Long, endEpochDay: Long, walletId: String?): List<CategorySpending>
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: String): TransactionEntity?

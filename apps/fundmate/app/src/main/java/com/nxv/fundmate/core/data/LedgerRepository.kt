@@ -20,6 +20,12 @@ interface LedgerRepository {
     /** Entries dated [start] to [end] inclusive, newest first; for a budget month that is not a calendar month. */
     fun observeBetween(start: LocalDate, end: LocalDate): Flow<List<Transaction>>
 
+    /**
+     * Spending per category id, dated [start] to [end] inclusive, from [walletId] (null = every wallet). Balance
+     * adjustments are left out, as in the month's totals.
+     */
+    suspend fun spendingBetween(start: LocalDate, end: LocalDate, walletId: String? = null): Map<String, Long>
+
     suspend fun getById(id: String): Transaction?
 
     /** Saves a new entry and returns its id. */
