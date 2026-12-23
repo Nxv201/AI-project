@@ -118,24 +118,20 @@ class LedgerScreenTest {
         composeRule.onNodeWithText("Sao chép sang ngày").assertIsDisplayed()
     }
 
-    @Test fun scanButton_opensThePicker_unlessAPictureIsBeingRead() {
+    @Test fun scanButton_opensTheScanner() {
         var opened = 0
-        var isReading by mutableStateOf(false)
         composeRule.setContent {
             FundMateTheme(dynamicColor = false) {
                 LedgerScreen(
                     uiState = LedgerUiState.Success(YearMonth.from(today), MonthSummary.from(emptyList()), emptyList()),
                     onAddClick = {},
                     onDelete = {},
-                    scan = LedgerScanState(isReading) { opened++ }
+                    onScanClick = { opened++ }
                 )
             }
         }
 
-        composeRule.onNodeWithContentDescription("Chọn ảnh mã QR").performClick()
-        assertEquals(1, opened)
-        isReading = true
-        composeRule.onNodeWithContentDescription("Chọn ảnh mã QR").performClick()
+        composeRule.onNodeWithContentDescription("Quét mã QR").performClick()
         assertEquals(1, opened)
     }
 

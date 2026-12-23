@@ -17,6 +17,9 @@ data object AddDebtRoute
 @Serializable
 data object SavingsRoute
 
+@Serializable
+data object ScanRoute
+
 // AddTransactionViewModel reads `initialDate` ("2026-12-20", null = today): "+" on a calendar day starts there.
 // It also reads `qr`, the text of a scanned payment code: the form starts with its payee and amount.
 @Serializable

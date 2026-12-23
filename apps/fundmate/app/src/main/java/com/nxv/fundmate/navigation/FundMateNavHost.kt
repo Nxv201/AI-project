@@ -22,6 +22,7 @@ import com.nxv.fundmate.feature.groups.GroupListRoute
 import com.nxv.fundmate.feature.ledger.AddTransactionRoute as AddTransactionScreenRoute
 import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
 import com.nxv.fundmate.feature.savings.SavingsRoute as SavingsScreenRoute
+import com.nxv.fundmate.feature.scan.ScanRoute as ScanScreenRoute
 import com.nxv.fundmate.feature.wallets.WalletsRoute as WalletsScreenRoute
 
 private const val ENTER_MILLIS = 150
@@ -42,7 +43,7 @@ fun FundMateNavHost(navController: NavHostController, onLedgerLoaded: () -> Unit
         composable<LedgerRoute> {
             LedgerScreenRoute(
                 onAddClick = { navController.navigate(AddTransactionRoute()) },
-                onQrCode = { navController.navigate(AddTransactionRoute(qr = it)) },
+                onScanClick = { navController.navigate(ScanRoute) },
                 onAddOnDate = { navController.navigate(AddTransactionRoute(initialDate = it.toString())) },
                 onEditClick = { navController.navigate(EditTransactionRoute(it)) },
                 onBudgetsClick = { navController.navigate(BudgetsRoute) },
@@ -55,18 +56,7 @@ fun FundMateNavHost(navController: NavHostController, onLedgerLoaded: () -> Unit
             WalletsScreenRoute(onBack = navController::popBackStack)
         }
         budgetScreens(navController)
-        composable<AddTransactionRoute> {
-            AddTransactionScreenRoute(
-                onBack = navController::popBackStack,
-                onSaved = navController::popBackStack
-            )
-        }
-        composable<EditTransactionRoute> {
-            AddTransactionScreenRoute(
-                onBack = navController::popBackStack,
-                onSaved = navController::popBackStack
-            )
-        }
+        transactionForms(navController)
 
         composable<DebtsRoute> {
             DebtsScreenRoute(onAddClick = { navController.navigate(AddDebtRoute) })
@@ -126,6 +116,33 @@ private fun NavGraphBuilder.budgetScreens(navController: NavHostController) {
         BudgetDetailScreenRoute(
             onBack = navController::popBackStack,
             onEditTransaction = { navController.navigate(EditTransactionRoute(it)) }
+        )
+    }
+}
+
+/** Scanning a QR code, and the form that adds or edits an entry. */
+private fun NavGraphBuilder.transactionForms(navController: NavHostController) {
+    composable<ScanRoute> {
+        // The form takes the scanner's place, so Back and "Lưu" lead to the ledger.
+        fun openForm(route: AddTransactionRoute) = navController.navigate(route) {
+            popUpTo<ScanRoute> { inclusive = true }
+        }
+        ScanScreenRoute(
+            onBack = navController::popBackStack,
+            onCode = { openForm(AddTransactionRoute(qr = it)) },
+            onManual = { openForm(AddTransactionRoute()) }
+        )
+    }
+    composable<AddTransactionRoute> {
+        AddTransactionScreenRoute(
+            onBack = navController::popBackStack,
+            onSaved = navController::popBackStack
+        )
+    }
+    composable<EditTransactionRoute> {
+        AddTransactionScreenRoute(
+            onBack = navController::popBackStack,
+            onSaved = navController::popBackStack
         )
     }
 }
