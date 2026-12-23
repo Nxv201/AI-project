@@ -26,7 +26,7 @@ Một app có hai "không gian" dùng chung một sổ:
 | Lưu trữ | **Local-first** (Room trên máy), chưa đồng bộ | Người dùng chọn ngày 2026-12-17. Repository tách lớp để thêm đồng bộ sau |
 | Tiền tệ | VND, lưu số nguyên (đồng), không có số lẻ | Đổi được sau bằng cột `currency` |
 | Vai trò | Thủ quỹ, Thành viên | MVP chỉ hiển thị; vì local-first nên người dùng máy này là người ghi |
-| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: sửa và xoá khoản; đổi thành viên và xoá nhóm làm dần trong bản 1.8.0 | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
+| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: sửa và xoá khoản, đổi thành viên; xoá nhóm làm dần trong bản 1.8.0 | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ mới ghi) | Chốt mặc định ở lát cắt 2 |
 | Phân phối | Cài bằng APK, không lên Google Play; không đăng nhập, không máy chủ; không khoá PIN | Theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
@@ -199,7 +199,7 @@ Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ q
 |---|---|---|
 | 1 | Ghi nhiều người đóng quỹ một lần, xoá được cả lần | Xong |
 | 2 | Sửa khoản đóng và khoản chi đã ghi | Xong |
-| 3 | Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ | Chưa làm |
+| 3 | Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ | Xong |
 | 4 | Xem số dư từng người từ đâu ra, chọn ví khi "tôi" đóng quỹ | Chưa làm |
 | 5 | Trả lại tiền cho thành viên, xoá nhóm | Chưa làm |
 | 6 | Thu khác, xử lý số dư của người đã nghỉ | Chưa làm |
@@ -225,6 +225,22 @@ người giữ đúng từng đồng. App bị hệ thống tắt giữa chừng
 Sửa khoản đóng của "tôi" là sửa luôn khoản của nó trong sổ cá nhân: cùng khoản đó, cùng ví, chỉ đổi số tiền và ngày. Đổi người đóng
 từ "tôi" sang người khác thì khoản trong sổ cá nhân bị xoá, form báo trước; đổi ngược lại thì sổ cá nhân có thêm khoản mới. Hộp hỏi
 xoá chỉ nhắc tới sổ cá nhân khi khoản đó có khoản trong sổ thật.
+
+Nút bút chì ở màn nhóm, hoặc "Thêm thành viên" ở thẻ thành viên, mở form "Sửa nhóm": đổi tên nhóm, thêm người, đổi tên, đổi thủ quỹ,
+bỏ người khỏi danh sách. Chưa bấm Lưu thì chưa đổi gì. Người mới bắt đầu từ 0đ, đứng cuối, không gánh khoản cũ; muốn tính họ vào
+khoản cũ thì mở khoản đó ra sửa. Khoản cũ luôn hiện tên mới nhất; ghi chú đã có trong sổ cá nhân thì giữ nguyên.
+
+Người bị bỏ khỏi danh sách xuống phần "Không tham gia", dòng của họ nói rõ điều sẽ xảy ra khi lưu. Đã có khoản thì thành đã nghỉ từ
+hôm nay, dù đang dư hay đang nợ; số dư và lịch sử giữ nguyên, tiền trong quỹ không đổi. Chưa có khoản nào thì xoá hẳn. "Cho tham gia
+lại" là đúng người cũ, cùng vị trí và số dư. Tên không được trùng, không phân biệt hoa thường, kể cả với người đã nghỉ. Thủ quỹ luôn
+đang tham gia: bỏ thủ quỹ thì "tôi" thành thủ quỹ, form báo trước. "Tôi" không nghỉ và không xoá được.
+
+Người đã nghỉ còn số dư vẫn có trong thẻ thành viên và báo cáo gửi nhóm; đã về 0đ thì chỉ hiện khi bấm "Đã nghỉ (2)". Họ không có
+trong form ghi mới. Mở khoản cũ có họ (đã đóng, đã ứng hoặc đã tham gia) thì form vẫn có tên họ kèm "(đã nghỉ)". Người đã nghỉ còn nợ
+muốn trả thì tạm thời cho tham gia lại rồi ghi đóng quỹ; phần 4 có nút "Thu nợ".
+
+Đổi thủ quỹ chỉ đổi nhãn, sổ vẫn nằm ở máy này. File sao lưu có cả sổ cá nhân nên không dùng để bàn giao cho thủ quỹ mới. Từ phần này
+file sao lưu là phiên bản 14 và dữ liệu trên máy được nâng cấp: file cũ vẫn nhập được, nhưng không cài lùi về bản cũ hơn được.
 
 ## Nguồn tiền (ví), giống Money Lover
 

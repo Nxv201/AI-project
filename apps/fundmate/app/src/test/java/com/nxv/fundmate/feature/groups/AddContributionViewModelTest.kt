@@ -14,6 +14,7 @@ import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.addContribution
 import com.nxv.fundmate.testing.deleteContribution
+import com.nxv.fundmate.testing.leave
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -222,6 +223,23 @@ class AddContributionViewModelTest {
 
         vm.toggle("Tôi")
         assertFalse(vm.uiState.value.removesPersonalEntry)
+    }
+
+    @Test fun ac120_whoLeft_isOnlyOnTheFormOfWhatTheyPaidIn() = runTest {
+        val (handle, _) = editing("Chi")
+        repository.leave(repository.members.value.single { it.name == "Chi" }.id)
+        fun AddContributionViewModel.names() = uiState.value.members.map { it.name }
+        val newEntry = SavedStateHandle(mapOf("groupId" to handle.get<String>("groupId")))
+        assertEquals(listOf("Tôi", "An", "Bình"), viewModel(newEntry).names())
+
+        val before = repository.contributions.value
+        viewModel(handle).onSave()
+        assertEquals(before, repository.contributions.value)
+
+        viewModel(handle).toggle("An")
+        val restored = viewModel(handle)
+        assertEquals(listOf("An"), restored.picked())
+        assertEquals("still there to be picked again", listOf("Tôi", "An", "Bình", "Chi"), restored.names())
     }
 
     @Test fun ac110_editSurvivesProcessDeath_andClosesWhenTheContributionIsGone() = runTest {

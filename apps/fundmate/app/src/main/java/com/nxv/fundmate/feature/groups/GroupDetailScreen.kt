@@ -21,7 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +37,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -152,6 +156,9 @@ fun GroupDetailScreen(
                         RoundIconButton(onClick = { onShare(uiState) }) {
                             Icon(Icons.Filled.Share, stringResource(R.string.report_share))
                         }
+                        RoundIconButton(onClick = { actions.onEditGroup(uiState.group.id, false) }) {
+                            Icon(Icons.Outlined.Edit, stringResource(R.string.group_edit))
+                        }
                     }
                 }
             )
@@ -202,30 +209,13 @@ private fun GroupDetailContent(
     modifier: Modifier = Modifier
 ) {
     val membersById = state.membersById
-    val maxAbs = state.members.maxOfOrNull { abs(state.balance.perMember[it.id] ?: 0L) } ?: 0L
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(CardGap)
     ) {
         item { FundCard(state, onContribute, onAddExpense) }
-        item {
-            GroupedCard {
-                Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(CardGap)) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-                        SectionHeader(stringResource(R.string.group_members_balance), Modifier.weight(1f))
-                        Text(
-                            stringResource(R.string.group_split_legend),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    state.members.forEach { member ->
-                        MemberBalanceRow(member, state.balance.perMember[member.id] ?: 0L, maxAbs)
-                    }
-                }
-            }
-        }
+        item { MembersCard(state, onAddMember = { actions.onEditGroup(state.group.id, true) }) }
         item {
             Text(
                 stringResource(R.string.group_recent),
@@ -254,6 +244,7 @@ private fun GroupDetailContent(
 
 @Composable
 private fun FundCard(state: GroupDetailUiState.Success, onContribute: () -> Unit, onAddExpense: () -> Unit) {
+    val members = state.activeMembers
     val onHero = FundMateTheme.colors.onHero
     val gradient = Brush.linearGradient(groupFundGradient())
     CompositionLocalProvider(LocalContentColor provides onHero) {
@@ -273,12 +264,12 @@ private fun FundCard(state: GroupDetailUiState.Success, onContribute: () -> Unit
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(StackOverlap)) {
-                    state.members.take(MAX_STACKED).forEach { member ->
+                    members.take(MAX_STACKED).forEach { member ->
                         InitialAvatar(member.name, size = StackAvatarSize, borderColor = onHero)
                     }
                 }
                 Text(
-                    pluralStringResource(R.plurals.group_hero_members, state.members.size, state.members.size),
+                    pluralStringResource(R.plurals.group_hero_members, members.size, members.size),
                     style = MaterialTheme.typography.labelLarge
                 )
             }
@@ -303,6 +294,39 @@ private fun HeroAction(label: Int, icon: ImageVector, onClick: () -> Unit, modif
     }
 }
 
+/** Who has what in the fund. People who left are here while they are not even, the others behind a button. */
+@Composable
+private fun MembersCard(state: GroupDetailUiState.Success, onAddMember: () -> Unit) {
+    var showSettled by rememberSaveable { mutableStateOf(false) }
+    val members = state.membersWithBalance
+    val settled = state.settledMembers
+    val maxAbs = members.maxOfOrNull { abs(state.balanceOf(it)) } ?: 0L
+    GroupedCard {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(CardGap)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
+                SectionHeader(stringResource(R.string.group_members_balance), Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.group_split_legend),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            members.forEach { MemberBalanceRow(it, state.balanceOf(it), maxAbs) }
+            TextButton(onClick = onAddMember) {
+                Icon(Icons.Rounded.Add, contentDescription = null)
+                Text(stringResource(R.string.create_group_add_member))
+            }
+            if (settled.isNotEmpty()) {
+                TextButton(onClick = { showSettled = !showSettled }) {
+                    Text(stringResource(R.string.group_former_members, settled.size))
+                    Icon(if (showSettled) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                }
+                if (showSettled) settled.forEach { MemberBalanceRow(it, 0L, maxAbs) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MemberBalanceRow(member: Member, balance: Long, maxAbs: Long) {
     val label = memberLabel(member)
@@ -321,9 +345,14 @@ private fun MemberBalanceRow(member: Member, balance: Long, maxAbs: Long) {
         InitialAvatar(member.name, size = RowAvatarSize)
         Column(Modifier.width(NameWidth)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (member.role == MemberRole.TREASURER) {
+            val note = when {
+                !member.isActive -> R.string.group_member_left
+                member.role == MemberRole.TREASURER -> R.string.group_role_treasurer
+                else -> null
+            }
+            if (note != null) {
                 Text(
-                    stringResource(R.string.group_role_treasurer),
+                    stringResource(note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -344,7 +373,7 @@ private fun MemberBalanceRow(member: Member, balance: Long, maxAbs: Long) {
 }
 
 @Composable
-private fun memberLabel(member: Member?): String = if (member == null) "?" else memberChipLabel(member)
+private fun memberLabel(member: Member?): String = if (member == null) "?" else memberName(member)
 
 @Composable
 private fun HistoryRow(

@@ -1,5 +1,7 @@
 package com.nxv.fundmate.core.model
 
+import java.time.LocalDate
+
 enum class MemberRole { TREASURER, MEMBER }
 
 data class Member(
@@ -9,5 +11,12 @@ data class Member(
     val role: MemberRole,
     val isMe: Boolean,
     /** Order in the group; also decides who takes the extra đồng when splitting. */
-    val position: Int
-)
+    val position: Int,
+    /** The day they left the group; null while they take part. */
+    val leftOn: LocalDate? = null
+) {
+    val isActive: Boolean get() = leftOn == null
+}
+
+/** A member with their balance. [hasEntries] is true once they paid in, paid for something or shared an expense. */
+data class MemberBalance(val member: Member, val balance: Long, val hasEntries: Boolean)

@@ -204,11 +204,23 @@
     <string name="create_group_remove_member">Bỏ thành viên %1$s</string>
     <string name="create_group_treasurer">Chọn %1$s làm thủ quỹ</string>
     <string name="create_group_duplicate">Tên bị trùng</string>
+    <string name="group_edit">Sửa nhóm</string>
+    <string name="group_edit_former_name">Trùng tên người đã nghỉ. Cho tham gia lại ở dưới, hoặc đặt tên khác.</string>
+    <string name="group_edit_new_members">Người mới bắt đầu từ 0đ. Muốn tính họ vào khoản cũ thì mở khoản đó ra sửa.</string>
+    <string name="group_edit_treasurer_me">Thủ quỹ sẽ là %1$s.</string>
+    <string name="group_edit_away">Không tham gia</string>
+    <string name="group_edit_leaves">sẽ nghỉ khi lưu</string>
+    <string name="group_edit_deletes">sẽ xoá khỏi nhóm, chưa có khoản nào</string>
+    <string name="group_edit_left">đã nghỉ</string>
+    <string name="group_edit_bring_back">Cho tham gia lại</string>
+    <string name="group_edit_away_hint">Người nghỉ vẫn còn trong các khoản cũ.</string>
 
     <string name="group_members_balance">Số dư thành viên</string>
     <string name="group_history_empty">Chưa có khoản đóng quỹ hay chi tiêu nào.</string>
     <string name="group_me_suffix">%1$s (tôi)</string>
     <string name="group_role_treasurer">Thủ quỹ</string>
+    <string name="group_member_left">Đã nghỉ</string>
+    <string name="group_former_members">Đã nghỉ (%1$d)</string>
     <string name="group_balance_credit">đang dư</string>
     <string name="group_balance_owes">đang nợ</string>
     <string name="group_balance_even">không dư không nợ</string>
@@ -228,6 +240,7 @@
         <item quantity="other">Xoá cả %1$d khoản</item>
     </plurals>
 
+    <string name="member_left">%1$s (đã nghỉ)</string>
     <string name="member_pick_all">Chọn hết</string>
     <string name="member_pick_none">Bỏ chọn hết</string>
     <plurals name="member_names_and_others">

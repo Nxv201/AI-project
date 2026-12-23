@@ -5,6 +5,7 @@ import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,9 @@ interface GroupDao {
     // ABORT, never REPLACE: REPLACE deletes the row first and would cascade to its children.
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGroup(group: GroupEntity)
+
+    @Update
+    suspend fun updateGroup(group: GroupEntity)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertMembers(members: List<MemberEntity>)

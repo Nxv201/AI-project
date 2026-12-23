@@ -18,9 +18,9 @@ import com.nxv.fundmate.feature.debts.AddDebtRoute as AddDebtScreenRoute
 import com.nxv.fundmate.feature.debts.DebtsRoute as DebtsScreenRoute
 import com.nxv.fundmate.feature.groups.AddContributionRoute as AddContributionScreenRoute
 import com.nxv.fundmate.feature.groups.AddExpenseRoute as AddExpenseScreenRoute
-import com.nxv.fundmate.feature.groups.CreateGroupRoute as CreateGroupScreenRoute
 import com.nxv.fundmate.feature.groups.GroupDetailActions
 import com.nxv.fundmate.feature.groups.GroupDetailRoute as GroupDetailScreenRoute
+import com.nxv.fundmate.feature.groups.GroupFormRoute
 import com.nxv.fundmate.feature.groups.GroupListRoute
 import com.nxv.fundmate.feature.ledger.AddTransactionRoute as AddTransactionScreenRoute
 import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
@@ -130,9 +130,9 @@ private fun NavGraphBuilder.groupScreens(navController: NavHostController) {
         )
     }
     composable<CreateGroupRoute> {
-        CreateGroupScreenRoute(
+        GroupFormRoute(
             onBack = navController::popBackStack,
-            onCreated = { groupId ->
+            onSaved = { groupId ->
                 // Replace the form with the new group's page, so Back returns to the list.
                 navController.navigate(GroupDetailRoute(groupId)) {
                     popUpTo<GroupsRoute>()
@@ -140,8 +140,16 @@ private fun NavGraphBuilder.groupScreens(navController: NavHostController) {
             }
         )
     }
+    composable<EditGroupRoute> {
+        GroupFormRoute(onBack = navController::popBackStack, onSaved = { navController.popBackStack() })
+    }
     composable<GroupDetailRoute> {
-        val actions = remember(navController) { GroupDetailActions(onEdit = navController::openEditForm) }
+        val actions = remember(navController) {
+            GroupDetailActions(
+                onEdit = navController::openEditForm,
+                onEditGroup = { groupId, addRow -> navController.navigate(EditGroupRoute(groupId, addRow)) }
+            )
+        }
         GroupDetailScreenRoute(
             onBack = navController::popBackStack,
             onContribute = { navController.navigate(AddContributionRoute(it)) },

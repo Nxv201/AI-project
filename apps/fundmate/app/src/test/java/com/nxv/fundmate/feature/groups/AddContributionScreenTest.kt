@@ -104,4 +104,20 @@ class AddContributionScreenTest {
         composeRule.onNodeWithText("Chọn hết").assertDoesNotExist()
         composeRule.onNodeWithText("Lưu").assertIsEnabled()
     }
+
+    @Test fun ac120_whoLeft_isMarkedOnTheForm() {
+        show(
+            AddContributionUiState(
+                members = members.take(2) + members[3].copy(leftOn = today),
+                selectedIds = setOf("m3"),
+                amountText = "200000",
+                date = today,
+                maxDate = today,
+                isEditing = true
+            )
+        )
+
+        composeRule.onNodeWithText("Chi (đã nghỉ)").assertIsDisplayed()
+        composeRule.onNodeWithText("An").assertIsDisplayed()
+    }
 }

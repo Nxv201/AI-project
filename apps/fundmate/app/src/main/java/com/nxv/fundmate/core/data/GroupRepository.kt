@@ -17,7 +17,7 @@ interface GroupRepository {
 
     fun observeGroup(groupId: String): Flow<Group?>
 
-    /** Members in [Member.position] order. */
+    /** Everyone the group ever had, also those who left, in [Member.position] order. */
     fun observeMembers(groupId: String): Flow<List<Member>>
 
     /** Newest first. With a [month], only the contributions dated in it are read. */

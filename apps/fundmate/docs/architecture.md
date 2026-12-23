@@ -49,11 +49,11 @@ com.nxv.fundmate/
   core/banking/       AndroidBankLauncher (gọi app ngân hàng bằng intent), di/BankingModule
   core/qr/            QrFrameAnalyzer (khung hình camera, dùng zxing-cpp), QrImageReader (ảnh đã chọn, dùng ZXing); QrDecoder không import android.*
   core/database/      entity/, dao/, FundMateDatabase, Converters, di/DatabaseModule
-  core/data/          LedgerRepository, GroupRepository (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
+  core/data/          LedgerRepository, GroupRepository (tiền của nhóm), GroupAdminRepository (tên nhóm, thành viên) (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
   core/designsystem/  FundMateTheme, MoneyText, AmountField, định dạng VND
   feature/ledger/     LedgerScreen + LedgerViewModel, AddTransactionScreen + ViewModel
   feature/scan/       ScanScreen + ScanViewModel, ScanCamera (CameraX), CameraPermission
-  feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel), MemberPicker (chọn nhiều người), DeleteEntryDialog, GroupDetailActions
+  feature/groups/     GroupList, GroupDetail, GroupForm (tạo và sửa nhóm), AddContribution, AddExpense (Screen + ViewModel), MemberPicker (chọn nhiều người), DeleteEntryDialog, GroupDetailActions
 ```
 
 Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model`, `core.domain` và `core.payment` không import `android.*`, Room hay Hilt.
@@ -92,10 +92,10 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 |---|---|---|
 | `TransactionEntity` | id, type (`INCOME`/`EXPENSE`), amount: Long (> 0), category: String (key của enum `Category`), note, epochDay, sourceContributionId: String?, payeeKey, awaitingQr, askedAt | Index unique trên `sourceContributionId`; FK tới contribution `ON DELETE CASCADE`. Khoản trả bằng QR: `payeeKey` là người nhận; `awaitingQr` là mã đã đưa sang app ngân hàng, khác null khi chưa ai xác nhận đã chuyển; `askedAt` là lần đầu hỏi |
 | `GroupEntity` | id, name | |
-| `MemberEntity` | id, groupId (FK CASCADE), name, role (`TREASURER`/`MEMBER`), isMe, position: Int | "Đúng một `isMe` mỗi nhóm" được repository đảm bảo (Room không hỗ trợ partial unique index qua annotation) và có test |
-| `ContributionEntity` | id, groupId (FK CASCADE), memberId (FK RESTRICT), amount, epochDay, note | |
-| `GroupExpenseEntity` | id, groupId (FK CASCADE), title, amount, paidByMemberId: String? (FK RESTRICT; `null` = trả từ quỹ), epochDay, note | |
-| `ExpenseShareEntity` | expenseId (FK CASCADE), memberId (FK RESTRICT), position: Int, shareAmount: Long | PK (expenseId, memberId); tổng `shareAmount` = `amount` |
+| `MemberEntity` | id, groupId (FK CASCADE), name, role (`TREASURER`/`MEMBER`), isMe, position: Int, leftEpochDay: Long? | "Đúng một `isMe` mỗi nhóm" được repository đảm bảo (Room không hỗ trợ partial unique index qua annotation) và có test. `leftEpochDay` là ngày nghỉ, null khi đang tham gia |
+| `ContributionEntity` | id, groupId (FK CASCADE), memberId (FK RESTRICT), amount, epochDay, note | `amount` âm là tiền trả lại thành viên |
+| `GroupExpenseEntity` | id, groupId (FK CASCADE), title, amount, paidByMemberId: String? (FK RESTRICT; `null` = trả từ quỹ), epochDay, note, kind | `kind`: `EXPENSE`, `INCOME` (thu khác, số âm), `SHARE_OUT` (số dư của người đã nghỉ chia cho người ở lại) |
+| `ExpenseShareEntity` | expenseId (FK CASCADE), memberId (FK RESTRICT), position: Int, shareAmount: Long | PK (expenseId, memberId); tổng `shareAmount` và tiền khách = `amount`; mỗi phần bằng 0 hoặc cùng dấu với `amount` |
 
 `Category` là enum trong code (ví dụ `FOOD`, `TRANSPORT`, `SALARY`, `GROUP_FUND` hiển thị "Quỹ nhóm"); lưu bằng key String, không lưu ordinal. Enum lưu qua `TypeConverter` dạng tên.
 
@@ -104,6 +104,10 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 **Sửa khoản của nhóm**: hai form dùng chung cho ghi mới và sửa. Route có thêm `contributionId` hoặc `expenseId`; ViewModel nạp khoản đó vào bản nháp đúng một lần (khoá `loaded` trong `SavedStateHandle`), còn bản đang lưu thì đọc lại mỗi khi mở để biết khoản đã bị xoá. `updateContribution` và `updateExpense` dùng `@Update`, không `REPLACE`, vì `REPLACE` xoá dòng cũ và kéo theo khoản cá nhân hoặc phần chia. Sửa khoản chi thì xoá hết phần chia và khách rồi chia lại.
 
 **Ghi cùng lần**: một lần gọi `addContributions()` chỉ lấy giờ một lần, nên mọi khoản của nó có cùng `createdAt`. Hộp hỏi xoá dựa vào đó để tìm các khoản ghi cùng lần (`savedTogether`), không cần thêm cột hay bảng.
+
+**Đổi thành viên**: form `GroupForm` dùng chung cho tạo và sửa nhóm. `GroupAdminRepository.updateGroup()` nhận **cả danh sách đang tham gia sau khi sửa** và làm mọi thứ trong một transaction: ai không còn trong danh sách mà đã có khoản thì có `leftEpochDay`, chưa có khoản nào thì xoá; người mới đứng sau vị trí lớn nhất của cả nhóm, kể cả người đã nghỉ. `position` của người cũ không bao giờ đổi, vì nó quyết định ai gánh đồng lẻ khi khoản cũ được lưu lại. `observeMembers()` trả đủ mọi người, kể cả đã nghỉ, để khoản cũ còn tên; màn hình tự lọc (`activeMembers`, `pickable`). Số dư ở form này lấy bằng một câu SQL (`MemberDao.balances`), không nạp lịch sử; `GroupInvariantTest` giữ cho nó luôn bằng `GroupBalanceCalculator`.
+
+**Số âm và `kind`**: có từ Room 18 và sao lưu 14, còn màn hình ghi ra chúng làm ở phần 5 và 6 của bản 1.8.0. Cách lưu được chọn sao cho công thức quỹ và số dư không phải sửa dòng nào. Màn hình không tự so dấu mà dùng `Contribution.isPayout` và `GroupExpense.kind`. File sao lưu được kiểm dấu theo từng `kind` trước khi ghi (`checkGroupEntries`).
 
 ## 5. Luồng dữ liệu: "ghi một khoản chi nhóm"
 
@@ -155,4 +159,3 @@ Các lát cắt sau: 2 = Group/Member (DB v2 + migration), 3 = Contribution/Expe
 ## 9. Câu hỏi mở
 
 - Khi "tôi" ứng tiền trả hộ nhóm (`paidByMemberId` = tôi), có ghi khoản chi cá nhân không? Spec hiện chỉ yêu cầu cho đóng góp.
-- Xoá thành viên đã có giao dịch: chặn (đang chọn RESTRICT) hay lưu trữ (archive)?

@@ -17,6 +17,7 @@ import com.nxv.fundmate.core.model.Contribution
 import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GroupSummary
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.LinkedEntry
@@ -237,7 +238,8 @@ internal fun newId() = UUID.randomUUID().toString()
 
 private fun GroupEntity.toModel() = Group(id, name, createdAt)
 
-private fun MemberEntity.toModel() = Member(id, groupId, name, MemberRole.valueOf(role), isMe, position)
+internal fun MemberEntity.toModel() =
+    Member(id, groupId, name, MemberRole.valueOf(role), isMe, position, leftEpochDay?.let(LocalDate::ofEpochDay))
 
 private fun ContributionWithEntry.toModel() = with(contribution) {
     val personal = if (bookedAmount != null && walletId != null) LinkedEntry(bookedAmount, walletId) else null
@@ -255,5 +257,6 @@ private fun GroupExpenseEntity.toModel(shares: List<ExpenseShareEntity>, guests:
         note = note,
         createdAt = createdAt,
         shares = shares.map { ExpenseShare(it.memberId, it.shareAmount) },
-        guests = guests.map { GuestPayment(it.name, it.amount) }
+        guests = guests.map { GuestPayment(it.name, it.amount) },
+        kind = GroupExpenseKind.valueOf(kind)
     )

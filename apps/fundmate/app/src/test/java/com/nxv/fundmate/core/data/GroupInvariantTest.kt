@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
+import com.nxv.fundmate.core.model.EditedMember
+import com.nxv.fundmate.core.model.GroupEdit
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
@@ -32,9 +34,11 @@ import org.junit.runner.RunWith
 class GroupInvariantTest {
     private lateinit var db: FundMateDatabase
     private lateinit var groups: OfflineFirstGroupRepository
+    private lateinit var admin: OfflineFirstGroupAdminRepository
     private lateinit var ledger: OfflineFirstLedgerRepository
     private lateinit var groupId: String
     private lateinit var members: List<Member>
+    private var newNames = 0
     private val today = LocalDate.of(2026, 12, 17)
     private val random = Random(SEED)
 
@@ -45,6 +49,7 @@ class GroupInvariantTest {
             .build()
         val time = FakeTimeProvider(today)
         groups = OfflineFirstGroupRepository(db, db.groupDao(), db.contributionDao(), db.groupExpenseDao(), time)
+        admin = OfflineFirstGroupAdminRepository(db, time)
         ledger =
             OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
         groupId = groups.createGroup(
@@ -65,8 +70,37 @@ class GroupInvariantTest {
     }
 
     /** Adds, changes or deletes something at random. Returns what it did, for the message of a failure. */
-    private suspend fun changeSomething(): String =
-        if (random.nextBoolean()) changeContributions() else changeExpenses()
+    private suspend fun changeSomething(): String = when (random.nextInt(5)) {
+        0 -> changeMembers()
+        1, 2 -> changeContributions()
+        else -> changeExpenses()
+    }
+
+    /** People leave, come back, join and get other names, and somebody becomes the treasurer. No money may move. */
+    private suspend fun changeMembers(): String {
+        val before = admin.memberBalances(groupId)
+        val staying = before.map { it.member }.filter { it.isMe || random.nextInt(4) > 0 }
+        val people = staying.map { it.id to if (random.nextInt(5) == 0) newName() else it.name } +
+            List(if (before.size < MAX_MEMBERS) random.nextInt(2) else 0) { null to newName() }
+        val treasurer = random.nextInt(people.size)
+        val edit = GroupEdit(
+            groupId,
+            newName(),
+            people.mapIndexed { i, (id, name) ->
+                EditedMember(id, name, if (i == treasurer) MemberRole.TREASURER else MemberRole.MEMBER)
+            }
+        )
+        admin.updateGroup(edit)
+
+        members = groups.observeMembers(groupId).first()
+        val after = admin.memberBalances(groupId).associate { it.member.id to it.balance }
+        before.forEach { assertEquals("$edit", it.balance, after[it.member.id] ?: 0L) }
+        assertEquals("$edit", people.map { it.second }, members.filter { it.isActive }.map { it.name })
+        assertEquals("$edit", people[treasurer].second, members.single { it.role == MemberRole.TREASURER }.name)
+        return "$edit"
+    }
+
+    private fun newName() = "Tên ${newNames++}"
 
     private suspend fun changeContributions(): String {
         val saved = groups.observeContributions(groupId).first().randomOrNull(random)?.id
@@ -116,6 +150,8 @@ class GroupInvariantTest {
         val balance = GroupBalanceCalculator.calculate(members, contributions, expenses)
         assertEquals(after, balance.fund, balance.perMember.values.sum())
         assertEquals(after, balance.fund, groups.observeGroups().first().single().fund)
+        // The same balances whether SQL or Kotlin adds them up.
+        assertEquals(after, balance.perMember, admin.memberBalances(groupId).associate { it.member.id to it.balance })
         expenses.forEach { expense ->
             assertEquals(after, expense.amount, expense.shares.sumOf { it.amount } + expense.guestTotal)
         }
@@ -153,5 +189,6 @@ class GroupInvariantTest {
         const val SEED = 1_122_026
         const val STEPS = 300
         const val DAYS = 60L
+        const val MAX_MEMBERS = 12
     }
 }
