@@ -25,12 +25,15 @@ graph TD
     groups --> data
     ledger --> ds[core.designsystem]
     groups --> ds
+    ledger --> qr[core.qr: đọc mã QR từ ảnh]
+    ledger --> payment[core.payment: hiểu mã thanh toán, Kotlin thuần]
     groups --> domain[core.domain: calculators, Kotlin thuần]
     data --> db[core.database: entities, DAOs, FundMateDatabase]
     data --> model[core.model: Kotlin thuần]
     domain --> model
     ledger --> model
     groups --> model
+    payment --> model
   end
 ```
 
@@ -40,7 +43,7 @@ com.nxv.fundmate/
   core/model/         Transaction, Category, Group, Member, Contribution, GroupExpense, ... (không import android.*)
   core/domain/        SplitCalculator, GroupBalanceCalculator (không import android.*)
   core/payment/       PaymentQr (đọc mã VietQR), BankDirectory (BIN sang tên ngân hàng) (không import android.*)
-  core/qr/            QrDecoder (điểm ảnh sang chữ trong mã QR, dùng ZXing) (không import android.*)
+  core/qr/            QrImageReader (ảnh sang chữ trong mã QR, dùng ZXing); QrDecoder không import android.*
   core/database/      entity/, dao/, FundMateDatabase, Converters, di/DatabaseModule
   core/data/          LedgerRepository, GroupRepository (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
   core/designsystem/  FundMateTheme, MoneyText, AmountField, định dạng VND

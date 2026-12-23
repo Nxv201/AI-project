@@ -66,7 +66,6 @@ private val SelectedBorder = 2.dp
 private val CellAmountSize = 10.sp
 private val CellAmountLineHeight = 13.sp
 private val CellAmountSpacing = (-0.2).sp
-private val ListBottomPadding = 88.dp
 private val cellDateFormatter = DateTimeFormatter.ofPattern("dd/MM")
 
 /** "Danh sách | Lịch" under the top bar: switches the ledger between the day list and the month calendar. */
@@ -146,7 +145,7 @@ internal fun LedgerCalendarContent(
             start = ScreenMargin,
             end = ScreenMargin,
             top = SectionGap,
-            bottom = ListBottomPadding
+            bottom = LedgerFabsClearance
         )
     ) {
         if (state.showBalanceHint) {

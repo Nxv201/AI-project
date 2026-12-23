@@ -118,6 +118,27 @@ class LedgerScreenTest {
         composeRule.onNodeWithText("Sao chép sang ngày").assertIsDisplayed()
     }
 
+    @Test fun scanButton_opensThePicker_unlessAPictureIsBeingRead() {
+        var opened = 0
+        var isReading by mutableStateOf(false)
+        composeRule.setContent {
+            FundMateTheme(dynamicColor = false) {
+                LedgerScreen(
+                    uiState = LedgerUiState.Success(YearMonth.from(today), MonthSummary.from(emptyList()), emptyList()),
+                    onAddClick = {},
+                    onDelete = {},
+                    scan = LedgerScanState(isReading) { opened++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Chọn ảnh mã QR").performClick()
+        assertEquals(1, opened)
+        isReading = true
+        composeRule.onNodeWithContentDescription("Chọn ảnh mã QR").performClick()
+        assertEquals(1, opened)
+    }
+
     @Test fun ac2_1_tappingRowOpensEdit() {
         val expense = Transaction("a", TransactionType.EXPENSE, 50_000, Category.FOOD, "Phở", today, 1)
         var edited: Transaction? = null

@@ -42,6 +42,7 @@ fun FundMateNavHost(navController: NavHostController, onLedgerLoaded: () -> Unit
         composable<LedgerRoute> {
             LedgerScreenRoute(
                 onAddClick = { navController.navigate(AddTransactionRoute()) },
+                onQrCode = { navController.navigate(AddTransactionRoute(qr = it)) },
                 onAddOnDate = { navController.navigate(AddTransactionRoute(initialDate = it.toString())) },
                 onEditClick = { navController.navigate(EditTransactionRoute(it)) },
                 onBudgetsClick = { navController.navigate(BudgetsRoute) },

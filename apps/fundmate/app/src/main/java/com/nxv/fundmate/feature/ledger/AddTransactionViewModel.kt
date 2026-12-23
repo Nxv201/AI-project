@@ -12,6 +12,7 @@ import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.payment.PaymentQr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 /**
  * Add or edit form for a personal entry. With [KEY_TRANSACTION_ID] in the [SavedStateHandle]
  * (set by the edit route) it loads that entry once, then works on a draft like the add form.
+ * With [KEY_QR] the add form starts with what the scanned code asks to pay.
  * The draft lives in [SavedStateHandle] as primitives so it survives rotation and process death.
  */
 @HiltViewModel
@@ -43,6 +45,8 @@ class AddTransactionViewModel @Inject constructor(
         ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         ?.let { minOf(it, today) }
         ?: today
+
+    private val payee = savedStateHandle.get<String>(KEY_QR)?.let { PaymentQr.parse(it) } as? PaymentQr.Payable
 
     private val _uiState = MutableStateFlow(restore())
     val uiState: StateFlow<AddTransactionUiState> = _uiState.asStateFlow()
@@ -160,12 +164,14 @@ class AddTransactionViewModel @Inject constructor(
         val type = savedStateHandle.get<String>(KEY_TYPE)?.let(TransactionType::valueOf) ?: TransactionType.EXPENSE
         return AddTransactionUiState(
             type = type,
-            amountText = savedStateHandle[KEY_AMOUNT] ?: "",
+            amountText = savedStateHandle[KEY_AMOUNT] ?: payee?.amount?.toString().orEmpty(),
             categoryId = savedStateHandle[KEY_CATEGORY] ?: Category.defaultFor(type).id,
-            note = savedStateHandle[KEY_NOTE] ?: "",
+            // The entry doesn't store who was paid, so the name goes in the note, where it can be edited.
+            note = savedStateHandle[KEY_NOTE] ?: payee?.name.orEmpty(),
             walletId = savedStateHandle[KEY_WALLET],
             date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: initialDate,
             maxDate = today,
+            payee = payee,
             isEditing = editingId != null,
             isLoading = editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true
         )
@@ -187,6 +193,7 @@ class AddTransactionViewModel @Inject constructor(
         /** Route property of `EditTransactionRoute`. */
         const val KEY_TRANSACTION_ID = "transactionId"
         const val KEY_INITIAL_DATE = "initialDate"
+        const val KEY_QR = "qr"
         private const val KEY_LOADED = "loaded"
         private const val KEY_TYPE = "type"
         private const val KEY_AMOUNT = "amount"

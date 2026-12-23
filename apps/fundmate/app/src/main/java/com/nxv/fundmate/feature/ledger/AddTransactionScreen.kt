@@ -163,7 +163,7 @@ fun AddTransactionScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TypeSwitch(uiState.type, accent, onTypeChange)
+            if (uiState.payee != null) PayeeCard(uiState.payee) else TypeSwitch(uiState.type, accent, onTypeChange)
             AmountDisplay(shownExpression, uiState.showAmountError, accent)
             CategoryGrid(uiState, accent, onCategoryChange, onEditCategory = { editingCategoryId = it.id })
             DetailChips(
