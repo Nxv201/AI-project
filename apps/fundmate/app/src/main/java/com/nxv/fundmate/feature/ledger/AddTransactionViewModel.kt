@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.PaymentSuggestion
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.payment.BankApp
@@ -27,7 +28,7 @@ import kotlinx.coroutines.launch
 /**
  * Add or edit form for a personal entry. With [KEY_TRANSACTION_ID] in the [SavedStateHandle]
  * (set by the edit route) it loads that entry once, then works on a draft like the add form.
- * With [KEY_QR] the add form starts with what the scanned code asks to pay.
+ * With [KEY_QR] the add form starts with what the scanned code asks to pay and what was picked the last time.
  * The draft lives in [SavedStateHandle] as primitives so it survives rotation and process death.
  */
 @HiltViewModel
@@ -68,8 +69,9 @@ class AddTransactionViewModel @Inject constructor(
             viewModelScope.launch { load(editingId) }
         } else if (_uiState.value.walletId == null) {
             viewModelScope.launch {
-                val id = walletRepository.defaultWalletId()
-                edit { if (it.walletId == null) it.copy(walletId = id) else it }
+                val suggestion = payee?.let { repository.suggestionFor(it.payeeKey) } ?: PaymentSuggestion()
+                val defaultWalletId = walletRepository.defaultWalletId()
+                edit { it.startingWith(suggestion, defaultWalletId) }
             }
         }
     }
@@ -130,7 +132,15 @@ class AddTransactionViewModel @Inject constructor(
         }
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            val input = NewTransaction(state.type, state.amount, state.category, state.note, state.date, walletId)
+            val input = NewTransaction(
+                state.type,
+                state.amount,
+                state.category,
+                state.note,
+                state.date,
+                walletId,
+                payee?.payeeKey
+            )
             val save: suspend () -> Unit = {
                 if (editingId == null) repository.add(input) else repository.update(editingId, input)
             }
@@ -174,12 +184,13 @@ class AddTransactionViewModel @Inject constructor(
             type = type,
             amountText = savedStateHandle[KEY_AMOUNT] ?: payee?.amount?.toString().orEmpty(),
             categoryId = savedStateHandle[KEY_CATEGORY] ?: Category.defaultFor(type).id,
-            // The entry doesn't store who was paid, so the name goes in the note, where it can be edited.
+            // The entry only keeps a key of who was paid, so the name goes in the note, where it can be edited.
             note = savedStateHandle[KEY_NOTE] ?: payee?.name.orEmpty(),
             walletId = savedStateHandle[KEY_WALLET],
             date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: initialDate,
             maxDate = today,
             payee = payee,
+            isKnownPayee = savedStateHandle[KEY_KNOWN_PAYEE] ?: false,
             bankApps = if (payee != null) bankLauncher.installed() else emptyList(),
             isEditing = editingId != null,
             isLoading = editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true
@@ -193,6 +204,7 @@ class AddTransactionViewModel @Inject constructor(
         savedStateHandle[KEY_NOTE] = state.note
         savedStateHandle[KEY_DATE] = state.date.toEpochDay()
         savedStateHandle[KEY_WALLET] = state.walletId
+        savedStateHandle[KEY_KNOWN_PAYEE] = state.isKnownPayee
     }
 
     companion object {
@@ -210,5 +222,6 @@ class AddTransactionViewModel @Inject constructor(
         private const val KEY_NOTE = "note"
         private const val KEY_DATE = "date"
         private const val KEY_WALLET = "wallet"
+        private const val KEY_KNOWN_PAYEE = "knownPayee"
     }
 }

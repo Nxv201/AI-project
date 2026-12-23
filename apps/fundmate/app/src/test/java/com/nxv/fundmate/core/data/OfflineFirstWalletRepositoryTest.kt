@@ -190,6 +190,14 @@ class OfflineFirstWalletRepositoryTest {
         assertEquals(Wallet.DEFAULT_ID, wallets.defaultWalletId())
     }
 
+    @Test fun ac62_payingByQrCode_doesNotChangeTheDefaultWallet() = runTest {
+        val bank = wallets.add(NewWallet("MB", WalletType.BANK, 0))
+        expense(10_000, Wallet.DEFAULT_ID)
+        ledger.add(NewTransaction(TransactionType.EXPENSE, 45_000, Category.FOOD, "", today, bank, "970422:0009"))
+
+        assertEquals(Wallet.DEFAULT_ID, wallets.defaultWalletId())
+    }
+
     @Test fun myGroupContribution_goesIntoDefaultWallet() = runTest {
         val bank = wallets.add(NewWallet("Bank", WalletType.BANK, 1_000_000))
         expense(10_000, bank)

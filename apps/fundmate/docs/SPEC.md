@@ -123,14 +123,19 @@ Thiết kế người dùng duyệt ngày 23/12/2026, làm dần trong nhiều P
 | 1 | Chọn ảnh mã QR, form Thêm khoản mở ra với người nhận và số tiền điền sẵn | Xong |
 | 2 | Lưu khoản chi rồi mở thẳng app MB, người nhận và số tiền đã điền sẵn | Xong |
 | 3 | Quét bằng camera | Xong |
-| 4 | Thẻ "Đã chuyển chưa?", quán quen, phát hành 1.7.0 | Chưa làm |
-| 5 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Để bản 1.7.1 |
+| 4 | Nhớ quán quen: danh mục, ghi chú, ví chọn sẵn như lần trước | Xong |
+| 5 | Thẻ "Đã chuyển chưa?", phát hành 1.7.0 | Chưa làm |
+| 6 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Để bản 1.7.1 |
 
 Nút QR nằm trên nút "+" ở Sổ cá nhân, mở màn "Quét mã QR". Đưa mã vào khung thì máy rung nhẹ và form mở ra ngay. Màn này còn có
 "Chọn ảnh" cho mã nằm trong máy, "Ghi tay" và đèn pin. Hình từ camera và ảnh được đọc ngay trên máy, không lưu lại và không gửi đi
 đâu. Trên form, thẻ người nhận thay chỗ công tắc Khoản chi / Khoản thu: tên ngân hàng và số tài khoản, thêm tên người nhận nếu mã
-có. Tên đó cũng điền sẵn vào ghi chú, vì khoản chi chưa lưu người nhận. Mã sai mã kiểm (CRC) thì không dùng, để không bao giờ đưa
-nhầm số tài khoản.
+có. Tên đó cũng điền sẵn vào ghi chú. Mã sai mã kiểm (CRC) thì không dùng, để không bao giờ đưa nhầm số tài khoản.
+
+Mỗi khoản trả bằng QR nhớ người nhận: ngân hàng và số tài khoản, hoặc tên nếu là mã của cửa hàng. Quét lại người đó thì thẻ người
+nhận có nhãn "Quán quen", danh mục, ghi chú và ví chọn sẵn như lần trả gần nhất. Người nhận mới thì lấy danh mục và ví của lần trả
+QR gần nhất, vì có cửa hàng dùng một số tài khoản riêng cho mỗi đơn. Chưa trả bằng QR lần nào thì chọn ví Ngân hàng đầu tiên. File
+sao lưu từ phiên bản 13 có người nhận, tức là có số tài khoản của người khác.
 
 Máy có app MB thì nút "Lưu" thành "Lưu và mở MB"; muốn chỉ lưu thì chọn "Không mở app" ở nút "Mở: MB". FundMate viết số tiền vào
 mã rồi đưa thẳng cho app MB, không qua trang web nào và không cần quyền Internet. FundMate không giữ tiền và không biết bạn đã bấm
@@ -143,6 +148,13 @@ khi thử trên máy thật và thấy tự điền đúng. Tiêu chí bị nh�
   bị văng.
 - AC57: Given mã chuyển khoản không có số tiền hoặc có số tiền khác, When nhập 95.000đ rồi mở app ngân hàng, Then mã đưa đi có đúng
   95.000đ và mã kiểm (CRC) đúng, các trường khác giữ nguyên; số tiền không đổi thì mã giữ nguyên từng ký tự.
+- AC59: Given database v15 có khoản thu chi, When nâng lên v16, Then mọi khoản còn nguyên và chưa có người nhận.
+- AC60: Given đã trả một tài khoản hai lần, lần sau là "Ăn uống", ghi chú "Cơm tấm Cô Ba", ví MB, When quét lại, Then thẻ người nhận
+  có nhãn "Quán quen", ba thứ đó chọn sẵn, chỉ còn gõ số tiền; tài khoản khác cùng ngân hàng thì chỉ lấy danh mục và ví, không lấy
+  ghi chú.
+- AC61: Given file sao lưu phiên bản 12, When nhập vào, Then đọc được; khoản trả bằng QR xuất rồi nhập lại thì người nhận còn nguyên.
+- AC62: Given khoản gần nhất trả bằng QR từ ví MB, trước đó ghi tay bằng Tiền mặt, When mở Thêm khoản, Then ví mặc định vẫn là Tiền
+  mặt.
 - AC63: Given đã cho dùng camera, When camera thấy mã thanh toán, Then máy rung nhẹ và form mở đúng một lần, dù các khung hình sau vẫn
   thấy mã đó.
 - AC64: Given chưa cho dùng camera, When mở màn quét, Then thấy lý do và ba nút "Cho phép camera", "Chọn ảnh", "Ghi tay"; đã từ chối

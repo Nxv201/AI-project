@@ -154,11 +154,7 @@ fun AddTransactionScreen(
         expression = it
         onAmountChange(AmountExpression.resultDigits(it))
     }
-    val accent = if (uiState.type == TransactionType.EXPENSE) {
-        FundMateTheme.colors.expense
-    } else {
-        FundMateTheme.colors.income
-    }
+    val accent = with(FundMateTheme.colors) { if (uiState.type == TransactionType.EXPENSE) expense else income }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -174,7 +170,11 @@ fun AddTransactionScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (uiState.payee != null) PayeeCard(uiState.payee) else TypeSwitch(uiState.type, accent, onTypeChange)
+            if (uiState.payee != null) {
+                PayeeCard(uiState.payee, uiState.isKnownPayee)
+            } else {
+                TypeSwitch(uiState.type, accent, onTypeChange)
+            }
             AmountDisplay(shownExpression, uiState.showAmountError, accent)
             CategoryGrid(uiState, accent, onCategoryChange, onEditCategory = { editingCategoryId = it.id })
             DetailChips(

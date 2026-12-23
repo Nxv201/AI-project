@@ -85,6 +85,19 @@ class OfflineFirstLedgerRepositoryTest {
         assertEquals(listOf(saved), repository.observeMonth(YearMonth.of(2026, 12)).first())
     }
 
+    @Test fun whoWasPaid_staysAfterAnEdit_andAfterUndo() = runTest {
+        val payment = NewTransaction(TransactionType.EXPENSE, 45_000, Category.FOOD, "", today, payeeKey = "970422:09")
+        val id = repository.add(payment)
+
+        repository.update(id, payment.copy(amount = 50_000, payeeKey = null))
+        val edited = checkNotNull(repository.getById(id))
+        assertEquals(payment.payeeKey, edited.payeeKey)
+
+        repository.delete(id)
+        repository.restore(edited)
+        assertEquals(edited, repository.getById(id))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun add_rejectsZeroAmount() = runTest {
         repository.add(NewTransaction(TransactionType.EXPENSE, 0, Category.FOOD, "", today))

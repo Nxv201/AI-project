@@ -35,9 +35,12 @@ private val AvatarSize = 40.dp
 private val AvatarIconSize = 22.dp
 private const val DIGITS_PER_GROUP = 4
 
-/** Who the QR code pays. It takes the place of [TypeSwitch], since paying is always an expense. */
+/**
+ * Who the QR code pays, tagged when they were paid before ([isKnown]). It takes the place of [TypeSwitch], since paying
+ * is always an expense.
+ */
 @Composable
-internal fun PayeeCard(payee: PaymentQr.Payable, modifier: Modifier = Modifier) {
+internal fun PayeeCard(payee: PaymentQr.Payable, isKnown: Boolean, modifier: Modifier = Modifier) {
     val (title, detail) = payeeLines(payee)
     val colors = MaterialTheme.colorScheme
     Row(
@@ -57,7 +60,7 @@ internal fun PayeeCard(payee: PaymentQr.Payable, modifier: Modifier = Modifier) 
                 modifier = Modifier.size(AvatarIconSize)
             )
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -67,6 +70,17 @@ internal fun PayeeCard(payee: PaymentQr.Payable, modifier: Modifier = Modifier) 
             )
             // Never cut short: this is the number to compare with the bank app.
             Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        if (isKnown) {
+            Text(
+                stringResource(R.string.payee_known),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onPrimaryContainer,
+                modifier = Modifier
+                    .background(colors.primaryContainer, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
         }
     }
 }
@@ -93,9 +107,9 @@ private fun inGroups(number: String): String =
 private fun PayeeCardSamples() {
     val account = PayeeAccount("970436", "000000000000")
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PayeeCard(PaymentQr.Transfer(account, name = null, amount = null, memo = null))
-        PayeeCard(PaymentQr.Transfer(account, name = "COM TAM CO BA", amount = null, memo = null))
-        PayeeCard(PaymentQr.Other(name = null, amount = null))
+        PayeeCard(PaymentQr.Transfer(account, name = null, amount = null, memo = null), isKnown = true)
+        PayeeCard(PaymentQr.Transfer(account, name = "COM TAM CO BA", amount = null, memo = null), isKnown = true)
+        PayeeCard(PaymentQr.Other(name = null, amount = null), isKnown = false)
     }
 }
 

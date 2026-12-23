@@ -1,6 +1,7 @@
 package com.nxv.fundmate.feature.ledger
 
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.PaymentSuggestion
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.payment.BankApp
@@ -23,6 +24,8 @@ data class AddTransactionUiState(
     val maxDate: LocalDate,
     /** Who the scanned QR code pays; null when the form wasn't opened from one. */
     val payee: PaymentQr.Payable? = null,
+    /** True when [payee] was paid before. */
+    val isKnownPayee: Boolean = false,
     /** Bank apps on this phone that can pay [payee]. */
     val bankApps: List<BankApp> = emptyList(),
     /** True when the form edits a saved entry instead of adding one. */
@@ -47,4 +50,12 @@ data class AddTransactionUiState(
 
     /** The selected category; falls back to the type's default until a user-added one has loaded. */
     val category: Category get() = categories.firstOrNull { it.id == categoryId } ?: Category.defaultFor(type)
+
+    /** This new form with [suggestion] filled in, except where the person has already picked something. */
+    fun startingWith(suggestion: PaymentSuggestion, defaultWalletId: String) = copy(
+        categoryId = suggestion.categoryId?.takeIf { categoryId == Category.defaultFor(type).id } ?: categoryId,
+        note = suggestion.note?.takeIf { note == payee?.name.orEmpty() } ?: note,
+        walletId = walletId ?: suggestion.walletId ?: defaultWalletId,
+        isKnownPayee = suggestion.isKnownPayee
+    )
 }

@@ -32,6 +32,16 @@ interface TransactionDao {
     )
     suspend fun spendingBetween(startEpochDay: Long, endEpochDay: Long, walletId: String?): List<CategorySpending>
 
+    /** The newest expense paid by QR code to [payeeKey], or to anyone when it is null. */
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE type = 'EXPENSE' AND payeeKey IS NOT NULL AND (:payeeKey IS NULL OR payeeKey = :payeeKey)
+        ORDER BY createdAt DESC LIMIT 1
+        """
+    )
+    suspend fun lastPaidByQr(payeeKey: String?): TransactionEntity?
+
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: String): TransactionEntity?
 

@@ -6,6 +6,7 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.PaymentSuggestion
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
@@ -115,6 +116,60 @@ class AddTransactionViewModelTest {
             // The name filled in at the start doesn't come back once it was cleared.
             assertEquals("", note)
         }
+    }
+
+    @Test fun ac60_knownPayee_onlyNeedsTheAmount() {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 0),
+            Wallet("bank", "MB", WalletType.BANK, 0)
+        )
+        val shopping = Category.of(DefaultCategory.SHOPPING)
+        repository.suggestions["970403:0011012345678"] = PaymentSuggestion(shopping.id, "bank", "Tạp hoá Hà", true)
+        val handle = scanned(SampleCodes.TRANSFER_NO_AMOUNT)
+        val vm = viewModel(handle)
+        with(vm.uiState.value) {
+            assertTrue(isKnownPayee)
+            assertEquals(shopping, category)
+            assertEquals("Tạp hoá Hà", note)
+            assertEquals("bank", walletId)
+        }
+        assertTrue(viewModel(handle).uiState.value.isKnownPayee)
+
+        vm.onAmountChange("120000")
+        vm.onSave()
+        assertEquals(
+            NewTransaction(
+                TransactionType.EXPENSE,
+                120_000,
+                shopping,
+                "Tạp hoá Hà",
+                today,
+                "bank",
+                payeeKey = "970403:0011012345678"
+            ),
+            repository.added.single()
+        )
+    }
+
+    @Test fun ac60_someoneNew_keepsTheNameInTheCode() {
+        repository.suggestions[null] = PaymentSuggestion(DefaultCategory.BILLS.name, "bank")
+        with(viewModel(scanned(SampleCodes.shop("COM TAM CO BA"))).uiState.value) {
+            assertFalse(isKnownPayee)
+            assertEquals(Category.of(DefaultCategory.BILLS), category)
+            assertEquals("COM TAM CO BA", note)
+            assertEquals("bank", walletId)
+        }
+    }
+
+    @Test fun ac62_entryTypedInByHand_hasNoSuggestionAndNoPayee() {
+        repository.suggestions[null] = PaymentSuggestion(DefaultCategory.BILLS.name, "bank")
+        val vm = viewModel()
+        assertEquals(Category.FOOD, vm.uiState.value.category)
+        assertEquals(Wallet.DEFAULT_ID, vm.uiState.value.walletId)
+
+        vm.onAmountChange("45000")
+        vm.onSave()
+        assertNull(repository.added.single().payeeKey)
     }
 
     @Test fun ac73_theEntryIsSaved_beforeTheBankAppOpensWithTheAmount() {

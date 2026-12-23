@@ -16,6 +16,7 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.PaymentSuggestion
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import java.time.LocalDate
@@ -71,7 +72,8 @@ class OfflineFirstLedgerRepository @Inject constructor(
                 sourceContributionId = null,
                 walletId = input.walletId,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                payeeKey = input.payeeKey
             )
         )
         return id
@@ -107,6 +109,18 @@ class OfflineFirstLedgerRepository @Inject constructor(
 
     override suspend fun restore(transaction: Transaction) {
         dao.upsert(transaction.toEntity(updatedAt = timeProvider.nowMillis()))
+    }
+
+    override suspend fun suggestionFor(payeeKey: String?): PaymentSuggestion {
+        val known = payeeKey?.let { dao.lastPaidByQr(it) }
+        val last = known ?: dao.lastPaidByQr(null)
+        val lastWallet = last?.let { walletDao.getById(it.walletId) }?.takeUnless { it.archived }
+        return PaymentSuggestion(
+            categoryId = last?.category,
+            walletId = lastWallet?.id ?: walletDao.firstActiveBankId(),
+            note = known?.note?.ifEmpty { null },
+            isKnownPayee = known != null
+        )
     }
 
     override fun observeCategories(): Flow<List<Category>> =
@@ -217,7 +231,8 @@ private fun TransactionEntity.toModel(categories: Map<String, Category>): Transa
         date = LocalDate.ofEpochDay(epochDay),
         createdAt = createdAt,
         sourceContributionId = sourceContributionId,
-        walletId = walletId
+        walletId = walletId,
+        payeeKey = payeeKey
     )
 }
 
@@ -231,5 +246,6 @@ private fun Transaction.toEntity(updatedAt: Long) = TransactionEntity(
     sourceContributionId = sourceContributionId,
     walletId = walletId,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    payeeKey = payeeKey
 )
