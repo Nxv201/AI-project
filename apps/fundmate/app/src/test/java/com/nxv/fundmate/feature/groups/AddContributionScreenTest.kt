@@ -1,0 +1,82 @@
+package com.nxv.fundmate.feature.groups
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nxv.fundmate.core.designsystem.FundMateTheme
+import com.nxv.fundmate.core.model.Member
+import com.nxv.fundmate.core.model.MemberRole
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h1200dp")
+class AddContributionScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private val today = LocalDate.of(2026, 12, 17)
+    private val members = listOf("Tôi", "An", "Bình", "Chi").mapIndexed { i, name ->
+        Member("m$i", "g", name, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, i == 0, i)
+    }
+    private val taps = mutableListOf<String>()
+
+    private fun show(selectedIds: Set<String>, paidIds: Set<String> = emptySet()) = composeRule.setContent {
+        FundMateTheme(dynamicColor = false) {
+            AddContributionScreen(
+                uiState = AddContributionUiState(
+                    members = members,
+                    selectedIds = selectedIds,
+                    paidIds = paidIds,
+                    amountText = "200000",
+                    date = today,
+                    maxDate = today
+                ),
+                onBack = {},
+                onMemberToggle = { taps += it },
+                onAmountChange = {},
+                onDateChange = {},
+                onNoteChange = {},
+                onSave = {},
+                onToggleAll = { taps += "all" },
+                onSkipPaid = { taps += "skip" }
+            )
+        }
+    }
+
+    @Test fun ac99_everyonePicked_showsTheTotal_andOffersToPickNobody() {
+        show(members.map { it.id }.toSet())
+
+        composeRule.onNodeWithText("Tổng 800.000đ cho 4 người").assertIsDisplayed()
+        composeRule.onNodeWithText("Số tiền mỗi người (đ)").assertExists()
+        composeRule.onNodeWithText("Lưu").assertIsEnabled()
+        composeRule.onNodeWithText("Bỏ chọn hết").performClick()
+        assertEquals(listOf("all"), taps)
+    }
+
+    @Test fun ac99_nobodyPicked_cannotBeSaved() {
+        show(emptySet())
+
+        composeRule.onNodeWithText("Chọn hết").assertIsDisplayed()
+        composeRule.onNodeWithText("Tổng", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Lưu").assertIsNotEnabled()
+        composeRule.onNodeWithText("Bình").performClick()
+        assertEquals(listOf("m2"), taps)
+    }
+
+    @Test fun ac100_payingAgain_warnsAndOffersAWayOut() {
+        show(selectedIds = setOf("m1"), paidIds = setOf("m1", "m2"))
+
+        composeRule.onNodeWithText("An đã có khoản đóng trong tháng 12.").assertIsDisplayed()
+        composeRule.onNodeWithText("Lưu").assertIsEnabled()
+        composeRule.onNodeWithText("Bỏ chọn").performClick()
+        assertEquals(listOf("skip"), taps)
+    }
+}

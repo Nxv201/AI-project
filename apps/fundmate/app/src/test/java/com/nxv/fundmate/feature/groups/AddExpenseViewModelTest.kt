@@ -88,6 +88,38 @@ class AddExpenseViewModelTest {
         assertEquals(2, restored.participants.size)
     }
 
+    @Test fun ac103_pickNobody_thenAFewOfManyMembers() = runTest {
+        val bigGroup = repository.createGroup(
+            NewGroup("Công ty", (1..35).map { NewMember("Người $it", MemberRole.MEMBER, isMe = it == 1) })
+        )
+        val vm = viewModel(SavedStateHandle(mapOf("groupId" to bigGroup)))
+        vm.onTitleChange("Liên hoan")
+        vm.onAmountChange("500000")
+        assertTrue(vm.uiState.value.allSelected)
+
+        vm.onToggleAll()
+        assertTrue(vm.uiState.value.participants.isEmpty())
+        assertFalse(vm.uiState.value.canSave)
+        val five = vm.uiState.value.members.map { it.id }.filterIndexed { i, _ -> i % 7 == 0 }
+        five.forEach(vm::onParticipantToggle)
+        vm.onSave()
+
+        val shares = repository.expenses.value.single().shares
+        assertEquals(five, shares.map { it.memberId })
+        assertTrue(shares.all { it.amount == 100_000L })
+    }
+
+    @Test fun pickAll_afterLeavingSomeoneOut() {
+        val vm = viewModel()
+        vm.onParticipantToggle(vm.uiState.value.members.last().id)
+        assertFalse(vm.uiState.value.allSelected)
+
+        vm.onToggleAll()
+
+        assertEquals(3, vm.uiState.value.participants.size)
+        assertTrue(vm.uiState.value.allSelected)
+    }
+
     @Test fun guests_previewAndSave() {
         val vm = viewModel()
         vm.onTitleChange("Thuê sân")

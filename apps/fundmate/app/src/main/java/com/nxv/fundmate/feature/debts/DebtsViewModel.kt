@@ -66,7 +66,7 @@ class DebtsViewModel @Inject constructor(
             showPaymentError = draft.showError,
             confirmDelete = draft.confirmDelete
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, DebtsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebtsUiState())
 
     /** Opens the dialog, with the remaining amount filled in as the repayment. */
     fun onSelect(debt: Debt) {
@@ -123,6 +123,7 @@ class DebtsViewModel @Inject constructor(
 
     private companion object {
         const val MAX_AMOUNT_DIGITS = 12
+        const val STOP_TIMEOUT_MS = 5_000L
         const val KEY_SELECTED = "selected"
         const val KEY_PAYMENT = "payment"
         const val KEY_ERROR = "error"

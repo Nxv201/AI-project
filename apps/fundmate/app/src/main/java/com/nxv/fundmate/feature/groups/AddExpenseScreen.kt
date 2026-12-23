@@ -57,7 +57,8 @@ fun AddExpenseRoute(onBack: () -> Unit, viewModel: AddExpenseViewModel = hiltVie
         onSave = viewModel::onSave,
         onAddGuest = viewModel::onAddGuest,
         onGuestNameChange = viewModel::onGuestNameChange,
-        onRemoveGuest = viewModel::onRemoveGuest
+        onRemoveGuest = viewModel::onRemoveGuest,
+        onToggleAll = viewModel::onToggleAll
     )
 }
 
@@ -76,9 +77,9 @@ fun AddExpenseScreen(
     modifier: Modifier = Modifier,
     onAddGuest: () -> Unit = {},
     onGuestNameChange: (Int, String) -> Unit = { _, _ -> },
-    onRemoveGuest: (Int) -> Unit = {}
+    onRemoveGuest: (Int) -> Unit = {},
+    onToggleAll: () -> Unit = {}
 ) {
-    val shareById = uiState.preview.associate { it.memberId to it.amount }
     FormScaffold(title = stringResource(R.string.expense_title), onBack = onBack, modifier = modifier) {
         OutlinedTextField(
             value = uiState.title,
@@ -111,28 +112,7 @@ fun AddExpenseScreen(
             }
         }
 
-        Text(stringResource(R.string.expense_participants), style = MaterialTheme.typography.labelLarge)
-        uiState.members.forEach { member ->
-            val checked = uiState.participants.any { it.id == member.id }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = checked, role = Role.Checkbox, onValueChange = {
-                        onParticipantToggle(member.id)
-                    })
-            ) {
-                Checkbox(checked = checked, onCheckedChange = null)
-                val share = shareById[member.id]
-                Text(
-                    if (share != null) {
-                        stringResource(R.string.expense_share, memberChipLabel(member), VndFormatter.format(share))
-                    } else {
-                        memberChipLabel(member)
-                    }
-                )
-            }
-        }
+        ParticipantSection(uiState, onParticipantToggle, onToggleAll)
 
         GuestSection(uiState, onAddGuest, onGuestNameChange, onRemoveGuest)
 
@@ -145,6 +125,37 @@ fun AddExpenseScreen(
         DateButton(date = uiState.date, maxDate = uiState.maxDate, onDateChange = onDateChange)
         Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.add_save))
+        }
+    }
+}
+
+/** Every member with a check box; the ones taking part also show what they carry. */
+@Composable
+private fun ParticipantSection(
+    uiState: AddExpenseUiState,
+    onParticipantToggle: (String) -> Unit,
+    onToggleAll: () -> Unit
+) {
+    val participantIds = uiState.participants.map { it.id }.toSet()
+    val shareById = uiState.preview.associate { it.memberId to it.amount }
+    PickerHeader(stringResource(R.string.expense_participants), uiState.allSelected, onToggleAll)
+    uiState.members.forEach { member ->
+        val checked = member.id in participantIds
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onParticipantToggle(member.id) })
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null)
+            val share = shareById[member.id]
+            Text(
+                if (share != null) {
+                    stringResource(R.string.expense_share, memberChipLabel(member), VndFormatter.format(share))
+                } else {
+                    memberChipLabel(member)
+                }
+            )
         }
     }
 }

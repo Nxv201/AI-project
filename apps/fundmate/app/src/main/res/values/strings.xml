@@ -219,10 +219,31 @@
     <string name="group_delete_title">Xoá khoản này?</string>
     <string name="group_delete_contribution_me">Khoản chi \"Quỹ nhóm\" trong sổ cá nhân cũng sẽ bị xoá.</string>
     <string name="group_delete_text">Số dư sẽ được tính lại. Không hoàn tác được.</string>
+    <plurals name="group_delete_together">
+        <item quantity="other">Khoản này được ghi cùng lần với %1$d khoản khác.</item>
+    </plurals>
+    <string name="group_delete_together_me">Xoá cả lần thì khoản chi \"Quỹ nhóm\" trong sổ cá nhân cũng bị xoá.</string>
+    <string name="group_delete_one">Xoá khoản này</string>
+    <plurals name="group_delete_all">
+        <item quantity="other">Xoá cả %1$d khoản</item>
+    </plurals>
+
+    <string name="member_pick_all">Chọn hết</string>
+    <string name="member_pick_none">Bỏ chọn hết</string>
+    <plurals name="member_names_and_others">
+        <item quantity="other">%1$s và %2$d người khác</item>
+    </plurals>
 
     <string name="contribution_title">Đóng quỹ</string>
     <string name="contribution_member">Ai đóng?</string>
-    <string name="contribution_personal_hint">Khoản này cũng được ghi vào sổ cá nhân của bạn (danh mục Quỹ nhóm).</string>
+    <string name="contribution_personal_hint">Khoản của bạn cũng được ghi vào sổ cá nhân (danh mục Quỹ nhóm).</string>
+    <string name="contribution_paid_in_month">Đã đóng trong tháng %1$s: %2$s</string>
+    <string name="contribution_pays_again">%1$s đã có khoản đóng trong tháng %2$s.</string>
+    <string name="contribution_skip_paid">Bỏ chọn</string>
+    <string name="contribution_amount_each">Số tiền mỗi người (đ)</string>
+    <plurals name="contribution_total">
+        <item quantity="other">Tổng %1$s cho %2$d người</item>
+    </plurals>
 
     <string name="expense_title">Ghi chi nhóm</string>
     <string name="expense_name">Chi cho việc gì (vd: Thuê sân)</string>
@@ -250,11 +271,12 @@
     <string name="report_member">- %1$s: %2$s</string>
     <string name="report_member_noted">- %1$s: %2$s (%3$s)</string>
     <string name="report_contribution_line">- %1$s %2$s đóng quỹ: %3$s</string>
+    <plurals name="report_contributions_line">
+        <item quantity="other">- %1$s %2$d người đóng quỹ: %3$s/người</item>
+    </plurals>
     <string name="report_expense_line">- %1$s %2$s: %3$s (%4$s)</string>
     <string name="report_footer">Gửi từ FundMate</string>
-    <plurals name="report_recent">
-        <item quantity="other">%1$d khoản gần nhất:</item>
-    </plurals>
+    <string name="report_recent">Các khoản gần đây:</string>
     <string name="wallets_title">Ví</string>
     <string name="wallets_total">Tổng các ví</string>
     <string name="wallets_open">mở danh sách ví</string>
@@ -433,7 +455,7 @@
     <string name="chart_month_short">T%1$d</string>
     <string name="ring_cd">%1$s: %2$d%%</string>
     <string name="group_hero_label">Số dư quỹ</string>
-    <string name="group_hero_contribute">Nộp quỹ</string>
+    <string name="group_hero_contribute">Đóng quỹ</string>
     <string name="group_hero_expense">Khoản chi</string>
     <plurals name="group_hero_members">
         <item quantity="other">%1$d thành viên</item>

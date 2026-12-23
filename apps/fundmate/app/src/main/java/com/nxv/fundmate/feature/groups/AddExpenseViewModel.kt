@@ -44,6 +44,8 @@ data class AddExpenseUiState(
     /** Participants in member order, which decides who carries the extra đồng. */
     val participants: List<Member> get() = members.filter { selectedIds == null || it.id in selectedIds }
 
+    val allSelected: Boolean get() = members.isNotEmpty() && participants.size == members.size
+
     /** Members, then guests; at least one is needed. */
     val headCount: Int get() = participants.size + guestNames.size
 
@@ -135,6 +137,13 @@ class AddExpenseViewModel @Inject constructor(
         val current = state.participants.map { it.id }.toMutableSet()
         if (!current.add(memberId)) current.remove(memberId)
         savedStateHandle[KEY_PARTICIPANTS] = ArrayList(state.members.map { it.id }.filter { it in current })
+    }
+
+    /** Picks everyone, or nobody when everyone is picked already. */
+    fun onToggleAll() {
+        val state = uiState.value
+        val picked = if (state.allSelected) emptyList() else state.members.map { it.id }
+        savedStateHandle[KEY_PARTICIPANTS] = ArrayList(picked)
     }
 
     fun onAddGuest() {

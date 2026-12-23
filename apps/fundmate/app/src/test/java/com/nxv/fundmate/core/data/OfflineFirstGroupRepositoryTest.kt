@@ -5,14 +5,18 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
+import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.GuestPayment
+import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.addContribution
+import com.nxv.fundmate.testing.deleteContribution
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -142,6 +146,94 @@ class OfflineFirstGroupRepositoryTest {
         val second = badmintonClub()
         val outsider = groups.observeMembers(second).first().first()
         groups.addContribution(NewContribution(first, outsider.id, 1, today, ""))
+    }
+
+    /** The example of docs/SPEC.md: everyone paid 200.000 yesterday, today 300.000 from the fund for all but Chi. */
+    private suspend fun clubWithEntries(): Pair<String, List<Member>> {
+        val id = badmintonClub()
+        val members = groups.observeMembers(id).first()
+        val yesterday = today.minusDays(1)
+        members.forEach { groups.addContribution(NewContribution(id, it.id, 200_000, yesterday, "")) }
+        groups.addExpense(NewGroupExpense(id, "Thuê sân", 300_000, null, members.take(3).map { it.id }, today, ""))
+        return id to members
+    }
+
+    private suspend fun fund() = groups.observeGroups().first().single().fund
+
+    private suspend fun balances(id: String, members: List<Member>): List<Long> {
+        val balance = GroupBalanceCalculator.calculate(
+            members,
+            groups.observeContributions(id).first(),
+            groups.observeExpenses(id).first()
+        )
+        return members.map { balance.perMember.getValue(it.id) }
+    }
+
+    @Test fun ac98_severalPeoplePayInAtOnce() = runTest {
+        val (id, members) = clubWithEntries()
+        val before = groups.observeContributions(id).first().map { it.id }.toSet()
+
+        val ids = groups.addContributions(members.drop(1).map { NewContribution(id, it.id, 200_000, today, "") })
+
+        val added = groups.observeContributions(id).first().filterNot { it.id in before }
+        assertEquals(ids.toSet(), added.map { it.id }.toSet())
+        assertEquals(members.drop(1).map { it.id }.toSet(), added.map { it.memberId }.toSet())
+        assertEquals(1, added.map { it.createdAt }.distinct().size)
+        assertEquals(1_100_000L, fund())
+        assertEquals(listOf(100_000L, 300_000L, 300_000L, 400_000L), balances(id, members))
+        assertEquals(1, ledger.observeMonth(month).first().size)
+
+        groups.addContributions(members.map { NewContribution(id, it.id, 50_000, today, "") })
+        assertEquals(listOf(50_000L, 200_000L), ledger.observeMonth(month).first().map { it.amount })
+    }
+
+    @Test fun ac98_oneStrangerInTheList_savesNothing() = runTest {
+        val (id, members) = clubWithEntries()
+        val stranger = NewContribution(id, "nobody", 200_000, today, "")
+
+        val result = runCatching {
+            groups.addContributions(members.map { stranger.copy(memberId = it.id) } + stranger)
+        }
+
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(500_000L, fund())
+        assertEquals(1, ledger.observeMonth(month).first().size)
+    }
+
+    @Test fun ac100_contributionsOfOneMonth() = runTest {
+        val id = badmintonClub()
+        val me = groups.observeMembers(id).first().first()
+        listOf("2026-11-30", "2026-12-01", "2026-12-31", "2027-01-01").forEach {
+            groups.addContribution(NewContribution(id, me.id, 1_000, LocalDate.parse(it), ""))
+        }
+
+        val days = groups.observeContributions(id, month).first().map { it.date.toString() }
+
+        assertEquals(listOf("2026-12-31", "2026-12-01"), days)
+        assertEquals(4, groups.observeContributions(id).first().size)
+    }
+
+    @Test fun ac102_deletingEverythingSavedTogether_leavesTheRest() = runTest {
+        val (id, members) = clubWithEntries()
+        val wrong = groups.addContributions(members.take(3).map { NewContribution(id, it.id, 250_000, today, "") })
+        assertEquals(2, ledger.observeMonth(month).first().size)
+
+        groups.deleteContributions(wrong)
+
+        assertEquals(500_000L, fund())
+        assertEquals(4, groups.observeContributions(id).first().size)
+        assertEquals(200_000L, ledger.observeMonth(month).first().single().amount)
+    }
+
+    @Test fun ac102_deletingOneOfThem_leavesTheOthers() = runTest {
+        val (id, members) = clubWithEntries()
+        val wrong = groups.addContributions(members.take(3).map { NewContribution(id, it.id, 250_000, today, "") })
+
+        groups.deleteContributions(listOf(wrong[1]))
+
+        assertEquals(1_000_000L, fund())
+        assertEquals(listOf(350_000L, 100_000L, 350_000L, 200_000L), balances(id, members))
+        assertEquals(2, ledger.observeMonth(month).first().size)
     }
 
     @Test fun guests_ac1_ac3_ac4_splitPayIntoFund_andAreDeletedWithExpense() = runTest {

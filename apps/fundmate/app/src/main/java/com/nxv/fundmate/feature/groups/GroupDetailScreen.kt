@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,7 +33,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -122,7 +120,7 @@ fun GroupDetailScreen(
     onBack: () -> Unit,
     onContribute: () -> Unit,
     onAddExpense: () -> Unit,
-    onDelete: (GroupHistoryItem) -> Unit,
+    onDelete: (List<GroupHistoryItem>) -> Unit,
     modifier: Modifier = Modifier,
     onShare: (GroupDetailUiState.Success) -> Unit = {}
 ) {
@@ -174,29 +172,17 @@ fun GroupDetailScreen(
         }
     }
 
-    val pending = (uiState as? GroupDetailUiState.Success)?.history?.find { it.id == pendingDeleteId }
-    if (pending != null) {
-        val meContribution = pending is GroupHistoryItem.ContributionItem &&
-            (uiState as GroupDetailUiState.Success).membersById[pending.contribution.memberId]?.isMe == true
-        AlertDialog(
-            onDismissRequest = { pendingDeleteId = null },
-            title = { Text(stringResource(R.string.group_delete_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (meContribution) R.string.group_delete_contribution_me else R.string.group_delete_text
-                    )
-                )
+    val success = uiState as? GroupDetailUiState.Success
+    val pending = success?.history?.find { it.id == pendingDeleteId }
+    if (success != null && pending != null) {
+        DeleteEntryDialog(
+            item = pending,
+            state = success,
+            onDelete = { items ->
+                onDelete(items)
+                pendingDeleteId = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(pending)
-                    pendingDeleteId = null
-                }) { Text(stringResource(R.string.group_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.add_cancel)) }
-            }
+            onDismiss = { pendingDeleteId = null }
         )
     }
 }

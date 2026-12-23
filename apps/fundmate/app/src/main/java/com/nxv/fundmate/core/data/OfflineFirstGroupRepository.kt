@@ -29,10 +29,13 @@ import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.TransactionType
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 class OfflineFirstGroupRepository @Inject constructor(
@@ -52,8 +55,12 @@ class OfflineFirstGroupRepository @Inject constructor(
     override fun observeMembers(groupId: String): Flow<List<Member>> =
         groupDao.observeMembers(groupId).map { rows -> rows.map { it.toModel() } }
 
-    override fun observeContributions(groupId: String): Flow<List<Contribution>> =
-        contributionDao.observeByGroup(groupId).map { rows -> rows.map { it.toModel() } }
+    override fun observeContributions(groupId: String, month: YearMonth?): Flow<List<Contribution>> =
+        contributionDao.observeByGroup(
+            groupId,
+            startEpochDay = month?.atDay(1)?.toEpochDay() ?: Long.MIN_VALUE,
+            endEpochDay = month?.atEndOfMonth()?.toEpochDay() ?: Long.MAX_VALUE
+        ).map { rows -> rows.map { it.toModel() } }
 
     override fun observeExpenses(groupId: String): Flow<List<GroupExpense>> = combine(
         expenseDao.observeByGroup(groupId),
@@ -68,7 +75,7 @@ class OfflineFirstGroupRepository @Inject constructor(
                 guests = guestsByExpense[expense.id].orEmpty().map { GuestPayment(it.name, it.amount) }
             )
         }
-    }
+    }.flowOn(Dispatchers.Default) // Joins years of expenses with their shares: keep that off the main thread.
 
     override suspend fun createGroup(input: NewGroup): String {
         val name = input.name.trim()
@@ -91,37 +98,40 @@ class OfflineFirstGroupRepository @Inject constructor(
         return groupId
     }
 
-    override suspend fun addContribution(input: NewContribution): String {
-        require(input.amount > 0) { "Amount must be positive" }
-        val id = newId()
+    override suspend fun addContributions(inputs: List<NewContribution>): List<String> {
+        val groupId = requireNotNull(inputs.map { it.groupId }.distinct().singleOrNull()) {
+            "Contributions must be for one group"
+        }
+        require(inputs.all { it.amount > 0 }) { "Amount must be positive" }
+        // Read once: contributions saved together share it.
         val now = timeProvider.nowMillis()
-        database.withTransaction {
-            val group = requireNotNull(groupDao.getGroup(input.groupId)) { "Unknown group" }
-            val member = requireNotNull(groupDao.getMembers(input.groupId).find { it.id == input.memberId }) {
-                "Member is not in this group"
-            }
-            contributionDao.insert(
-                ContributionEntity(
-                    id = id,
-                    groupId = input.groupId,
-                    memberId = input.memberId,
-                    amount = input.amount,
-                    epochDay = input.date.toEpochDay(),
-                    note = input.note.trim(),
-                    createdAt = now,
-                    updatedAt = now
-                )
+        val contributions = inputs.map { input ->
+            ContributionEntity(
+                id = newId(),
+                groupId = groupId,
+                memberId = input.memberId,
+                amount = input.amount,
+                epochDay = input.date.toEpochDay(),
+                note = input.note.trim(),
+                createdAt = now,
+                updatedAt = now
             )
-            if (member.isMe) {
+        }
+        database.withTransaction {
+            val group = requireNotNull(groupDao.getGroup(groupId)) { "Unknown group" }
+            val members = groupDao.getMembers(groupId).associateBy { it.id }
+            require(contributions.all { it.memberId in members }) { "Member is not in this group" }
+            contributionDao.insertAll(contributions)
+            contributions.filter { members.getValue(it.memberId).isMe }.forEach { contribution ->
                 transactionDao.upsert(
                     TransactionEntity(
                         id = newId(),
                         type = TransactionType.EXPENSE.name,
-                        amount = input.amount,
+                        amount = contribution.amount,
                         category = Category.GROUP_FUND.id,
                         note = "Đóng quỹ ${group.name}",
-                        epochDay = input.date.toEpochDay(),
-                        sourceContributionId = id,
+                        epochDay = contribution.epochDay,
+                        sourceContributionId = contribution.id,
                         walletId = database.walletDao().defaultWalletId(),
                         createdAt = now,
                         updatedAt = now
@@ -129,7 +139,7 @@ class OfflineFirstGroupRepository @Inject constructor(
                 )
             }
         }
-        return id
+        return contributions.map { it.id }
     }
 
     override suspend fun addExpense(input: NewGroupExpense): String {
@@ -175,12 +185,12 @@ class OfflineFirstGroupRepository @Inject constructor(
         return id
     }
 
-    override suspend fun deleteContribution(id: String) = contributionDao.deleteById(id)
+    override suspend fun deleteContributions(ids: List<String>) = contributionDao.deleteByIds(ids)
 
     override suspend fun deleteExpense(id: String) = expenseDao.deleteById(id)
-
-    private fun newId() = UUID.randomUUID().toString()
 }
+
+private fun newId() = UUID.randomUUID().toString()
 
 private fun GroupEntity.toModel() = Group(id, name, createdAt)
 

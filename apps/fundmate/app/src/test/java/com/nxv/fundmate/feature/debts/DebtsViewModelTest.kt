@@ -12,8 +12,13 @@ import com.nxv.fundmate.testing.FakeDebtRepository
 import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
+import com.nxv.fundmate.testing.addContribution
 import java.time.LocalDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,8 +35,12 @@ class DebtsViewModelTest {
     private val groups = FakeGroupRepository()
     private val today = LocalDate.of(2026, 12, 17)
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        DebtsViewModel(handle, debts, groups, FakeTimeProvider(today))
+    /** With somebody looking at the tab: without that the data is not read. */
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): DebtsViewModel {
+        val vm = DebtsViewModel(handle, debts, groups, FakeTimeProvider(today))
+        backgroundScope.launch(mainDispatcherRule.dispatcher) { vm.uiState.collect {} }
+        return vm
+    }
 
     @Test fun ac9_lentAndBorrowed_showInTotals() = runTest {
         debts.addDebt(NewDebt("An", DebtDirection.LENT, 500_000, today, ""))
@@ -115,6 +124,21 @@ class DebtsViewModelTest {
     @Test fun groupsWhereImEven_areHidden() = runTest {
         groups.createGroup(NewGroup("CLB", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
         assertTrue(viewModel().uiState.value.groups.isEmpty())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun ac104_leavingTheTab_stopsReadingTheGroups() = runTest {
+        groups.createGroup(NewGroup("CLB", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
+        val vm = DebtsViewModel(SavedStateHandle(), debts, groups, FakeTimeProvider(today))
+        val tab = launch(mainDispatcherRule.dispatcher) { vm.uiState.collect {} }
+        assertTrue(groups.contributions.subscriptionCount.value > 0)
+
+        tab.cancel()
+        advanceTimeBy(5_001)
+
+        assertEquals(0, groups.contributions.subscriptionCount.value)
+        assertEquals(0, groups.expenses.subscriptionCount.value)
     }
 
     @Test fun openDialogSurvivesProcessDeath() = runTest {

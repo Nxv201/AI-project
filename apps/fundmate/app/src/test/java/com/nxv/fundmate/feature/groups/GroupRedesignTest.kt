@@ -48,6 +48,6 @@ class GroupRedesignTest {
         // Once in the member balances and once in the history.
         composeRule.onAllNodesWithText("+200.000đ", substring = true).assertCountEquals(2)
         composeRule.onNodeWithText("2 thành viên").assertIsDisplayed()
-        composeRule.onNodeWithText("Nộp quỹ").assertIsDisplayed()
+        composeRule.onNodeWithText("Đóng quỹ").assertIsDisplayed()
     }
 }
