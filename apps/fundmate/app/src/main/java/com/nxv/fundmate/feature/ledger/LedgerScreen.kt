@@ -152,6 +152,7 @@ fun LedgerRoute(
         onBudgets = onBudgetsClick,
         onWallets = onWalletsClick,
         balance = BalanceCardState(balanceHidden, balanceViewModel::onToggle),
+        awaiting = awaitingPaymentState(),
         onDeleteTransfer = viewModel::onDeleteTransfer,
         walletActions = LedgerWalletActions(
             onFilter = viewModel::onWalletFilter,
@@ -200,6 +201,7 @@ fun LedgerScreen(
     onDeleteTransfer: (Transfer) -> Unit = {},
     walletActions: LedgerWalletActions = LedgerWalletActions(),
     balance: BalanceCardState = BalanceCardState(),
+    awaiting: AwaitingPaymentState = AwaitingPaymentState(),
     onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> },
     calendar: LedgerCalendarState = LedgerCalendarState(),
     onScanClick: () -> Unit = {}
@@ -235,7 +237,8 @@ fun LedgerScreen(
                 calendar = calendar,
                 selectedDay = selectedDay,
                 onSelectDay = { pickedDay = it.toEpochDay() },
-                rows = LedgerRowActions(onDelete, onEdit, onCopy),
+                rows = LedgerRowActions(onDelete, onEdit, onCopy, awaiting.onPaid, awaiting.payment?.transaction?.id),
+                awaiting = awaiting,
                 balance = balance,
                 links = LedgerLinks(onWallets, onBudgets, onDeleteTransfer, walletActions),
                 modifier = Modifier.padding(padding)
@@ -350,7 +353,7 @@ private data class LedgerLinks(
     val walletActions: LedgerWalletActions
 )
 
-/** The "Danh sách | Lịch" switch over the list or the calendar. */
+/** The question about the last payment, if any, then the "Danh sách | Lịch" switch over the list or the calendar. */
 @Composable
 private fun LedgerBody(
     state: LedgerUiState.Success,
@@ -358,16 +361,15 @@ private fun LedgerBody(
     selectedDay: LocalDate?,
     onSelectDay: (LocalDate) -> Unit,
     rows: LedgerRowActions,
+    awaiting: AwaitingPaymentState,
     balance: BalanceCardState,
     links: LedgerLinks,
     modifier: Modifier = Modifier
 ) {
+    val topModifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = SwitchTopGap)
     Column(modifier) {
-        LedgerViewSwitch(
-            mode = calendar.mode,
-            onChange = calendar.onModeChange,
-            modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = SwitchTopGap)
-        )
+        AwaitingPaymentQuestion(awaiting, state, rows, topModifier)
+        LedgerViewSwitch(mode = calendar.mode, onChange = calendar.onModeChange, modifier = topModifier)
         if (calendar.mode == LedgerViewMode.CALENDAR && selectedDay != null) {
             LedgerCalendarContent(state, selectedDay, onSelectDay, rows, links.walletActions)
         } else {
@@ -420,7 +422,7 @@ private fun LedgerContent(
         if (state.budget != null) {
             item(key = "budgets") { BudgetsCard(state.budget, onBudgets, Modifier.padding(bottom = SectionGap)) }
         }
-        transactionSection(state, days, rows.onDelete, rows.onEdit, rows.onCopy)
+        transactionSection(state, days, rows)
         transferSection(state.transfers, onDeleteTransfer)
     }
 }
@@ -462,6 +464,8 @@ object LedgerTestTags {
     const val WALLET_FILTER = "wallet_filter"
     const val BALANCE_HINT = "balance_hint"
     const val ACTIONS = "ledger_actions"
+    const val AWAITING = "ledger_awaiting"
+    const val NOT_PAID = "ledger_not_paid"
     const val VIEW_LIST = "ledger_view_list"
     const val VIEW_CALENDAR = "ledger_view_calendar"
     const val CALENDAR = "ledger_calendar"

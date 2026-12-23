@@ -132,6 +132,7 @@ class AddTransactionViewModel @Inject constructor(
         }
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
+            val code = qr?.let { PaymentQr.withAmount(it, state.amount) }
             val input = NewTransaction(
                 state.type,
                 state.amount,
@@ -139,15 +140,15 @@ class AddTransactionViewModel @Inject constructor(
                 state.note,
                 state.date,
                 walletId,
-                payee?.payeeKey
+                payee?.payeeKey,
+                awaitingQr = if (bankApp == null) null else code.orEmpty()
             )
             val save: suspend () -> Unit = {
                 if (editingId == null) repository.add(input) else repository.update(editingId, input)
             }
             if (input.type == TransactionType.EXPENSE) budgetAlerts.watch(input.date, walletId, save) else save()
             // Only now: the entry must be there even if the person never comes back from the bank app.
-            val opened = bankApp == null ||
-                bankLauncher.open(bankApp, qr?.let { PaymentQr.withAmount(it, state.amount) })
+            val opened = bankApp == null || bankLauncher.open(bankApp, code)
             _uiState.update { it.copy(isSaving = false, saved = true, notOpened = bankApp.takeUnless { opened }) }
         }
     }

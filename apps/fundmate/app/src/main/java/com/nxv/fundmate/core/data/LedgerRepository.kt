@@ -47,6 +47,18 @@ interface LedgerRepository {
      */
     suspend fun suggestionFor(payeeKey: String?): PaymentSuggestion
 
+    /**
+     * The newest payment to ask "Đã chuyển chưa?" about, or null. One without an answer 24 hours after [markAsked] is
+     * no longer asked about: its entry stays, and stays [Transaction.isAwaitingPayment].
+     */
+    fun observeAwaitingPayment(): Flow<Transaction?>
+
+    /** The person has seen the question about entry [id]. Only the first time counts. */
+    suspend fun markAsked(id: String)
+
+    /** The money of entry [id] was sent. */
+    suspend fun confirmPaid(id: String)
+
     /** Built-in categories first, then the ones the user added, oldest first. */
     fun observeCategories(): Flow<List<Category>>
 

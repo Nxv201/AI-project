@@ -23,11 +23,14 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -73,7 +76,8 @@ class OfflineFirstLedgerRepository @Inject constructor(
                 walletId = input.walletId,
                 createdAt = now,
                 updatedAt = now,
-                payeeKey = input.payeeKey
+                payeeKey = input.payeeKey,
+                awaitingQr = input.awaitingQr
             )
         )
         return id
@@ -96,7 +100,9 @@ class OfflineFirstLedgerRepository @Inject constructor(
                 note = input.note.trim(),
                 epochDay = input.date.toEpochDay(),
                 walletId = input.walletId,
-                updatedAt = timeProvider.nowMillis()
+                updatedAt = timeProvider.nowMillis(),
+                awaitingQr = null,
+                askedAt = null
             )
         )
     }
@@ -122,6 +128,20 @@ class OfflineFirstLedgerRepository @Inject constructor(
             isKnownPayee = known != null
         )
     }
+
+    // In a flow of its own, so the 24 hours are counted back from when someone looks, not from when this was called.
+    override fun observeAwaitingPayment(): Flow<Transaction?> = flow {
+        val askedSince = timeProvider.nowMillis() - ASK_FOR.inWholeMilliseconds
+        emitAll(
+            combine(dao.observeAwaiting(askedSince), categoryDao.observeAll()) { entity, custom ->
+                entity?.toModel(categoriesById(custom))
+            }
+        )
+    }
+
+    override suspend fun markAsked(id: String) = dao.markAsked(id, timeProvider.nowMillis())
+
+    override suspend fun confirmPaid(id: String) = dao.confirmPaid(id, timeProvider.nowMillis())
 
     override fun observeCategories(): Flow<List<Category>> =
         categoryDao.observeAll().map { custom -> Category.defaults + custom.map { it.toModel() } }
@@ -200,6 +220,9 @@ class OfflineFirstLedgerRepository @Inject constructor(
     }
 }
 
+/** How long the ledger keeps asking whether a payment went through, from the first time the person sees it. */
+private val ASK_FOR = 24.hours
+
 /** [name] trimmed, if it is 1..[Category.MAX_NAME_LENGTH] long and no other added category of [type] has it. */
 private fun checkedName(categories: List<Category>, type: TransactionType, name: String, exceptId: String?): String {
     val trimmed = name.trim()
@@ -232,7 +255,9 @@ private fun TransactionEntity.toModel(categories: Map<String, Category>): Transa
         createdAt = createdAt,
         sourceContributionId = sourceContributionId,
         walletId = walletId,
-        payeeKey = payeeKey
+        payeeKey = payeeKey,
+        awaitingQr = awaitingQr,
+        askedAt = askedAt
     )
 }
 
@@ -247,5 +272,7 @@ private fun Transaction.toEntity(updatedAt: Long) = TransactionEntity(
     walletId = walletId,
     createdAt = createdAt,
     updatedAt = updatedAt,
-    payeeKey = payeeKey
+    payeeKey = payeeKey,
+    awaitingQr = awaitingQr,
+    askedAt = askedAt
 )

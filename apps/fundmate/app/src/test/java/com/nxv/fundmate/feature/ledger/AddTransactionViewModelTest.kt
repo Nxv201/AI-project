@@ -182,11 +182,10 @@ class AddTransactionViewModelTest {
         vm.onSave(BankApp.MB)
 
         assertEquals(1, savedByThen)
-        assertEquals(45_000L, repository.added.single().amount)
-        assertEquals(
-            listOf(BankApp.MB to PaymentQr.withAmount(SampleCodes.TRANSFER_NO_AMOUNT, 45_000)),
-            bank.opened
-        )
+        val entry = repository.added.single()
+        assertEquals(45_000L, entry.amount)
+        assertEquals(PaymentQr.withAmount(SampleCodes.TRANSFER_NO_AMOUNT, 45_000), entry.awaitingQr)
+        assertEquals(listOf(BankApp.MB to entry.awaitingQr), bank.opened)
         assertTrue(vm.uiState.value.saved)
         assertNull(vm.uiState.value.notOpened)
     }
@@ -213,11 +212,13 @@ class AddTransactionViewModelTest {
         vm.onSave()
         assertTrue(vm.uiState.value.saved)
         assertTrue(bank.opened.isEmpty())
+        assertNull(repository.added.single().awaitingQr)
     }
 
-    @Test fun ac97_shopCode_opensTheBankAppWithoutTheCode() {
+    @Test fun ac97_shopCode_opensTheBankAppWithoutTheCode_andIsNotKept() {
         viewModel(scanned(SampleCodes.shop())).onSave(BankApp.MB)
         assertEquals(listOf<Pair<BankApp, String?>>(BankApp.MB to null), bank.opened)
+        assertEquals("", repository.added.single().awaitingQr)
     }
 
     @Test fun ac77_bankAppsAreOnlyOffered_forAScannedCode() {

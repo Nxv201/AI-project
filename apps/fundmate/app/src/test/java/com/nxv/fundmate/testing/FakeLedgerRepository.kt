@@ -70,7 +70,8 @@ class FakeLedgerRepository : LedgerRepository {
                 input.note,
                 input.date,
                 nextId.toLong(),
-                walletId = input.walletId
+                walletId = input.walletId,
+                awaitingQr = input.awaitingQr
             )
         }
         return id
@@ -87,7 +88,8 @@ class FakeLedgerRepository : LedgerRepository {
                         category = input.category,
                         note = input.note,
                         date = input.date,
-                        walletId = input.walletId
+                        walletId = input.walletId,
+                        awaitingQr = null
                     )
                 } else {
                     it
@@ -102,6 +104,16 @@ class FakeLedgerRepository : LedgerRepository {
 
     override suspend fun suggestionFor(payeeKey: String?): PaymentSuggestion =
         suggestions[payeeKey] ?: suggestions[null] ?: PaymentSuggestion()
+
+    override fun observeAwaitingPayment(): Flow<Transaction?> =
+        items.map { list -> list.filter { it.isAwaitingPayment }.maxByOrNull { it.createdAt } }
+
+    override suspend fun markAsked(id: String) = change(id) { it.copy(askedAt = it.askedAt ?: 1) }
+
+    override suspend fun confirmPaid(id: String) = change(id) { it.copy(awaitingQr = null, askedAt = null) }
+
+    private fun change(id: String, transform: (Transaction) -> Transaction) =
+        items.update { list -> list.map { if (it.id == id) transform(it) else it } }
 
     override fun observeCategories(): Flow<List<Category>> = custom.map { Category.defaults + it }
 

@@ -128,17 +128,16 @@ internal fun DayHeader(group: DayGroup, modifier: Modifier = Modifier) {
 /**
  * One entry as a row of a card: avatar, category, "17/12 · wallet · note" and the signed amount. Tap to edit; long
  * press for "Sửa / Sao chép sang ngày khác / Xoá"; swipe left to delete. Entries from a group fund are read-only here.
+ * A payment nobody has confirmed says so, and its long press also has "Đã chuyển".
  */
 @Composable
 internal fun TransactionRow(
     transaction: Transaction,
     walletName: String?,
     shape: Shape,
-    onDelete: (Transaction) -> Unit,
-    onEdit: (Transaction) -> Unit,
-    modifier: Modifier = Modifier,
-    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> },
-    maxDate: LocalDate = LocalDate.now()
+    rows: LedgerRowActions,
+    maxDate: LocalDate,
+    modifier: Modifier = Modifier
 ) {
     val deletable = !transaction.isLinkedToGroup
     val swipeState = rememberSwipeToDismissBoxState()
@@ -146,16 +145,18 @@ internal fun TransactionRow(
     var pickingCopyDate by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(swipeState.currentValue) {
         if (swipeState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            onDelete(transaction)
+            rows.onDelete(transaction)
             // The row leaves the list through the data; if Undo brings it back it must not stay swiped away.
             swipeState.reset()
         }
     }
     val actions = TransactionRowActions(
-        onEdit = if (transaction.isEditable) ({ onEdit(transaction) }) else null,
+        onPaid = if (transaction.isAwaitingPayment) ({ rows.onPaid(transaction) }) else null,
+        onEdit = if (transaction.isEditable) ({ rows.onEdit(transaction) }) else null,
         onCopy = if (transaction.isEditable) ({ pickingCopyDate = true }) else null,
-        onDelete = if (deletable) ({ onDelete(transaction) }) else null
+        onDelete = if (deletable) ({ rows.onDelete(transaction) }) else null
     )
+    val isUnclear = transaction.isAwaitingPayment && transaction.id != rows.askedId
     SwipeToDismissBox(
         state = swipeState,
         enableDismissFromStartToEnd = false,
@@ -164,7 +165,7 @@ internal fun TransactionRow(
         backgroundContent = { SwipeDeleteBackground(shape) }
     ) {
         Surface(shape = shape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            TransactionRowContent(transaction, walletName, actions, onShowActions = { showActions = true })
+            TransactionRowContent(transaction, walletName, isUnclear, actions, onShowActions = { showActions = true })
         }
     }
     if (showActions) {
@@ -177,7 +178,7 @@ internal fun TransactionRow(
             onDismiss = { pickingCopyDate = false },
             onConfirm = {
                 pickingCopyDate = false
-                onCopy(transaction, it)
+                rows.onCopy(transaction, it)
             },
             title = stringResource(R.string.ledger_copy_title)
         )
@@ -205,6 +206,7 @@ private fun SwipeDeleteBackground(shape: Shape) {
 private fun TransactionRowContent(
     transaction: Transaction,
     walletName: String?,
+    isUnclear: Boolean,
     actions: TransactionRowActions,
     onShowActions: () -> Unit
 ) {
@@ -257,6 +259,14 @@ private fun TransactionRowContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (isUnclear) {
+                Text(
+                    stringResource(R.string.pay_unclear),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FundMateTheme.colors.warningText
+                )
+            }
         }
         MoneyText(signed, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
     }

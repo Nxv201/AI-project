@@ -101,9 +101,7 @@ private fun WalletsButton(onClick: () -> Unit) {
 internal fun LazyListScope.transactionSection(
     state: LedgerUiState.Success,
     days: List<DayGroup>,
-    onDelete: (Transaction) -> Unit,
-    onEdit: (Transaction) -> Unit,
-    onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> }
+    rows: LedgerRowActions
 ) {
     if (state.items.isEmpty()) {
         item(key = "empty") {
@@ -123,9 +121,7 @@ internal fun LazyListScope.transactionSection(
                 transaction = transaction,
                 walletName = state.walletNames[transaction.walletId],
                 shape = groupedRowShape(index, day.items.size),
-                onDelete = onDelete,
-                onEdit = onEdit,
-                onCopy = onCopy,
+                rows = rows,
                 maxDate = state.today ?: LocalDate.now(),
                 modifier = Modifier.animateItem()
                     .padding(bottom = if (index == day.items.lastIndex) SectionGap else 0.dp)
