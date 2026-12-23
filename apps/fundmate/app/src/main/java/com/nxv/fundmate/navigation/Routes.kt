@@ -44,17 +44,30 @@ data class WalletsRoute(val adjustWalletId: String? = null)
 @Serializable
 data object CreateGroupRoute
 
-// GroupFormViewModel reads `groupId` and `addRow`: true opens the form with an empty line for somebody new.
+// GroupFormViewModel reads `groupId` and what the form starts with: `addRow` an empty line for somebody new, `renameId`
+// the cursor on that member's name, `leaveId` that member taken off the list, `bringBackId` that member back on it.
 @Serializable
-data class EditGroupRoute(val groupId: String, val addRow: Boolean = false)
+data class EditGroupRoute(
+    val groupId: String,
+    val addRow: Boolean = false,
+    val renameId: String? = null,
+    val leaveId: String? = null,
+    val bringBackId: String? = null
+)
 
 // ViewModels read `groupId` from SavedStateHandle: Navigation stores route properties under their names.
 @Serializable
 data class GroupDetailRoute(val groupId: String)
 
-// AddContributionViewModel also reads `contributionId`: when set, the form edits that contribution.
+// AddContributionViewModel also reads `contributionId`: when set, the form edits that contribution. Else, with
+// `forMemberId` the form starts with that member picked, and `owed` as the amount unless it is 0.
 @Serializable
-data class AddContributionRoute(val groupId: String, val contributionId: String? = null)
+data class AddContributionRoute(
+    val groupId: String,
+    val contributionId: String? = null,
+    val forMemberId: String? = null,
+    val owed: Long = 0
+)
 
 // AddExpenseViewModel also reads `expenseId`: when set, the form edits that expense.
 @Serializable

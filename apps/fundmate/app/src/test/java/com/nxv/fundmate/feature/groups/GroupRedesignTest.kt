@@ -28,7 +28,8 @@ class GroupRedesignTest {
         val members = listOf("Tôi", "An").mapIndexed { i, name ->
             Member("m$i", "g", name, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, i == 0, i)
         }
-        val contributions = listOf(Contribution("c1", "g", "m1", 200_000, LocalDate.of(2026, 12, 17), "", 1))
+        val day = LocalDate.of(2026, 12, 17)
+        val contributions = listOf(Contribution("c1", "g", "m1", 200_000, day, "", 1))
         composeRule.setContent {
             FundMateTheme(dynamicColor = false) {
                 GroupDetailScreen(
@@ -36,7 +37,8 @@ class GroupRedesignTest {
                         group = Group("g", "CLB", 0),
                         members = members,
                         balance = GroupBalanceCalculator.calculate(members, contributions, emptyList()),
-                        history = GroupHistoryItem.merge(contributions, emptyList())
+                        history = GroupHistoryItem.merge(contributions, emptyList()),
+                        today = day
                     ),
                     onBack = {},
                     onContribute = {},

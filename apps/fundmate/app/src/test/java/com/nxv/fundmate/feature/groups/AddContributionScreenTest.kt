@@ -3,6 +3,8 @@ package com.nxv.fundmate.feature.groups
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -10,6 +12,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.PersonalEntry
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -52,7 +57,8 @@ class AddContributionScreenTest {
                 onNoteChange = {},
                 onSave = {},
                 onToggleAll = { taps += "all" },
-                onSkipPaid = { taps += "skip" }
+                onSkipPaid = { taps += "skip" },
+                onPersonalChange = { taps += "$it" }
             )
         }
     }
@@ -119,5 +125,24 @@ class AddContributionScreenTest {
 
         composeRule.onNodeWithText("Chi (đã nghỉ)").assertIsDisplayed()
         composeRule.onNodeWithText("An").assertIsDisplayed()
+    }
+
+    @Test fun ac129_iPickMyWallet_orNoPersonalEntry() {
+        show(
+            AddContributionUiState(
+                members = members,
+                selectedIds = setOf("m0", "m1"),
+                date = today,
+                maxDate = today,
+                wallets = listOf("Tiền mặt", "MB").map { Wallet(it, it, WalletType.BANK, 0) },
+                personal = PersonalEntry.InWallet("Tiền mặt")
+            )
+        )
+
+        composeRule.onNodeWithText("Trừ từ ví nào của bạn?").assertIsDisplayed()
+        composeRule.onNodeWithText("Tiền mặt").assertIsSelected()
+        composeRule.onNodeWithText("MB").assertIsNotSelected().performClick()
+        composeRule.onNodeWithText("Không ghi sổ cá nhân").assertIsNotSelected().performClick()
+        assertEquals(listOf("${PersonalEntry.InWallet("MB")}", "${PersonalEntry.None}"), taps)
     }
 }

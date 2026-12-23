@@ -216,6 +216,7 @@ class GroupFormViewModel @Inject constructor(
     private suspend fun load(groupId: String) {
         val group = repository.observeGroup(groupId).first()
         val members = admin.memberBalances(groupId)
+        saved.value = members
         var focusRow: Int? = null
         if (group != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true) {
             val active = members.map { it.member }.filter { it.isActive }.sortedByDescending { it.isMe }
@@ -223,18 +224,26 @@ class GroupFormViewModel @Inject constructor(
             editRows { rows ->
                 rows.clear()
                 active.mapTo(rows) { MemberRow(it.name, it.id) }
-                if (savedStateHandle.get<Boolean>(KEY_ADD_ROW) == true) {
-                    rows += MemberRow()
-                    focusRow = rows.lastIndex
-                }
             }
             savedStateHandle[KEY_TREASURER] = active.indexOfFirst { it.role == MemberRole.TREASURER }.coerceAtLeast(0)
+            focusRow = applyRequest()
             savedStateHandle[KEY_LOADED] = true
         }
-        saved.value = members
         progress.update {
             it.copy(isLoading = false, focusRow = focusRow, savedGroupId = groupId.takeIf { group == null })
         }
+    }
+
+    /** Does what the form was opened for, as if it had been done on the form. Returns the row the cursor goes to. */
+    private fun applyRequest(): Int? {
+        fun rowOf(key: String) = rows.value.indexOfFirst { it.id == savedStateHandle.get<String>(key) }
+        onRemoveMember(rowOf(KEY_LEAVE))
+        savedStateHandle.get<String>(KEY_BRING_BACK)?.let(::onBringBack)
+        if (savedStateHandle.get<Boolean>(KEY_ADD_ROW) == true) {
+            editRows { it += MemberRow() }
+            return rows.value.lastIndex
+        }
+        return rowOf(KEY_RENAME).takeIf { it >= 0 }
     }
 
     private fun savedRows(): List<MemberRow> {
@@ -266,7 +275,10 @@ class GroupFormViewModel @Inject constructor(
         private const val KEY_TREASURER = "treasurer"
         private const val KEY_FORMER_TREASURER = "formerTreasurer"
 
-        /** Route property of `EditGroupRoute`: open with an empty row for somebody new. */
+        /** Route properties of `EditGroupRoute`: what to start with, an empty row or something about one member. */
         private const val KEY_ADD_ROW = "addRow"
+        private const val KEY_RENAME = "renameId"
+        private const val KEY_LEAVE = "leaveId"
+        private const val KEY_BRING_BACK = "bringBackId"
     }
 }

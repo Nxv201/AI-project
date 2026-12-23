@@ -9,8 +9,12 @@ import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.core.model.PersonalEntry
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.FakeWalletRepository
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.addContribution
 import com.nxv.fundmate.testing.deleteContribution
@@ -32,6 +36,10 @@ class AddContributionViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeGroupRepository()
+    private val wallets = FakeWalletRepository()
+    private val cash = Wallet(Wallet.DEFAULT_ID, Wallet.DEFAULT_NAME, WalletType.CASH, 0)
+    private val bank = Wallet("mb", "MB", WalletType.BANK, 0)
+    private val oldBank = Wallet("old", "Ví cũ", WalletType.BANK, 0, archived = true)
     private val resources: Resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private suspend fun group(vararg names: String): SavedStateHandle {
@@ -48,7 +56,8 @@ class AddContributionViewModelTest {
 
     private suspend fun club() = group("Tôi", "An", "Bình", "Chi")
 
-    private fun viewModel(handle: SavedStateHandle) = AddContributionViewModel(handle, repository, FakeTimeProvider())
+    private fun viewModel(handle: SavedStateHandle) =
+        AddContributionViewModel(handle, repository, wallets, FakeTimeProvider())
 
     private suspend fun paidIn(handle: SavedStateHandle, names: Set<String>, date: LocalDate) {
         val groupId = checkNotNull(handle.get<String>("groupId"))
@@ -257,5 +266,91 @@ class AddContributionViewModelTest {
 
         repository.deleteContribution(id)
         assertTrue(viewModel(handle).uiState.value.saved)
+    }
+
+    @Test fun ac126_openedForSomeoneWhoLeft_startsWithThemAndWhatTheyOwe() = runTest {
+        val handle = club()
+        val an = repository.members.value.single { it.name == "An" }
+        repository.leave(an.id)
+        handle["forMemberId"] = an.id
+        handle["owed"] = 50_000L
+        val vm = viewModel(handle)
+
+        assertEquals(listOf("An"), vm.picked())
+        assertEquals("50000", vm.uiState.value.amountText)
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.toggle("An")
+        vm.toggle("Bình")
+        vm.onAmountChange("70000")
+        val restored = viewModel(handle)
+        assertEquals("a restored draft counts", listOf("Bình"), restored.picked())
+        assertEquals("70000", restored.uiState.value.amountText)
+
+        val nothingOwed = SavedStateHandle(mapOf("groupId" to an.groupId, "forMemberId" to an.id, "owed" to 0L))
+        assertEquals("", viewModel(nothingOwed).uiState.value.amountText)
+    }
+
+    @Test fun ac129_whenIPayIn_theFormAsksForTheWallet() = runTest {
+        wallets.set(cash, bank, oldBank)
+        val handle = club()
+        val vm = viewModel(handle)
+        vm.toggle("An")
+        assertFalse(vm.uiState.value.asksForWallet)
+        vm.toggle("Tôi")
+        vm.onAmountChange("200000")
+        assertTrue(vm.uiState.value.asksForWallet)
+        assertEquals(listOf(cash, bank), vm.uiState.value.wallets)
+        assertEquals(PersonalEntry.InWallet(cash.id), vm.uiState.value.personal)
+
+        vm.onPersonalChange(PersonalEntry.InWallet(bank.id))
+        assertEquals(PersonalEntry.InWallet(bank.id), viewModel(handle).uiState.value.personal)
+        vm.onSave()
+
+        assertEquals(listOf(bank.id, null), repository.contributions.value.map { it.personal?.walletId })
+    }
+
+    /** The form that edits the 200.000 I paid in on 3/12, with [personal] as my choice then. */
+    private suspend fun editingMine(personal: PersonalEntry): SavedStateHandle {
+        val (handle, id) = editing("Tôi")
+        val mine = repository.contributions.value.single()
+        repository.updateContribution(
+            id,
+            NewContribution(mine.groupId, mine.memberId, mine.amount, mine.date, "", personal)
+        )
+        return handle
+    }
+
+    @Test fun ac130_editingWhatIPaidFromAWalletArchivedSince_keepsTheWallet() = runTest {
+        wallets.set(cash, bank, oldBank)
+        val vm = viewModel(editingMine(PersonalEntry.InWallet(oldBank.id)))
+        assertEquals(listOf(cash, bank, oldBank), vm.uiState.value.wallets)
+        assertEquals(PersonalEntry.InWallet(oldBank.id), vm.uiState.value.personal)
+
+        vm.onAmountChange("150000")
+        vm.onSave()
+
+        assertEquals(oldBank.id, repository.contributions.value.single().personal?.walletId)
+    }
+
+    @Test fun ac130_noPersonalEntry_isStillTheChoice() = runTest {
+        val vm = viewModel(editingMine(PersonalEntry.None))
+        assertEquals(PersonalEntry.None, vm.uiState.value.personal)
+        assertFalse(vm.uiState.value.removesPersonalEntry)
+
+        vm.onSave()
+
+        assertNull(repository.contributions.value.single().personal)
+    }
+
+    @Test fun editing_choosingNoPersonalEntry_warnsThatItGoes_andSomeoneElsesStartsWithTheDefault() = runTest {
+        val mine = viewModel(editing("Tôi").first)
+        mine.onPersonalChange(PersonalEntry.None)
+        assertTrue(mine.uiState.value.removesPersonalEntry)
+
+        repository.contributions.value = emptyList()
+        val ofAn = viewModel(editing("An").first)
+        ofAn.toggle("Tôi")
+        assertEquals(PersonalEntry.InWallet(cash.id), ofAn.uiState.value.personal)
     }
 }

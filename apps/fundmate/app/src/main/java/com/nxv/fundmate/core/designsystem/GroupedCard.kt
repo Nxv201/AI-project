@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val RowPadding = 16.dp
@@ -27,6 +30,14 @@ fun GroupedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
         Column(content = content)
     }
 }
+
+/** Rounds only the outer corners of the first and last row, so a run of rows reads as one card. */
+fun groupedRowShape(index: Int, count: Int, corner: Dp = CardCorner): Shape = RoundedCornerShape(
+    topStart = if (index == 0) corner else 0.dp,
+    topEnd = if (index == 0) corner else 0.dp,
+    bottomStart = if (index == count - 1) corner else 0.dp,
+    bottomEnd = if (index == count - 1) corner else 0.dp
+)
 
 @Composable
 private fun GroupedCardSamples() {

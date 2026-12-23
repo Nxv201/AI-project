@@ -16,6 +16,7 @@ import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.NewTransfer
 import com.nxv.fundmate.core.model.NewWallet
+import com.nxv.fundmate.core.model.PersonalEntry
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletBalance
@@ -201,6 +202,12 @@ class OfflineFirstWalletRepositoryTest {
         groups.addContribution(NewContribution(groupId, me.id, 200_000, today, ""))
 
         assertEquals(790_000L, balanceOf(bank))
+
+        // AC129: a wallet picked for the group does not become the one new entries go into.
+        val inCash = PersonalEntry.InWallet(Wallet.DEFAULT_ID)
+        groups.addContribution(NewContribution(groupId, me.id, 50_000, today, "", inCash))
+        assertEquals(-50_000L, balanceOf(Wallet.DEFAULT_ID))
+        assertEquals(bank, wallets.defaultWalletId())
     }
 
     private suspend fun cashAndBank(): String {

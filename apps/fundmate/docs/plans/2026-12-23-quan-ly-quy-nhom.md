@@ -151,7 +151,8 @@ File sao lưu phiên bản 1 đến 13 vẫn đọc được: mọi người đa
 ### PR 4: bảng thành viên, chọn ví
 
 - AC124: Given An đã đóng 400.000đ, ứng 90.000đ, phần chia 280.000đ, nhận lại 50.000đ, When chạm vào An, Then bảng có đúng
-  bốn dòng đó và số dư 160.000đ; dòng bằng 0 không hiện. Test: `GroupBalanceCalculatorTest`, `MemberSheetTest`.
+  bốn dòng đó và số dư 160.000đ; dòng bằng 0 không hiện. Test: `GroupBalanceCalculatorTest`, `MemberSheetTest`,
+  `GroupDetailScreenTest`.
 - AC125: Given An đóng 16/12, Bình chưa đóng, Chi đóng 16/12/2025, Then thẻ ghi "Đóng gần nhất 16/12", "Chưa đóng lần
   nào", "Đóng gần nhất 16/12/2025"; khoản trả lại không tính là đóng. Test: `GroupMembersCardTest`.
 - AC126: Given An đang nợ 50.000đ, When bấm "Đóng quỹ" trong bảng của An, Then form chọn sẵn An và 50.000đ; An đã nghỉ thì
@@ -165,7 +166,8 @@ File sao lưu phiên bản 1 đến 13 vẫn đọc được: mọi người đa
   `GroupFormViewModelTest`, `MemberSheetTest`.
 - AC129: Given khoản ghi tay gần nhất ở Tiền mặt, When "tôi" đóng quỹ mà không chọn gì, Then vào Tiền mặt; chọn MB thì vào
   MB, và form Thêm khoản sau đó vẫn mặc định Tiền mặt; chọn "Không ghi sổ cá nhân" thì quỹ tăng mà sổ cá nhân không có
-  khoản nào. Test: `OfflineFirstGroupRepositoryTest`, `OfflineFirstWalletRepositoryTest`.
+  khoản nào. Test: `OfflineFirstGroupRepositoryTest`, `OfflineFirstWalletRepositoryTest`, `AddContributionViewModelTest`,
+  `AddContributionScreenTest`.
 - AC130: Given khoản của "tôi" ở ví MB đã lưu trữ, When mở ra sửa số tiền, Then giữ được ví MB; khoản đã chọn "Không ghi
   sổ cá nhân" thì mở ra vẫn là lựa chọn đó. Test: `AddContributionViewModelTest`, `OfflineFirstGroupRepositoryTest`.
 - AC131: Given nhóm có 300 khoản, When mở chi tiết, Then số dòng lịch sử được dựng dưới 30; dòng đầu và dòng cuối bo góc
@@ -242,6 +244,6 @@ Cả sáu PR là 1.8.0, mỗi PR tăng `versionCode` một số; gắn thẻ `v1
   dữ liệu nhóm khi rời tab. versionCode 20.
 - [x] PR 2. Sửa khoản đóng và khoản chi đã ghi. versionCode 21.
 - [x] PR 3. Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ; Room 18, sao lưu 14. versionCode 22.
-- [ ] PR 4. Bảng thành viên (số dư từ đâu ra), chọn ví khi "tôi" đóng quỹ, lịch sử dựng từng dòng. versionCode 23.
+- [x] PR 4. Bảng thành viên (số dư từ đâu ra), chọn ví khi "tôi" đóng quỹ, lịch sử dựng từng dòng. versionCode 23.
 - [ ] PR 5. Trả lại tiền, xoá nhóm. versionCode 24.
 - [ ] PR 6. Thu khác, để lại cho nhóm, nhóm gánh phần nợ, tab Nợ tính bằng SQL. versionCode 25.

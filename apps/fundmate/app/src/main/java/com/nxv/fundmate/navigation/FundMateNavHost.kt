@@ -147,7 +147,15 @@ private fun NavGraphBuilder.groupScreens(navController: NavHostController) {
         val actions = remember(navController) {
             GroupDetailActions(
                 onEdit = navController::openEditForm,
-                onEditGroup = { groupId, addRow -> navController.navigate(EditGroupRoute(groupId, addRow)) }
+                onEditGroup = { groupId, addRow -> navController.navigate(EditGroupRoute(groupId, addRow)) },
+                onContributeFor = { member, owed ->
+                    navController.navigate(
+                        AddContributionRoute(member.groupId, forMemberId = member.id, owed = owed)
+                    )
+                },
+                onRename = { navController.navigate(EditGroupRoute(it.groupId, renameId = it.id)) },
+                onLeave = { navController.navigate(EditGroupRoute(it.groupId, leaveId = it.id)) },
+                onBringBack = { navController.navigate(EditGroupRoute(it.groupId, bringBackId = it.id)) }
             )
         }
         GroupDetailScreenRoute(

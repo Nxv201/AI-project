@@ -130,6 +130,10 @@ class GroupFormViewModelTest {
     private fun editing(members: List<Member>, addRow: Boolean = false) =
         SavedStateHandle(mapOf("groupId" to members.first().groupId, "addRow" to addRow))
 
+    /** The form as the sheet of one member opens it; [request] is the name of the route property. */
+    private fun openedFor(member: Member, request: String) =
+        SavedStateHandle(mapOf("groupId" to member.groupId, request to member.id))
+
     private fun GroupFormViewModel.away() = uiState.value.away.map { awayText(resources, it) }
 
     private fun GroupFormViewModel.remove(name: String) = onRemoveMember(uiState.value.memberNames.indexOf(name))
@@ -323,5 +327,36 @@ class GroupFormViewModelTest {
         val vm = viewModel(SavedStateHandle(mapOf("groupId" to "gone")))
 
         assertEquals("gone", vm.uiState.value.savedGroupId)
+    }
+
+    @Test fun ac127_openedToBringSomeoneBack_hasThemOnTheList() = runTest {
+        val members = club()
+        val vm = viewModel(openedFor(members[5], "bringBackId"))
+
+        assertEquals(listOf("Tôi", "An", "Bình", "Chi", "Dũng", "Hà"), vm.uiState.value.memberNames)
+        assertTrue(vm.away().isEmpty())
+        assertTrue(vm.uiState.value.canSave)
+        assertTrue("nothing is saved yet", admin.edits.isEmpty())
+    }
+
+    @Test fun ac128_openedToLetSomeoneLeave_hasThemOffTheList_once() = runTest {
+        val members = club(treasurer = "Chi")
+        val handle = openedFor(members[3], "leaveId")
+        val vm = viewModel(handle)
+
+        assertEquals("Chi · sẽ nghỉ khi lưu, đang dư 200.000đ", vm.away().first())
+        assertTrue(vm.uiState.value.treasurerFellToMe)
+        assertTrue(vm.uiState.value.canSave)
+        assertTrue("nothing is saved yet", admin.edits.isEmpty())
+
+        vm.onBringBack(members[3].id)
+        assertEquals("a restored draft counts", listOf("Hà · đã nghỉ, đang nợ 100.000đ"), viewModel(handle).away())
+    }
+
+    @Test fun ac128_openedToRenameSomeone_hasTheCursorOnTheirName() = runTest {
+        val vm = viewModel(openedFor(club()[3], "renameId"))
+
+        assertEquals(3, vm.uiState.value.focusRow)
+        assertEquals("Chi", vm.uiState.value.memberNames[3])
     }
 }

@@ -116,10 +116,10 @@ class OfflineFirstGroupRepository @Inject constructor(
             val members = groupDao.getMembers(groupId).associateBy { it.id }
             require(contributions.all { it.memberId in members }) { "Member is not in this group" }
             contributionDao.insertAll(contributions)
-            contributions.forEach {
-                val member = members.getValue(it.memberId)
+            contributions.zip(inputs).forEach { (contribution, input) ->
+                val member = members.getValue(contribution.memberId)
                 // A new contribution of someone else has no personal entry to look for.
-                if (member.isMe) database.syncPersonalEntry(it, member, group.name, now)
+                if (member.isMe) database.syncPersonalEntry(contribution, member, group.name, input.personal, now)
             }
         }
         return contributions.map { it.id }
@@ -142,7 +142,7 @@ class OfflineFirstGroupRepository @Inject constructor(
                 updatedAt = now
             )
             contributionDao.update(updated)
-            database.syncPersonalEntry(updated, member, group.name, now)
+            database.syncPersonalEntry(updated, member, group.name, input.personal, now)
         }
     }
 

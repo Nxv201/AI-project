@@ -1,6 +1,5 @@
 package com.nxv.fundmate.feature.ledger
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,9 +12,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -23,13 +19,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
+import com.nxv.fundmate.core.designsystem.ActionItem
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.model.Transaction
@@ -93,31 +88,4 @@ internal fun TransactionSheet(
             items()
         }
     }
-}
-
-/** One thing to do in a [TransactionSheet], which it closes first. Not shown when [onClick] is null. */
-@Composable
-internal fun ActionItem(
-    icon: ImageVector,
-    label: String,
-    onClick: (() -> Unit)?,
-    onDismiss: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    detail: String? = null
-) {
-    if (onClick == null) return
-    ListItem(
-        headlineContent = { Text(label) },
-        supportingContent = if (detail != null) ({ Text(detail) }) else null,
-        leadingContent = { Icon(icon, contentDescription = null) },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent,
-            headlineColor = color,
-            leadingIconColor = color
-        ),
-        modifier = Modifier.clickable {
-            onDismiss()
-            onClick()
-        }
-    )
 }

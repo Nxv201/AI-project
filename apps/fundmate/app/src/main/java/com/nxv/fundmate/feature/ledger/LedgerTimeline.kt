@@ -51,6 +51,7 @@ import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.designsystem.SectionHeader
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.categoryVisual
+import com.nxv.fundmate.core.designsystem.groupedRowShape
 import com.nxv.fundmate.core.model.BudgetLevel
 import com.nxv.fundmate.core.model.BudgetStatus
 import com.nxv.fundmate.core.model.CategoryTotal

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.model.Member
@@ -45,7 +46,10 @@ class GroupFormScreenTest {
                 uiState = uiState,
                 onBack = {},
                 onNameChange = {},
-                onMemberNameChange = { _, _ -> },
+                onMemberNameChange = { index, name ->
+                    val rows = uiState.rows.toMutableList().also { it[index] = it[index].copy(name = name) }
+                    uiState = uiState.copy(rows = rows)
+                },
                 onAddMember = {},
                 onRemoveMember = {},
                 onTreasurerChange = {},
@@ -91,6 +95,15 @@ class GroupFormScreenTest {
 
         composeRule.onNodeWithText("Tên thành viên 3").assertIsFocused()
         assertEquals(null, uiState.focusRow)
+    }
+
+    @Test fun ac128_renaming_putsTheCursorAfterTheName() {
+        uiState = uiState.copy(focusRow = 1)
+        show()
+
+        composeRule.onNodeWithText("Tên thành viên 2").assertIsFocused().performTextInput(" Lê")
+
+        assertEquals("An Lê", uiState.rows[1].name)
     }
 
     @Test fun ac113_inABigGroup_theFormScrollsToTheNewRow() {

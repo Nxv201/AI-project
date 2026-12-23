@@ -62,12 +62,14 @@ interface WalletDao {
 
     /**
      * The wallet of the newest entry in one that is not archived. Paying by QR code doesn't count: that takes a bank
-     * wallet, while the next entry typed in by hand is mostly cash.
+     * wallet, while the next entry typed in by hand is mostly cash. Nor does paying into a group fund, for the same
+     * reason.
      */
     @Query(
         """
         SELECT w.id FROM transactions t JOIN wallets w ON w.id = t.walletId
-        WHERE w.archived = 0 AND t.payeeKey IS NULL ORDER BY t.createdAt DESC LIMIT 1
+        WHERE w.archived = 0 AND t.payeeKey IS NULL AND t.sourceContributionId IS NULL
+        ORDER BY t.createdAt DESC LIMIT 1
         """
     )
     suspend fun lastUsedActiveId(): String?

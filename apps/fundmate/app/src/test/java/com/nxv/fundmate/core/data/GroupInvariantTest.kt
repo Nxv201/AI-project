@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.GroupEdit
+import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
@@ -152,6 +153,10 @@ class GroupInvariantTest {
         assertEquals(after, balance.fund, groups.observeGroups().first().single().fund)
         // The same balances whether SQL or Kotlin adds them up.
         assertEquals(after, balance.perMember, admin.memberBalances(groupId).associate { it.member.id to it.balance })
+        val history = GroupHistoryItem.merge(contributions, expenses)
+        members.forEach {
+            assertEquals(after, balance.perMember[it.id], GroupBalanceCalculator.statement(it.id, history).balance)
+        }
         expenses.forEach { expense ->
             assertEquals(after, expense.amount, expense.shares.sumOf { it.amount } + expense.guestTotal)
         }

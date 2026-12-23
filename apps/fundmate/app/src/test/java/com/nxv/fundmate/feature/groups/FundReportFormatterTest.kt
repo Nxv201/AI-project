@@ -35,7 +35,8 @@ class FundReportFormatterTest {
         group = Group("g", "CLB cầu lông", 0),
         members = members,
         balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
-        history = GroupHistoryItem.merge(contributions, expenses)
+        history = GroupHistoryItem.merge(contributions, expenses),
+        today = day
     )
 
     private fun expense(

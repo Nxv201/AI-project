@@ -29,8 +29,16 @@ sealed interface GroupDetailUiState {
         /** Everyone the group ever had: old entries still name the people who left. */
         val members: List<Member>,
         val balance: GroupBalance,
-        val history: List<GroupHistoryItem>
+        /** Newest first. */
+        val history: List<GroupHistoryItem>,
+        val today: LocalDate
     ) : GroupDetailUiState {
+        /** When each member last paid in, worked out once for each new history. Money given back does not count. */
+        val lastPaid: Map<String, LocalDate> = history.asReversed()
+            .mapNotNull { (it as? GroupHistoryItem.ContributionItem)?.contribution }
+            .filterNot { it.isPayout }
+            .associate { it.memberId to it.date }
+
         val membersById: Map<String, Member> get() = members.associateBy { it.id }
         val activeMembers: List<Member> get() = members.filter { it.isActive }
 
@@ -66,7 +74,8 @@ class GroupDetailViewModel @Inject constructor(
                 group = group,
                 members = members,
                 balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
-                history = GroupHistoryItem.merge(contributions, expenses)
+                history = GroupHistoryItem.merge(contributions, expenses),
+                today = timeProvider.today()
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), GroupDetailUiState.Loading)

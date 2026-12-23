@@ -50,7 +50,8 @@ class GroupDetailScreenTest {
                         group = Group("g", "CLB cầu lông", 0),
                         members = members,
                         balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
-                        history = GroupHistoryItem.merge(contributions, expenses)
+                        history = GroupHistoryItem.merge(contributions, expenses),
+                        today = day
                     ),
                     onBack = {},
                     onContribute = {},
@@ -87,6 +88,14 @@ class GroupDetailScreenTest {
         assertEquals(listOf("e", "c-m1"), edited)
     }
 
+    @Test fun ac124_tappingAMember_saysWhereTheirBalanceComesFrom() {
+        show()
+
+        composeRule.onNodeWithText("An").performClick()
+
+        composeRule.onNodeWithText("Phần chia").assertIsDisplayed().assertTextEquals("Phần chia", "−100.000đ")
+    }
+
     /** Chi left with 200.000 in the fund. Dũng left even: he paid 60.000 for something only he took part in. */
     @Config(qualifiers = "w360dp-h1400dp")
     @Test
@@ -107,7 +116,8 @@ class GroupDetailScreenTest {
                         group = Group("g", "CLB", 0),
                         members = members,
                         balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
-                        history = GroupHistoryItem.merge(contributions, expenses)
+                        history = GroupHistoryItem.merge(contributions, expenses),
+                        today = day
                     ),
                     onBack = {},
                     onContribute = {},
