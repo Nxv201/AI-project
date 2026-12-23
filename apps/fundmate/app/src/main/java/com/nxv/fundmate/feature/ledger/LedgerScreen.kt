@@ -10,16 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.AlertDialog
@@ -27,7 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +77,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun LedgerRoute(
     onAddClick: () -> Unit,
+    onQrCode: (String) -> Unit,
     onEditClick: (String) -> Unit,
     onBudgetsClick: () -> Unit,
     onWalletsClick: () -> Unit,
@@ -145,6 +142,7 @@ fun LedgerRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onAddClick = onAddClick,
+        scan = rememberQrImagePicker(snackbarHostState, onQrCode),
         onDelete = viewModel::onDelete,
         calendar = LedgerCalendarState(viewMode, viewModeViewModel::onChange, onAddOnDate),
         onEdit = { onEditClick(it.id) },
@@ -203,7 +201,8 @@ fun LedgerScreen(
     walletActions: LedgerWalletActions = LedgerWalletActions(),
     balance: BalanceCardState = BalanceCardState(),
     onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> },
-    calendar: LedgerCalendarState = LedgerCalendarState()
+    calendar: LedgerCalendarState = LedgerCalendarState(),
+    scan: LedgerScanState = LedgerScanState()
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     val success = uiState as? LedgerUiState.Success
@@ -223,7 +222,7 @@ fun LedgerScreen(
                 onImport = { confirmImport = true }
             )
         },
-        floatingActionButton = { LedgerFab { calendar.add(selectedDay, onAddClick) } },
+        floatingActionButton = { LedgerFabs(scan) { calendar.add(selectedDay, onAddClick) } },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         when (uiState) {
@@ -385,20 +384,6 @@ private fun LedgerBody(
     }
 }
 
-/** "+" at the bottom right. */
-@Composable
-private fun LedgerFab(onClick: () -> Unit) {
-    FloatingActionButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(LedgerFabCorner),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.size(LedgerFabSize)
-    ) {
-        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.ledger_add))
-    }
-}
-
 @Composable
 private fun LedgerContent(
     state: LedgerUiState.Success,
@@ -413,7 +398,12 @@ private fun LedgerContent(
     val days = remember(state.items) { groupByDay(state.items) }
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag(LedgerTestTags.LIST),
-        contentPadding = PaddingValues(start = ScreenMargin, end = ScreenMargin, top = SectionGap, bottom = 88.dp)
+        contentPadding = PaddingValues(
+            start = ScreenMargin,
+            end = ScreenMargin,
+            top = SectionGap,
+            bottom = LedgerFabsClearance
+        )
     ) {
         item(key = "hero") { LedgerHero(state, balance, onWallets) }
         if (state.showBalanceHint) {
@@ -457,10 +447,11 @@ data class LedgerCalendarState(
 /** The balance card's "eye" state, hoisted out of the screen so it can be stored or faked in tests. */
 data class BalanceCardState(val hidden: Boolean = false, val onToggle: () -> Unit = {})
 
+/** What the QR button does, and whether it is busy reading the picture picked last. */
+data class LedgerScanState(val isReading: Boolean = false, val onClick: () -> Unit = {})
+
 private val ScreenMargin = 16.dp
 private val SwitchTopGap = 8.dp
-private val LedgerFabSize = 60.dp
-private val LedgerFabCorner = 20.dp
 
 object LedgerTestTags {
     const val LIST = "ledger_list"

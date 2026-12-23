@@ -4,11 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.domain.BudgetAlerts
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
+import com.nxv.fundmate.core.model.DefaultCategory
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.core.payment.PaymentQr
+import com.nxv.fundmate.core.payment.SampleCodes
 import com.nxv.fundmate.testing.FakeBudgetNotifier
 import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
@@ -58,6 +61,55 @@ class AddTransactionViewModelTest {
     @Test fun ac51_calendarDayAfterTodayStartsOnToday() {
         val handle = SavedStateHandle(mapOf(AddTransactionViewModel.KEY_INITIAL_DATE to "2026-12-25"))
         assertEquals(today, viewModel(handle).uiState.value.date)
+    }
+
+    private fun scanned(code: String) = SavedStateHandle(mapOf(AddTransactionViewModel.KEY_QR to code))
+
+    @Test fun ac70_amountInTheCode_isFilledIn_andCanBeChanged() {
+        val vm = viewModel(scanned(SampleCodes.TRANSFER_180K))
+        with(vm.uiState.value) {
+            assertEquals(TransactionType.EXPENSE, type)
+            assertEquals("180000", amountText)
+            assertEquals("", note)
+            assertEquals(PaymentQr.parse(SampleCodes.TRANSFER_180K), payee)
+            assertTrue(canSave)
+        }
+
+        vm.onAmountChange("150000")
+        vm.onSave()
+        assertEquals(150_000L, repository.added.single().amount)
+    }
+
+    @Test fun ac66_shopCode_fillsInTheNameAndAmount() {
+        with(viewModel(scanned(SampleCodes.shop("COM TAM CO BA", "45000"))).uiState.value) {
+            assertEquals("COM TAM CO BA", payee?.name)
+            assertEquals("COM TAM CO BA", note)
+            assertEquals("45000", amountText)
+        }
+    }
+
+    @Test fun ac71_scannedDraftSurvivesProcessDeath() {
+        wallets.set(
+            Wallet(Wallet.DEFAULT_ID, "Tiền mặt", WalletType.CASH, 0),
+            Wallet("bank", "MB", WalletType.BANK, 0)
+        )
+        val handle = scanned(SampleCodes.shop("COM TAM CO BA", "45000"))
+        val bills = Category.of(DefaultCategory.BILLS)
+        viewModel(handle).apply {
+            onAmountChange("50000")
+            onCategoryChange(bills)
+            onWalletChange("bank")
+            onNoteChange("")
+        }
+
+        with(viewModel(handle).uiState.value) {
+            assertEquals("COM TAM CO BA", payee?.name)
+            assertEquals("50000", amountText)
+            assertEquals(bills, category)
+            assertEquals("bank", walletId)
+            // The name filled in at the start doesn't come back once it was cleared.
+            assertEquals("", note)
+        }
     }
 
     @Test fun ac2_zeroOrEmptyAmount_showsErrorAndSavesNothing() {

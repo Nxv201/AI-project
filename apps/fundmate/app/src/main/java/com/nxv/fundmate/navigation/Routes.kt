@@ -18,8 +18,9 @@ data object AddDebtRoute
 data object SavingsRoute
 
 // AddTransactionViewModel reads `initialDate` ("2026-12-20", null = today): "+" on a calendar day starts there.
+// It also reads `qr`, the text of a scanned payment code: the form starts with its payee and amount.
 @Serializable
-data class AddTransactionRoute(val initialDate: String? = null)
+data class AddTransactionRoute(val initialDate: String? = null, val qr: String? = null)
 
 // AddTransactionViewModel reads `transactionId` (AddTransactionViewModel.KEY_TRANSACTION_ID).
 @Serializable

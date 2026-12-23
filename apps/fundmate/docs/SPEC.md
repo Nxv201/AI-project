@@ -120,7 +120,7 @@ Thiết kế người dùng duyệt ngày 23/12/2026, làm dần trong nhiều P
 
 | Phần | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Chọn ảnh mã QR, form Thêm khoản mở ra với người nhận và số tiền điền sẵn | Đang làm |
+| 1 | Chọn ảnh mã QR, form Thêm khoản mở ra với người nhận và số tiền điền sẵn | Xong |
 | 2 | Lưu khoản chi rồi mở app ngân hàng | Chưa làm |
 | 3 | Quét bằng camera | Chưa làm |
 | 4 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Chưa làm |
