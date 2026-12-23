@@ -1,12 +1,15 @@
 package com.nxv.fundmate.testing
 
 import com.nxv.fundmate.core.data.GroupRepository
+import com.nxv.fundmate.core.data.openAdvance
+import com.nxv.fundmate.core.database.dao.AdvanceMove
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.domain.SplitCalculator
 import com.nxv.fundmate.core.model.Contribution
 import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GroupSummary
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.LinkedEntry
@@ -77,7 +80,8 @@ class FakeGroupRepository : GroupRepository {
     override suspend fun addContributions(inputs: List<NewContribution>): List<String> {
         val now = nextId.toLong()
         val added = inputs.map {
-            Contribution(id(), it.groupId, it.memberId, it.amount, it.date, it.note, now, personalEntry(it))
+            val id = id()
+            Contribution(id, it.groupId, it.memberId, it.amount, it.date, it.note, now, personalEntry(id, it))
         }
         contributions.update { it + added }
         return added.map { it.id }
@@ -98,7 +102,7 @@ class FakeGroupRepository : GroupRepository {
                     amount = input.amount,
                     date = input.date,
                     note = input.note,
-                    personal = personalEntry(input)
+                    personal = personalEntry(id, input)
                 )
             } else {
                 it
@@ -120,10 +124,22 @@ class FakeGroupRepository : GroupRepository {
         return expenses.value.find { it.id == id }
     }
 
-    /** Only my own contributions also land in the personal ledger, unless I want no entry. */
-    private fun personalEntry(input: NewContribution): LinkedEntry? = members.value
-        .find { it.id == input.memberId && it.isMe && input.personal != PersonalEntry.None }
-        ?.let { LinkedEntry(input.amount, (input.personal as? PersonalEntry.InWallet)?.walletId ?: Wallet.DEFAULT_ID) }
+    /** Only my own contributions also land in the personal ledger, unless I want no entry or got back my own money. */
+    private fun personalEntry(id: String, input: NewContribution): LinkedEntry? {
+        val isMine = members.value.any { it.id == input.memberId && it.isMe }
+        val amount = if (input.amount > 0) input.amount else -input.amount - openAdvance(input.memberId, id)
+        if (!isMine || input.personal == PersonalEntry.None || amount <= 0) return null
+        return LinkedEntry(amount, (input.personal as? PersonalEntry.InWallet)?.walletId ?: Wallet.DEFAULT_ID)
+    }
+
+    /** What the member paid out of pocket and has not got back, from the same moves as on the database. */
+    fun openAdvance(memberId: String, beforeId: String?): Long {
+        val advances = expenses.value.filter { it.paidByMemberId == memberId && it.kind == GroupExpenseKind.EXPENSE }
+            .map { it.createdAt to AdvanceMove(it.id, it.amount) }
+        val payouts = contributions.value.filter { it.memberId == memberId && it.isPayout }
+            .map { it.createdAt to AdvanceMove(it.id, it.amount + (it.personal?.amount ?: 0L)) }
+        return (advances + payouts).sortedBy { it.first }.map { it.second }.openAdvance(beforeId)
+    }
 
     private fun expense(id: String, input: NewGroupExpense, createdAt: Long): GroupExpense {
         val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)

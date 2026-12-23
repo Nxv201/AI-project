@@ -53,8 +53,10 @@ internal fun deleteMessage(resources: Resources, item: GroupHistoryItem, togethe
     fun isInMyLedger(entry: GroupHistoryItem) =
         entry is GroupHistoryItem.ContributionItem && entry.contribution.personal != null
 
+    val isPayout = item is GroupHistoryItem.ContributionItem && item.contribution.isPayout
     val others = together.size - 1
     val personal = when {
+        isInMyLedger(item) && isPayout -> resources.getString(R.string.group_delete_payout_me)
         isInMyLedger(item) -> resources.getString(R.string.group_delete_contribution_me)
         together.any { isInMyLedger(it) } -> resources.getString(R.string.group_delete_together_me)
         else -> null

@@ -47,4 +47,8 @@ interface ContributionDao {
     /** Also deletes the linked personal entries (foreign key CASCADE). */
     @Query("DELETE FROM contributions WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
+
+    /** The same for a whole group: unlink the personal entries that must stay first. */
+    @Query("DELETE FROM contributions WHERE groupId = :groupId")
+    suspend fun deleteByGroup(groupId: String)
 }

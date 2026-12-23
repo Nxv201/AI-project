@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -104,8 +105,10 @@ private fun StatementLine(label: String, amount: Long) {
 private fun MemberActions(member: Member, balance: Long, actions: GroupDetailActions, onDismiss: () -> Unit) {
     val owed = maxOf(0L, -balance)
     val contribute = { actions.onContributeFor(member, owed) }
+    val payOut = { actions.onPayOut(member) }.takeIf { balance > 0 }
     if (member.isActive) {
         ActionItem(Icons.Rounded.Add, stringResource(R.string.contribution_title), contribute, onDismiss)
+        ActionItem(Icons.Rounded.Remove, stringResource(R.string.payout_title), payOut, onDismiss)
         ActionItem(
             Icons.Outlined.Edit,
             stringResource(R.string.member_rename),
@@ -117,6 +120,7 @@ private fun MemberActions(member: Member, balance: Long, actions: GroupDetailAct
     } else {
         val collect = stringResource(R.string.member_collect, VndFormatter.format(owed))
         ActionItem(Icons.Rounded.Add, collect, contribute.takeIf { owed > 0 }, onDismiss)
+        ActionItem(Icons.Rounded.Remove, stringResource(R.string.payout_title), payOut, onDismiss)
         ActionItem(
             Icons.Outlined.PersonAdd,
             stringResource(R.string.group_edit_bring_back),

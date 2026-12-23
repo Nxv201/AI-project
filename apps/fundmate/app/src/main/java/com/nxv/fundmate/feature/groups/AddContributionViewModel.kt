@@ -12,6 +12,8 @@ import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.PersonalEntry
 import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.feature.groups.MyWallets.Companion.KEY_WALLET
+import com.nxv.fundmate.feature.groups.MyWallets.Companion.NO_ENTRY
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
@@ -110,22 +112,17 @@ class AddContributionViewModel @Inject constructor(
         epochDay.map { YearMonth.from(LocalDate.ofEpochDay(it)) }
             .distinctUntilChanged()
             .map { month ->
-                PaidInMonth(month, repository.observeContributions(groupId, month).first().map { it.memberId }.toSet())
+                val paid = repository.observeContributions(groupId, month).first().filterNot { it.isPayout }
+                PaidInMonth(month, paid.map { it.memberId }.toSet())
             }
     }
 
-    /** Read once when the form opens: no wallet can change while it is on screen. */
     private val myWallets = MutableStateFlow(MyWallets())
 
     /** The wallets to pick from, and the pick. */
     private val personal: Flow<Pair<List<Wallet>, PersonalEntry>> =
         combine(savedStateHandle.getStateFlow<String?>(KEY_WALLET, null), myWallets, original) { picked, my, saved ->
-            val choice = when (val id = picked ?: my.defaultId) {
-                null -> PersonalEntry.Default
-                NO_ENTRY -> PersonalEntry.None
-                else -> PersonalEntry.InWallet(id)
-            }
-            my.wallets.filter { !it.archived || it.id == saved?.personal?.walletId } to choice
+            my.pickable(saved?.personal?.walletId) to my.choice(picked)
         }
 
     val uiState: StateFlow<AddContributionUiState> = combine(
@@ -167,10 +164,8 @@ class AddContributionViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            // Balances add up every entry there is, so not before they are needed.
             uiState.first { it.asksForWallet }
-            val wallets = walletRepository.observeBalances().first().map { it.wallet }
-            myWallets.value = MyWallets(wallets, walletRepository.defaultWalletId())
+            myWallets.value = MyWallets.read(walletRepository)
         }
         if (editingId != null) {
             viewModelScope.launch { load(editingId) }
@@ -221,7 +216,7 @@ class AddContributionViewModel @Inject constructor(
 
     /** Picks one of [AddContributionUiState.wallets], or no entry. */
     fun onPersonalChange(choice: PersonalEntry) {
-        savedStateHandle[KEY_WALLET] = (choice as? PersonalEntry.InWallet)?.walletId ?: NO_ENTRY
+        savedStateHandle[KEY_WALLET] = MyWallets.draft(choice)
     }
 
     fun onSave() {
@@ -270,17 +265,11 @@ class AddContributionViewModel @Inject constructor(
 
     private data class PaidInMonth(val month: YearMonth, val memberIds: Set<String>)
 
-    private data class MyWallets(val wallets: List<Wallet> = emptyList(), val defaultId: String? = null)
-
     private companion object {
         const val KEY_MEMBERS = "memberIds"
         const val KEY_AMOUNT = "amount"
         const val KEY_DATE = "date"
         const val KEY_NOTE = "note"
-
-        /** The id of the wallet picked, or [NO_ENTRY]; null until one is picked. */
-        const val KEY_WALLET = "wallet"
-        const val NO_ENTRY = ""
 
         /** Route properties of `AddContributionRoute`. */
         const val KEY_CONTRIBUTION_ID = "contributionId"

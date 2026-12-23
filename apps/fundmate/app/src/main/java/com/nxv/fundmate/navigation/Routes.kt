@@ -69,6 +69,10 @@ data class AddContributionRoute(
     val owed: Long = 0
 )
 
+// PayoutViewModel also reads `forMemberId`, who gets money back, or `contributionId`, the payout to edit: exactly one.
+@Serializable
+data class PayoutRoute(val groupId: String, val forMemberId: String? = null, val contributionId: String? = null)
+
 // AddExpenseViewModel also reads `expenseId`: when set, the form edits that expense.
 @Serializable
 data class AddExpenseRoute(val groupId: String, val expenseId: String? = null)

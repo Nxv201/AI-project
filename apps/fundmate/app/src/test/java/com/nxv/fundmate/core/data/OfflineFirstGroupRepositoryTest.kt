@@ -384,6 +384,135 @@ class OfflineFirstGroupRepositoryTest {
         assertEquals(before.copy(walletId = Wallet.DEFAULT_ID), ledger.observeMonth(month).first().single())
     }
 
+    private suspend fun payOut(
+        id: String,
+        member: Member,
+        amount: Long,
+        personal: PersonalEntry = PersonalEntry.Default,
+        date: LocalDate = today
+    ): String = groups.addContribution(NewContribution(id, member.id, -amount, date, "", personal))
+
+    /** The member pays [amount] out of pocket for something that [forWhom] carries. */
+    private suspend fun advance(id: String, member: Member, amount: Long, forWhom: Member = member): String =
+        groups.addExpense(NewGroupExpense(id, "Cầu", amount, member.id, listOf(forWhom.id), today, ""))
+
+    private suspend fun incomes() =
+        ledger.observeMonth(month).first().filter { it.type == TransactionType.INCOME }.map { it.amount to it.walletId }
+
+    @Test fun ac132_givingAnTheirMoneyBack_takesItOutOfTheFund() = runTest {
+        val (id, members) = clubWithEntries()
+        val before = ledger.observeMonth(month).first()
+
+        payOut(id, members[1], 100_000)
+
+        assertEquals(400_000L, fund())
+        assertEquals(400_000L, detail(id, members).fund)
+        assertEquals(listOf(100_000L, 0L, 100_000L, 200_000L), balances(id, members))
+        assertEquals(before, ledger.observeMonth(month).first())
+    }
+
+    @Test fun ac133_whatIGetBack_isIncomeInTheWalletIChose_untilItIsDeleted() = runTest {
+        val (id, members) = clubWithEntries()
+        val bank = wallets.add(NewWallet("MB", WalletType.BANK, 0))
+
+        val payout = payOut(id, members.first(), 100_000, PersonalEntry.InWallet(bank))
+
+        val income = ledger.observeMonth(month).first().single { it.type == TransactionType.INCOME }
+        assertEquals(Category.otherFor(TransactionType.INCOME), income.category)
+        assertEquals("CLB cầu lông trả lại", income.note)
+        assertEquals(listOf(100_000L to bank), incomes())
+        assertTrue(income.isLinkedToGroup && !income.isEditable)
+        assertTrue(runCatching { ledger.delete(income.id) }.isFailure)
+
+        groups.deleteContribution(payout)
+        assertTrue(incomes().isEmpty())
+        assertEquals(500_000L, fund())
+    }
+
+    @Test fun ac134_onlyWhatIDidNotPayOutOfPocket_isIncome() = runTest {
+        val id = badmintonClub()
+        val members = groups.observeMembers(id).first()
+        val me = members.first()
+        val bank = wallets.add(NewWallet("MB", WalletType.BANK, 0))
+        groups.addContribution(NewContribution(id, me.id, 2_000_000, today, ""))
+        advance(id, me, 500_000)
+        groups.addExpense(NewGroupExpense(id, "Sân", 1_300_000, null, listOf(me.id), today, ""))
+
+        payOut(id, me, 700_000, PersonalEntry.InWallet(bank))
+
+        assertEquals(0L, fund())
+        assertEquals(listOf(0L, 0L, 0L, 0L), balances(id, members))
+        assertEquals(listOf(200_000L to bank), incomes())
+        assertEquals(200_000L, db.walletDao().sumOf(bank))
+    }
+
+    /** The first payout is dated before the advance it pays back: what counts is when each was recorded. */
+    @Test fun ac135_ac136_ac138_myOwnMoneyComesBackOnce_thenItIsIncomeAgain() = runTest {
+        val id = badmintonClub()
+        val (me, an) = groups.observeMembers(id).first()
+        advance(id, me, 300_000, forWhom = an)
+
+        payOut(id, me, 300_000, date = today.minusDays(2))
+        assertTrue(ledger.observeMonth(month).first().isEmpty())
+
+        groups.addContribution(NewContribution(id, me.id, 400_000, today, ""))
+        payOut(id, me, 400_000)
+        assertEquals(listOf(400_000L to Wallet.DEFAULT_ID), incomes())
+    }
+
+    @Test fun ac137_beingPaidTooMuchOnce_doesNotCountAgainstALaterAdvance() = runTest {
+        val id = badmintonClub()
+        val (me, an) = groups.observeMembers(id).first()
+        payOut(id, me, 350_000, PersonalEntry.None)
+        advance(id, me, 350_000, forWhom = an)
+
+        payOut(id, me, 250_000)
+
+        assertTrue(ledger.observeMonth(month).first().isEmpty())
+    }
+
+    @Test fun ac139_savingAPayoutAgain_looksOnlyAtWhatWasRecordedBefore() = runTest {
+        val id = badmintonClub()
+        val (me, an) = groups.observeMembers(id).first()
+        val bank = wallets.add(NewWallet("MB", WalletType.BANK, 0))
+        val inBank = PersonalEntry.InWallet(bank)
+        val advance = advance(id, me, 300_000, forWhom = an)
+        val allMine = payOut(id, me, 300_000, inBank)
+        advance(id, me, 100_000, forWhom = an)
+        val partMine = payOut(id, me, 250_000, inBank)
+        advance(id, me, 300_000, forWhom = an)
+        val before = ledger.observeMonth(month).first()
+        assertEquals(listOf(150_000L), before.map { it.amount })
+
+        listOf(allMine to 300_000L, partMine to 250_000L).forEach { (payout, amount) ->
+            groups.updateContribution(payout, NewContribution(id, me.id, -amount, today, "", inBank))
+        }
+        assertEquals(before, ledger.observeMonth(month).first())
+
+        // The first advance was really 100.000, so 200.000 of the first payout was income after all.
+        groups.updateExpense(advance, NewGroupExpense(id, "Cầu", 100_000, me.id, listOf(an.id), today, ""))
+        groups.updateContribution(allMine, NewContribution(id, me.id, -300_000, today, "", inBank))
+        assertEquals(LinkedEntry(200_000, bank), groups.getContribution(allMine)?.personal)
+    }
+
+    @Test fun moneyGivenBack_staysThat_andTheSameMembers() = runTest {
+        val (id, members) = clubWithEntries()
+        val (me, an) = members
+        val payout = payOut(id, an, 50_000)
+        val paidIn = groups.observeContributions(id).first().first { !it.isPayout }.id
+        fun input(member: Member, amount: Long) = NewContribution(id, member.id, amount, today, "")
+
+        val results = listOf(input(an, 50_000), input(me, -50_000), input(an, 0))
+            .map { runCatching { groups.updateContribution(payout, it) } } +
+            runCatching { groups.updateContribution(paidIn, input(an, -50_000)) } +
+            runCatching { groups.addContributions(listOf(input(me, -1), input(an, -1))) }
+
+        assertTrue(results.all { it.exceptionOrNull() is IllegalArgumentException })
+        assertEquals(450_000L, fund())
+        groups.updateContribution(payout, input(an, -60_000))
+        assertEquals(440_000L, fund())
+    }
+
     @Test fun editing_whatMakesNoSense_changesNothing() = runTest {
         val (id, members) = clubWithEntries()
         val stranger = groups.observeMembers(badmintonClub()).first().last()

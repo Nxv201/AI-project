@@ -21,6 +21,7 @@ data class Contribution(
 /** What an entry of my personal ledger that came from a group holds: the amount, and the wallet it is in. */
 data class LinkedEntry(val amount: Long, val walletId: String)
 
+/** [amount] is negative for money given back, as in [Contribution]. */
 data class NewContribution(
     val groupId: String,
     val memberId: String,
@@ -31,7 +32,7 @@ data class NewContribution(
     val personal: PersonalEntry = PersonalEntry.Default
 )
 
-/** What my own contribution does in my personal ledger. */
+/** What my own contribution, or money I get back, does in my personal ledger. */
 sealed interface PersonalEntry {
     /** An entry in the wallet it is already in, else in the one new entries go into. */
     data object Default : PersonalEntry

@@ -154,6 +154,18 @@ class FundReportFormatterTest {
         assertTrue(report, "Đã đóng trong tháng 12: Tôi, Chi" in lines)
     }
 
+    @Test fun ac141_moneyGivenBack_hasALineForEachPerson_andIsNotPayingIn() {
+        val back = listOf("m1", "m2").map { Contribution("c-$it", "g", it, -100_000, day, "", 1) }
+        val report = FundReportFormatter.format(resources, state(back, emptyList()), day)
+
+        assertEquals(
+            report,
+            listOf("- 17/12 Trả lại An: \u2212100.000đ", "- 17/12 Trả lại Bình: \u2212100.000đ"),
+            report.lines().filter { it.startsWith("- 17/12") }
+        )
+        assertFalse(report, "đóng quỹ" in report || "Đã đóng" in report)
+    }
+
     @Test fun emptyHistory_saysSo() {
         val report = FundReportFormatter.format(resources, state(emptyList(), emptyList()), day)
 

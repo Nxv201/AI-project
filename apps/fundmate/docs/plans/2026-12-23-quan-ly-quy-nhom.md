@@ -200,7 +200,7 @@ File sao lưu phiên bản 1 đến 13 vẫn đọc được: mọi người đa
   `PayoutViewModelTest`.
 - AC141: Given trả lại An và Bình cùng ngày, mỗi người 100.000đ, Then báo cáo có hai dòng "Trả lại ...: −100.000đ", không
   chỗ nào ghi "đóng quỹ"; lịch sử ghi "Trả lại An −100.000đ"; khoản trả lại không làm An được tính là đã đóng trong tháng.
-  Test: `GroupHistoryTest`, `FundReportFormatterTest`.
+  Test: `GroupHistoryTest`, `FundReportFormatterTest`, `AddContributionViewModelTest`.
 - AC142: Given Chi dư 200.000đ đã nghỉ, When trả lại đủ, Then Chi về 0đ và chuyển vào "Đã nghỉ (1)". Test:
   `GroupDetailScreenTest`.
 - AC143: Given hai nhóm, nhóm 1 có đủ loại khoản và ba khoản liên kết, When xoá nhóm 1, Then mọi dòng của nhóm 1 mất, nhóm
@@ -245,5 +245,5 @@ Cả sáu PR là 1.8.0, mỗi PR tăng `versionCode` một số; gắn thẻ `v1
 - [x] PR 2. Sửa khoản đóng và khoản chi đã ghi. versionCode 21.
 - [x] PR 3. Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ; Room 18, sao lưu 14. versionCode 22.
 - [x] PR 4. Bảng thành viên (số dư từ đâu ra), chọn ví khi "tôi" đóng quỹ, lịch sử dựng từng dòng. versionCode 23.
-- [ ] PR 5. Trả lại tiền, xoá nhóm. versionCode 24.
+- [x] PR 5. Trả lại tiền, xoá nhóm. versionCode 24.
 - [ ] PR 6. Thu khác, để lại cho nhóm, nhóm gánh phần nợ, tab Nợ tính bằng SQL. versionCode 25.

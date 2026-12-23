@@ -49,11 +49,11 @@ com.nxv.fundmate/
   core/banking/       AndroidBankLauncher (gọi app ngân hàng bằng intent), di/BankingModule
   core/qr/            QrFrameAnalyzer (khung hình camera, dùng zxing-cpp), QrImageReader (ảnh đã chọn, dùng ZXing); QrDecoder không import android.*
   core/database/      entity/, dao/, FundMateDatabase, Converters, di/DatabaseModule
-  core/data/          LedgerRepository, GroupRepository (tiền của nhóm), GroupAdminRepository (tên nhóm, thành viên) (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
+  core/data/          LedgerRepository, GroupRepository (tiền của nhóm), GroupAdminRepository (tên nhóm, thành viên, xoá nhóm) (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
   core/designsystem/  FundMateTheme, MoneyText, AmountField, ActionItem (một việc trong bảng trượt), groupedRowShape, định dạng VND
   feature/ledger/     LedgerScreen + LedgerViewModel, AddTransactionScreen + ViewModel
   feature/scan/       ScanScreen + ScanViewModel, ScanCamera (CameraX), CameraPermission
-  feature/groups/     GroupList, GroupDetail, GroupForm (tạo và sửa nhóm), AddContribution, AddExpense (Screen + ViewModel), MemberPicker (chọn nhiều người), PersonalWalletPicker (chọn ví của "tôi"), GroupMembersCard, MemberSheet (bảng của một thành viên), GroupHistory, DeleteEntryDialog, GroupDetailActions
+  feature/groups/     GroupList, GroupDetail, GroupForm (tạo và sửa nhóm), AddContribution, AddExpense, Payout (trả lại tiền) (Screen + ViewModel), MemberPicker (chọn nhiều người), PersonalWalletPicker và MyWallets (chọn ví của "tôi"), GroupMembersCard, MemberSheet (bảng của một thành viên), GroupHistory, GroupDetailMenu (sửa, xoá nhóm), DeleteEntryDialog, GroupDetailActions
 ```
 
 Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model`, `core.domain` và `core.payment` không import `android.*`, Room hay Hilt.
@@ -109,7 +109,11 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 
 **Bảng thành viên và lịch sử**: `GroupBalanceCalculator.statement()` tách số dư của một người thành từng nguồn từ lịch sử đã có sẵn trong `UiState`, chỉ tính khi mở bảng; `GroupInvariantTest` giữ cho tổng luôn bằng số dư. "Đóng gần nhất" (`Success.lastPaid`) tính một lần cho mỗi lần có dữ liệu mới. Lịch sử là từng mục của `LazyColumn` (`groupHistory`), nên nhóm có hàng trăm khoản cũng chỉ dựng các dòng đang thấy. Route `EditGroupRoute` và `AddContributionRoute` nhận việc cần làm sẵn (`leaveId`, `bringBackId`, `renameId`, `forMemberId`, `owed`); ViewModel làm đúng một lần, sau đó bản nháp là chính.
 
-**Số âm và `kind`**: có từ Room 18 và sao lưu 14, còn màn hình ghi ra chúng làm ở phần 5 và 6 của bản 1.8.0. Cách lưu được chọn sao cho công thức quỹ và số dư không phải sửa dòng nào. Màn hình không tự so dấu mà dùng `Contribution.isPayout` và `GroupExpense.kind`. File sao lưu được kiểm dấu theo từng `kind` trước khi ghi (`checkGroupEntries`).
+**Trả lại tiền**: là contribution có `amount` âm, ghi qua chính `addContributions()` và `updateContribution()`; sửa thì không đổi dấu, không đổi người. Với "tôi", `syncPersonalEntry` ghi `TransactionEntity(INCOME, OTHER_INCOME)` bằng số trả lại trừ phần ứng chưa hoàn, vì lúc ứng sổ cá nhân không ghi gì. Phần này là `openAdvance` tính trên `MemberDao.advanceMoves`: mỗi lần ứng cộng vào, mỗi lần trả lại trừ phần không ghi sổ, theo `createdAt`, không xuống dưới 0, dừng trước khoản đang lưu. Vì vậy lưu lại một khoản không đổi gì thì số ghi sổ giữ nguyên, dù "tôi" đã ứng thêm sau đó. Form đọc trước cùng số này bằng `GroupAdminRepository.payoutInfo()`, nhưng lúc lưu luôn tính lại trong transaction. `GroupInvariantTest` kiểm: số dư ví trong app lệch tiền thật đúng bằng phần ứng chưa hoàn.
+
+**Xoá nhóm**: `deleteGroup()` gỡ `sourceContributionId` của các khoản cá nhân trước, rồi xoá khoản chi, khoản đóng, thành viên, nhóm. Không xoá thẳng `fund_groups`, vì CASCADE sẽ kéo theo khoản cá nhân. Trong lúc xoá, `GroupDetailViewModel` phát `Loading` rồi `Deleted` thay cho dữ liệu, để màn hình không kịp hiện "Không tìm thấy nhóm này". Khoản đã gỡ liên kết không còn phân biệt được với khoản ghi tay nên `lastUsedActiveId` lại tính nó; chấp nhận, vì chỉ đổi ví chọn sẵn cho tới lần ghi tay tiếp theo, còn muốn tránh thì phải thêm cột.
+
+**Số âm và `kind`**: có từ Room 18 và sao lưu 14; màn hình ghi ra các `kind` khác `EXPENSE` làm ở phần 6 của bản 1.8.0. Cách lưu được chọn sao cho công thức quỹ và số dư không phải sửa dòng nào. Màn hình không tự so dấu mà dùng `Contribution.isPayout` và `GroupExpense.kind`. File sao lưu được kiểm dấu theo từng `kind` trước khi ghi (`checkGroupEntries`).
 
 ## 5. Luồng dữ liệu: "ghi một khoản chi nhóm"
 

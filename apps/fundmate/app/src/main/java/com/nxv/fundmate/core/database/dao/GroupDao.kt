@@ -51,4 +51,8 @@ interface GroupDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertMembers(members: List<MemberEntity>)
+
+    /** Only once nothing is left in it: the CASCADE would also take my personal entries. */
+    @Query("DELETE FROM fund_groups WHERE id = :id")
+    suspend fun deleteGroup(id: String)
 }

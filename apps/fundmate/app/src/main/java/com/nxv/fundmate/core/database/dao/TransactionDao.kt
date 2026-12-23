@@ -66,6 +66,15 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE sourceContributionId = :contributionId")
     suspend fun getBySource(contributionId: String): TransactionEntity?
 
+    /** Turns every entry that came from the group into an ordinary one, which can be changed and deleted by hand. */
+    @Query(
+        """
+        UPDATE transactions SET sourceContributionId = NULL, updatedAt = :now
+        WHERE sourceContributionId IN (SELECT id FROM contributions WHERE groupId = :groupId)
+        """
+    )
+    suspend fun unlinkGroup(groupId: String, now: Long)
+
     @Upsert
     suspend fun upsert(entity: TransactionEntity)
 

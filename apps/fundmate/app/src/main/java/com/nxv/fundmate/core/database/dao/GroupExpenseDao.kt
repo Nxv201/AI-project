@@ -66,4 +66,7 @@ interface GroupExpenseDao {
     /** Shares and guest payments are removed by CASCADE. */
     @Query("DELETE FROM group_expenses WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM group_expenses WHERE groupId = :groupId")
+    suspend fun deleteByGroup(groupId: String)
 }

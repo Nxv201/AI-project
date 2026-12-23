@@ -20,3 +20,9 @@ data class Member(
 
 /** A member with their balance. [hasEntries] is true once they paid in, paid for something or shared an expense. */
 data class MemberBalance(val member: Member, val balance: Long, val hasEntries: Boolean)
+
+/**
+ * What to know before giving a member money back. [openAdvance] is what I paid for the group and have not got back; it
+ * is 0 for anyone else.
+ */
+data class PayoutInfo(val balance: Long, val fund: Long, val openAdvance: Long)

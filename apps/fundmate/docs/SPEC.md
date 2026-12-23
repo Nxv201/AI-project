@@ -26,8 +26,8 @@ Một app có hai "không gian" dùng chung một sổ:
 | Lưu trữ | **Local-first** (Room trên máy), chưa đồng bộ | Người dùng chọn ngày 2026-12-17. Repository tách lớp để thêm đồng bộ sau |
 | Tiền tệ | VND, lưu số nguyên (đồng), không có số lẻ | Đổi được sau bằng cột `currency` |
 | Vai trò | Thủ quỹ, Thành viên | MVP chỉ hiển thị; vì local-first nên người dùng máy này là người ghi |
-| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: sửa và xoá khoản, đổi thành viên; xoá nhóm làm dần trong bản 1.8.0 | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
-| "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ mới ghi) | Chốt mặc định ở lát cắt 2 |
+| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: sửa và xoá khoản, đổi thành viên, xoá nhóm (bản 1.8.0) | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
+| "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ và tiền trả lại mới ghi) | Chốt mặc định ở lát cắt 2 |
 | Phân phối | Cài bằng APK, không lên Google Play; không đăng nhập, không máy chủ; không khoá PIN | Theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
 | Trả tiền bằng QR | FundMate chỉ chuẩn bị thông tin và ghi khoản chi. App ngân hàng chuyển tiền; FundMate không giữ tiền | Người dùng duyệt ngày 23/12/2026 |
@@ -201,7 +201,7 @@ Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ q
 | 2 | Sửa khoản đóng và khoản chi đã ghi | Xong |
 | 3 | Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ | Xong |
 | 4 | Xem số dư từng người từ đâu ra, chọn ví khi "tôi" đóng quỹ | Xong |
-| 5 | Trả lại tiền cho thành viên, xoá nhóm | Chưa làm |
+| 5 | Trả lại tiền cho thành viên, xoá nhóm | Xong |
 | 6 | Thu khác, xử lý số dư của người đã nghỉ | Chưa làm |
 
 Form Đóng quỹ mở ra chưa chọn ai. Chọn một hay nhiều người, hoặc bấm "Chọn hết"; số tiền là **của mỗi người**, dòng "Tổng 800.000đ
@@ -230,8 +230,8 @@ Có "Tôi" trong số người đóng thì form hỏi "Trừ từ ví nào của
 mà sổ cá nhân không có khoản nào. Mở khoản cũ ra sửa thì vẫn là lựa chọn lúc ghi: ví đã lưu trữ thì giữ được, nhưng không chuyển sang
 một ví lưu trữ khác. Khoản do nhóm ghi vào sổ không làm đổi ví chọn sẵn của form Thêm khoản.
 
-Nút bút chì ở màn nhóm, hoặc "Thêm thành viên" ở thẻ thành viên, mở form "Sửa nhóm": đổi tên nhóm, thêm người, đổi tên, đổi thủ quỹ,
-bỏ người khỏi danh sách. Chưa bấm Lưu thì chưa đổi gì. Người mới bắt đầu từ 0đ, đứng cuối, không gánh khoản cũ; muốn tính họ vào
+"Sửa nhóm" trong nút ⋮ ở màn nhóm, hoặc "Thêm thành viên" ở thẻ thành viên, mở form "Sửa nhóm": đổi tên nhóm, thêm người, đổi tên,
+đổi thủ quỹ, bỏ người khỏi danh sách. Chưa bấm Lưu thì chưa đổi gì. Người mới bắt đầu từ 0đ, đứng cuối, không gánh khoản cũ; muốn tính họ vào
 khoản cũ thì mở khoản đó ra sửa. Khoản cũ luôn hiện tên mới nhất; ghi chú đã có trong sổ cá nhân thì giữ nguyên.
 
 Người bị bỏ khỏi danh sách xuống phần "Không tham gia", dòng của họ nói rõ điều sẽ xảy ra khi lưu. Đã có khoản thì thành đã nghỉ từ
@@ -246,6 +246,25 @@ Thẻ thành viên ghi mỗi người đóng gần nhất ngày nào; tiền tr�
 ứng, phần chia, đã nhận lại, chỉ in dòng khác 0đ và cộng lại đúng bằng số dư. Trong bảng có "Đóng quỹ" (đang nợ thì điền sẵn số nợ),
 "Đổi tên", "Cho nghỉ" (trừ "tôi"). Người đã nghỉ thì có "Thu nợ 50.000đ" khi còn nợ, và "Cho tham gia lại". Đổi tên, cho nghỉ và cho tham
 gia lại mở form "Sửa nhóm" với việc đó làm sẵn, bấm Lưu mới đổi.
+
+Bảng của người còn dư có "Trả lại tiền", số tiền điền sẵn bằng số dư. Trả nhiều hơn số dư hoặc nhiều hơn tiền trong quỹ thì form báo mà
+vẫn lưu được. Quỹ và số dư giảm đúng số đó; lịch sử và báo cáo ghi "Trả lại An −100.000đ", không tính là đóng quỹ. Chạm vào dòng đó để
+sửa số tiền, ngày, ghi chú, ví; nhầm người thì xoá rồi ghi lại. Người đã nghỉ được trả hết thì về 0đ và vào phần "Đã nghỉ".
+
+Trả lại cho "tôi" thì form hỏi "Tiền về ví nào của bạn?" và sổ cá nhân có khoản thu "Thu khác", trừ phần "tôi" từng ứng: lúc ứng, sổ cá
+nhân không ghi gì, nên khi lấy lại cũng không ghi. Số ghi sổ = số trả lại − phần ứng chưa hoàn, không nhỏ hơn 0; form nói rõ từng phần.
+Phần ứng chưa hoàn tính theo thứ tự ghi vào app, không theo ngày của khoản, và chỉ tính khoản ghi trước lần trả lại đó. Ví dụ "tôi" đóng
+2.000.000đ, ứng 500.000đ, phần chia 1.800.000đ, được trả lại 700.000đ thì sổ cá nhân ghi thu 200.000đ.
+
+- Chọn "Không ghi sổ cá nhân" thì app coi phần ứng đã được hoàn bằng lần đó.
+- Ai đã tự ghi tay khoản ứng vào sổ cá nhân thì khi nhận lại hãy chọn "Không ghi sổ cá nhân", rồi tự ghi tay khoản thu.
+- Sửa hoặc xoá một khoản "tôi" ứng, hay một lần trả lại cũ, thì số đã ghi sổ của các lần trả lại ghi sau nó không tự đổi. Muốn đúng lại
+  thì mở các lần đó, từ cũ tới mới, và lưu lại; form đang là "Không ghi sổ cá nhân" mà lần đó thật ra có vào ví thì chọn lại ví rồi mới
+  lưu.
+
+"Xoá nhóm" trong nút ⋮ hỏi lại một lần rồi xoá hết thành viên và mọi khoản của nhóm, không lấy lại được. Các khoản trong sổ cá nhân vẫn
+giữ, số dư ví không đổi; chúng thành khoản thường, sửa và xoá được từ Sổ. Vì là khoản thường nên chúng cũng được tính khi chọn sẵn ví:
+nếu khoản mới nhất trong sổ là của nhóm đã xoá thì form Thêm khoản chọn sẵn ví của khoản đó, cho tới lần ghi tay tiếp theo.
 
 Đổi thủ quỹ chỉ đổi nhãn, sổ vẫn nằm ở máy này. File sao lưu có cả sổ cá nhân nên không dùng để bàn giao cho thủ quỹ mới. Từ phần này
 file sao lưu là phiên bản 14 và dữ liệu trên máy được nâng cấp: file cũ vẫn nhập được, nhưng không cài lùi về bản cũ hơn được.

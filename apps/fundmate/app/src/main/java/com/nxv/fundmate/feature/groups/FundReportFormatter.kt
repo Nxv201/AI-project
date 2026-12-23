@@ -72,7 +72,7 @@ object FundReportFormatter {
     private fun paidLine(resources: Resources, state: GroupDetailUiState.Success, today: LocalDate): String? {
         val month = YearMonth.from(today)
         val paidIds = state.history.filterIsInstance<GroupHistoryItem.ContributionItem>()
-            .filter { YearMonth.from(it.date) == month }
+            .filter { YearMonth.from(it.date) == month && !it.contribution.isPayout }
             .map { it.contribution.memberId }
             .toSet()
         val names = state.members.filter { it.id in paidIds }.joinToString { it.name }
@@ -82,21 +82,20 @@ object FundReportFormatter {
 
     /**
      * What goes on each line, newest first. Contributions of the same day, amount and note share one, but never two of
-     * the same member: they would be counted as two people.
+     * the same member: they would be counted as two people. Money given back always has a line of its own.
      */
     private fun linesOf(history: List<GroupHistoryItem>): List<List<GroupHistoryItem>> {
         val timesPaid = mutableMapOf<List<Any>, Int>()
         return history.groupBy { item ->
-            when (item) {
-                is GroupHistoryItem.ExpenseItem -> listOf<Any>(item.id)
-
-                is GroupHistoryItem.ContributionItem -> {
-                    val same = with(item.contribution) { listOf<Any>(date, amount, note) }
-                    val byMember = same + item.contribution.memberId
-                    val times = (timesPaid[byMember] ?: 0) + 1
-                    timesPaid[byMember] = times
-                    same + times
-                }
+            val paidIn = (item as? GroupHistoryItem.ContributionItem)?.contribution?.takeUnless { it.isPayout }
+            if (paidIn == null) {
+                listOf<Any>(item.id)
+            } else {
+                val same = with(paidIn) { listOf<Any>(date, amount, note) }
+                val byMember = same + paidIn.memberId
+                val times = (timesPaid[byMember] ?: 0) + 1
+                timesPaid[byMember] = times
+                same + times
             }
         }.values.toList()
     }
@@ -115,11 +114,15 @@ object FundReportFormatter {
         name: (String) -> String
     ): String {
         val date = contribution.date.format(shortDate)
-        val amount = "+" + VndFormatter.format(contribution.amount)
-        return if (people == 1) {
-            resources.getString(R.string.report_contribution_line, date, name(contribution.memberId), amount)
-        } else {
-            resources.getQuantityString(R.plurals.report_contributions_line, people, date, people, amount)
+        val amount = VndFormatter.format(contribution.amount)
+        return when {
+            contribution.isPayout ->
+                resources.getString(R.string.report_payout_line, date, name(contribution.memberId), amount)
+
+            people == 1 ->
+                resources.getString(R.string.report_contribution_line, date, name(contribution.memberId), "+$amount")
+
+            else -> resources.getQuantityString(R.plurals.report_contributions_line, people, date, people, "+$amount")
         }
     }
 
