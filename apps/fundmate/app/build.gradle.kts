@@ -58,6 +58,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Phones only. Leaves out the camera and QR code for the x86 emulators that debug builds run on.
+            //noinspection ChromeOsAbiSupport
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
     compileOptions {
@@ -116,8 +119,13 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
 
-    // Reads QR codes on the phone. Pure Java, so its code also runs in JVM tests.
+    // Reads QR codes in pictures. Pure Java, so its code also runs in JVM tests.
     implementation(libs.zxing.core)
+    // Scans QR codes: CameraX shows the camera, zxing-cpp reads its frames on the phone.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.zxing.cpp)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

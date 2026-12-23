@@ -7,17 +7,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
@@ -32,27 +28,18 @@ private val ScanSize = 48.dp
 private val ScanCorner = 16.dp
 private val ScanIconSize = 24.dp
 
-/** "+" at the bottom right, under the smaller button that reads a QR code. */
+/** "+" at the bottom right, under the smaller button that scans a QR code. */
 @Composable
-internal fun LedgerFabs(scan: LedgerScanState, onAddClick: () -> Unit) {
+internal fun LedgerFabs(onScanClick: () -> Unit, onAddClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val scanLabel = stringResource(R.string.ledger_scan_qr)
         FloatingActionButton(
-            onClick = { if (!scan.isReading) scan.onClick() },
+            onClick = onScanClick,
             shape = RoundedCornerShape(ScanCorner),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(ScanSize).semantics { contentDescription = scanLabel }
+            modifier = Modifier.size(ScanSize)
         ) {
-            if (scan.isReading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(ScanIconSize),
-                    color = LocalContentColor.current,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(ScanIconSize))
-            }
+            Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.scan_title), Modifier.size(ScanIconSize))
         }
         FloatingActionButton(
             onClick = onAddClick,
@@ -68,10 +55,8 @@ internal fun LedgerFabs(scan: LedgerScanState, onAddClick: () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-private fun LedgerFabsLightPreview() =
-    FundMateTheme(darkTheme = false) { LedgerFabs(LedgerScanState(), onAddClick = {}) }
+private fun LedgerFabsLightPreview() = FundMateTheme(darkTheme = false) { LedgerFabs({}, {}) }
 
 @Preview(showBackground = true, backgroundColor = 0xFF0F1412)
 @Composable
-private fun LedgerFabsDarkPreview() =
-    FundMateTheme(darkTheme = true) { LedgerFabs(LedgerScanState(isReading = true), onAddClick = {}) }
+private fun LedgerFabsDarkPreview() = FundMateTheme(darkTheme = true) { LedgerFabs({}, {}) }

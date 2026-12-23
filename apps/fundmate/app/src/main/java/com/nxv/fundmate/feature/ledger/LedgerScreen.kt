@@ -77,7 +77,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun LedgerRoute(
     onAddClick: () -> Unit,
-    onQrCode: (String) -> Unit,
+    onScanClick: () -> Unit,
     onEditClick: (String) -> Unit,
     onBudgetsClick: () -> Unit,
     onWalletsClick: () -> Unit,
@@ -142,7 +142,7 @@ fun LedgerRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onAddClick = onAddClick,
-        scan = rememberQrImagePicker(snackbarHostState, onQrCode),
+        onScanClick = onScanClick,
         onDelete = viewModel::onDelete,
         calendar = LedgerCalendarState(viewMode, viewModeViewModel::onChange, onAddOnDate),
         onEdit = { onEditClick(it.id) },
@@ -202,7 +202,7 @@ fun LedgerScreen(
     balance: BalanceCardState = BalanceCardState(),
     onCopy: (Transaction, LocalDate) -> Unit = { _, _ -> },
     calendar: LedgerCalendarState = LedgerCalendarState(),
-    scan: LedgerScanState = LedgerScanState()
+    onScanClick: () -> Unit = {}
 ) {
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     val success = uiState as? LedgerUiState.Success
@@ -222,7 +222,7 @@ fun LedgerScreen(
                 onImport = { confirmImport = true }
             )
         },
-        floatingActionButton = { LedgerFabs(scan) { calendar.add(selectedDay, onAddClick) } },
+        floatingActionButton = { LedgerFabs(onScanClick) { calendar.add(selectedDay, onAddClick) } },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         when (uiState) {
@@ -446,9 +446,6 @@ data class LedgerCalendarState(
 
 /** The balance card's "eye" state, hoisted out of the screen so it can be stored or faked in tests. */
 data class BalanceCardState(val hidden: Boolean = false, val onToggle: () -> Unit = {})
-
-/** What the QR button does, and whether it is busy reading the picture picked last. */
-data class LedgerScanState(val isReading: Boolean = false, val onClick: () -> Unit = {})
 
 private val ScreenMargin = 16.dp
 private val SwitchTopGap = 8.dp

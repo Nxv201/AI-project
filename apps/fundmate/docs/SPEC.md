@@ -122,13 +122,15 @@ Thiết kế người dùng duyệt ngày 23/12/2026, làm dần trong nhiều P
 |---|---|---|
 | 1 | Chọn ảnh mã QR, form Thêm khoản mở ra với người nhận và số tiền điền sẵn | Xong |
 | 2 | Lưu khoản chi rồi mở thẳng app MB, người nhận và số tiền đã điền sẵn | Xong |
-| 3 | Quét bằng camera | Chưa làm |
+| 3 | Quét bằng camera | Xong |
 | 4 | Thẻ "Đã chuyển chưa?", quán quen, phát hành 1.7.0 | Chưa làm |
 | 5 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Để bản 1.7.1 |
 
-Nút QR nằm trên nút "+" ở Sổ cá nhân. Ảnh được đọc ngay trên máy, không lưu lại và không gửi đi đâu. Trên form, thẻ người nhận
-thay chỗ công tắc Khoản chi / Khoản thu: tên ngân hàng và số tài khoản, thêm tên người nhận nếu mã có. Tên đó cũng điền sẵn vào
-ghi chú, vì khoản chi chưa lưu người nhận. Mã sai mã kiểm (CRC) thì không dùng, để không bao giờ đưa nhầm số tài khoản.
+Nút QR nằm trên nút "+" ở Sổ cá nhân, mở màn "Quét mã QR". Đưa mã vào khung thì máy rung nhẹ và form mở ra ngay. Màn này còn có
+"Chọn ảnh" cho mã nằm trong máy, "Ghi tay" và đèn pin. Hình từ camera và ảnh được đọc ngay trên máy, không lưu lại và không gửi đi
+đâu. Trên form, thẻ người nhận thay chỗ công tắc Khoản chi / Khoản thu: tên ngân hàng và số tài khoản, thêm tên người nhận nếu mã
+có. Tên đó cũng điền sẵn vào ghi chú, vì khoản chi chưa lưu người nhận. Mã sai mã kiểm (CRC) thì không dùng, để không bao giờ đưa
+nhầm số tài khoản.
 
 Máy có app MB thì nút "Lưu" thành "Lưu và mở MB"; muốn chỉ lưu thì chọn "Không mở app" ở nút "Mở: MB". FundMate viết số tiền vào
 mã rồi đưa thẳng cho app MB, không qua trang web nào và không cần quyền Internet. FundMate không giữ tiền và không biết bạn đã bấm
@@ -141,10 +143,15 @@ khi thử trên máy thật và thấy tự điền đúng. Tiêu chí bị nh�
   bị văng.
 - AC57: Given mã chuyển khoản không có số tiền hoặc có số tiền khác, When nhập 95.000đ rồi mở app ngân hàng, Then mã đưa đi có đúng
   95.000đ và mã kiểm (CRC) đúng, các trường khác giữ nguyên; số tiền không đổi thì mã giữ nguyên từng ký tự.
+- AC63: Given đã cho dùng camera, When camera thấy mã thanh toán, Then máy rung nhẹ và form mở đúng một lần, dù các khung hình sau vẫn
+  thấy mã đó.
+- AC64: Given chưa cho dùng camera, When mở màn quét, Then thấy lý do và ba nút "Cho phép camera", "Chọn ảnh", "Ghi tay"; đã từ chối
+  hẳn thì "Cho phép camera" mở trang cài đặt của app.
 - AC65: Given ảnh có mã QR (chụp, chụp màn hình, nhận qua Zalo), When chọn ảnh, Then đọc được mã; ảnh không có mã thì báo "Không thấy mã
   QR trong ảnh".
-- AC66: Given mã của cửa hàng (dịch vụ `QRPUSH`), VNPAY-QR hoặc mã chuyển tới thẻ, When chọn ảnh, Then form vẫn mở, điền tên và số
-  tiền nếu mã có, không hiện số thẻ; ảnh có mã QR khác thì báo "Mã QR này không phải mã chuyển khoản".
+- AC66: Given mã của cửa hàng (dịch vụ `QRPUSH`), VNPAY-QR hoặc mã chuyển tới thẻ, When quét hoặc chọn ảnh, Then form vẫn mở, điền
+  tên và số tiền nếu mã có, không hiện số thẻ; mã QR khác thì báo "Mã QR này không phải mã chuyển khoản".
+- AC67: Given manifest đã gộp mọi thư viện, Then app không xin quyền Internet; quyền phải hỏi người dùng chỉ có camera và thông báo.
 - AC70: Given mã có số tiền 180.000đ, When mở form, Then số tiền điền sẵn và vẫn sửa được.
 - AC71: Given đang nhập trên form mở từ mã QR, When app bị hệ thống tắt rồi mở lại, Then người nhận, số tiền, danh mục và ví còn
   nguyên.

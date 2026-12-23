@@ -70,10 +70,20 @@
         <item>Chủ nhật</item>
     </string-array>
     <string name="ledger_add">Thêm khoản</string>
-    <string name="ledger_scan_qr">Chọn ảnh mã QR</string>
+    <string name="scan_title">Quét mã QR</string>
+    <string name="scan_hint">Đưa mã QR vào khung</string>
+    <string name="scan_private">Mã được đọc ngay trên máy, ảnh không gửi đi đâu</string>
+    <string name="scan_reading">Đang đọc ảnh…</string>
+    <string name="scan_camera_needed">FundMate cần camera để quét mã QR</string>
+    <string name="scan_allow_camera">Cho phép camera</string>
+    <string name="scan_no_camera">Không mở được camera. Hãy chọn ảnh hoặc ghi tay.</string>
+    <string name="scan_pick_picture">Chọn ảnh</string>
+    <string name="scan_manual">Ghi tay</string>
+    <string name="scan_torch_on">Bật đèn pin</string>
+    <string name="scan_torch_off">Tắt đèn pin</string>
     <string name="qr_no_code">Không thấy mã QR trong ảnh</string>
     <string name="qr_not_payment">Mã QR này không phải mã chuyển khoản</string>
-    <string name="qr_damaged">Mã QR bị lỗi. Hãy thử mã khác hoặc bấm + để ghi tay.</string>
+    <string name="qr_damaged">Mã QR bị lỗi. Hãy thử mã khác hoặc ghi tay.</string>
     <string name="qr_cannot_open">Không mở được ảnh này</string>
     <string name="payee_unknown_bank">Ngân hàng %1$s</string>
     <string name="payee_other">Mã thanh toán</string>
