@@ -9,6 +9,9 @@ sealed interface PaymentQr {
     sealed interface Payable : PaymentQr {
         val name: String?
         val amount: Long?
+
+        /** The same every time this payee is paid, to recognise them by. Null when the code doesn't say who it is. */
+        val payeeKey: String?
     }
 
     /** VietQR transfer to a bank account. [memo] is the transfer text the payee asks for. */
@@ -17,13 +20,17 @@ sealed interface PaymentQr {
         override val name: String?,
         override val amount: Long?,
         val memo: String?
-    ) : Payable
+    ) : Payable {
+        override val payeeKey get() = "${account.bin}:${account.number}"
+    }
 
     /**
      * Any other payment code: a shop's (`QRPUSH`), VNPAY-QR, a transfer to a card. What it holds is not a bank account
      * to show, and card numbers must not be kept, so only the name and the amount are read.
      */
-    data class Other(override val name: String?, override val amount: Long?) : Payable
+    data class Other(override val name: String?, override val amount: Long?) : Payable {
+        override val payeeKey get() = name?.let { "name:$it" }
+    }
 
     data class Unreadable(val reason: Reason) : PaymentQr
 

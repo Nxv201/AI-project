@@ -146,6 +146,15 @@ class PaymentQrTest {
         }
     }
 
+    @Test fun ac60_payeeKey_staysTheSame_whateverTheAmount() {
+        fun keyOf(code: String) = (PaymentQr.parse(code) as PaymentQr.Payable).payeeKey
+
+        assertEquals("970403:0011012345678", keyOf(SampleCodes.TRANSFER_180K))
+        assertEquals("970403:0011012345678", keyOf(SampleCodes.TRANSFER_NO_AMOUNT))
+        assertEquals("name:COM TAM CO BA", keyOf(SampleCodes.shop("COM TAM CO BA", "45000")))
+        assertNull(keyOf(code(napas(service = "QRPUSH"), vnd)))
+    }
+
     @Test fun lowerCaseChecksum_isAccepted() {
         val code = SampleCodes.TRANSFER_180K
         assertEquals(PaymentQr.parse(code), PaymentQr.parse(code.dropLast(4) + code.takeLast(4).lowercase()))

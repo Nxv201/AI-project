@@ -25,7 +25,7 @@ class AddTransactionScreenTest {
     private val today = LocalDate.of(2026, 12, 23)
     private val saves = mutableListOf<BankApp?>()
 
-    private fun show(code: String?, bankApps: List<BankApp> = emptyList()) {
+    private fun show(code: String?, bankApps: List<BankApp> = emptyList(), isKnownPayee: Boolean = false) {
         val payee = code?.let { PaymentQr.parse(it) } as? PaymentQr.Payable
         val uiState = AddTransactionUiState(
             amountText = "45000",
@@ -33,6 +33,7 @@ class AddTransactionScreenTest {
             date = today,
             maxDate = today,
             payee = payee,
+            isKnownPayee = isKnownPayee,
             bankApps = bankApps
         )
         composeRule.setContent {
@@ -56,6 +57,13 @@ class AddTransactionScreenTest {
 
         composeRule.onNode(hasText("Sacombank") and hasText("0011 0123 4567 8")).assertIsDisplayed()
         composeRule.onNodeWithText("Khoản thu", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Quán quen", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun ac60_someonePaidBefore_isTagged() {
+        show(SampleCodes.TRANSFER_NO_AMOUNT, isKnownPayee = true)
+
+        composeRule.onNode(hasText("Sacombank") and hasText("Quán quen")).assertIsDisplayed()
     }
 
     @Test fun payeeCard_showsAShopByItsName() {

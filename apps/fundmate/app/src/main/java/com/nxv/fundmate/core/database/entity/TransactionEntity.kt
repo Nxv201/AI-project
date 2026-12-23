@@ -43,5 +43,7 @@ data class TransactionEntity(
     /** The wallet the money came from or went into: a `wallets.id`. */
     val walletId: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** Who was paid, on an entry made from a QR code: a `PaymentQr.Payable.payeeKey`. Null on any other entry. */
+    val payeeKey: String? = null
 )

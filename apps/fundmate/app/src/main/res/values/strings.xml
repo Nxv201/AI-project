@@ -86,6 +86,7 @@
     <string name="qr_damaged">Mã QR bị lỗi. Hãy thử mã khác hoặc ghi tay.</string>
     <string name="qr_cannot_open">Không mở được ảnh này</string>
     <string name="payee_unknown_bank">Ngân hàng %1$s</string>
+    <string name="payee_known">Quán quen</string>
     <string name="payee_other">Mã thanh toán</string>
     <string name="payee_no_account">Mã không có số tài khoản</string>
     <string name="pay_app_chip">Mở: %1$s</string>

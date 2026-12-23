@@ -42,7 +42,7 @@ interface WalletRepository {
     /** Deletes a wallet without entries. Throws [WalletRuleException] if it has entries or is the last one. */
     suspend fun delete(id: String)
 
-    /** The wallet a new entry starts in: the one used last, if not archived, else the first. */
+    /** The wallet a new entry starts in: the last one used by hand, if not archived, else the first. */
     suspend fun defaultWalletId(): String
 
     /** The month's transfers, newest first. */

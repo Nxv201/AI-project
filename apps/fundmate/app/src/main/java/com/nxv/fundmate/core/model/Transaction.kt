@@ -12,7 +12,9 @@ data class Transaction(
     val date: LocalDate,
     val createdAt: Long,
     val sourceContributionId: String? = null,
-    val walletId: String = Wallet.DEFAULT_ID
+    val walletId: String = Wallet.DEFAULT_ID,
+    /** Who was paid, on an entry made from a QR code: a `PaymentQr.Payable.payeeKey`. */
+    val payeeKey: String? = null
 ) {
     /** Entries created from a group contribution can only be removed from the group side. */
     val isLinkedToGroup: Boolean get() = sourceContributionId != null
@@ -28,5 +30,7 @@ data class NewTransaction(
     val category: Category,
     val note: String,
     val date: LocalDate,
-    val walletId: String = Wallet.DEFAULT_ID
+    val walletId: String = Wallet.DEFAULT_ID,
+    /** As [Transaction.payeeKey]. Editing an entry never changes who was paid. */
+    val payeeKey: String? = null
 )

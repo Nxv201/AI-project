@@ -60,17 +60,23 @@ interface WalletDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM wallets")
     suspend fun maxSortOrder(): Int
 
-    /** The wallet of the newest entry, if that wallet is not archived. */
+    /**
+     * The wallet of the newest entry in one that is not archived. Paying by QR code doesn't count: that takes a bank
+     * wallet, while the next entry typed in by hand is mostly cash.
+     */
     @Query(
         """
         SELECT w.id FROM transactions t JOIN wallets w ON w.id = t.walletId
-        WHERE w.archived = 0 ORDER BY t.createdAt DESC LIMIT 1
+        WHERE w.archived = 0 AND t.payeeKey IS NULL ORDER BY t.createdAt DESC LIMIT 1
         """
     )
     suspend fun lastUsedActiveId(): String?
 
     @Query("SELECT id FROM wallets WHERE archived = 0 ORDER BY sortOrder, createdAt, id LIMIT 1")
     suspend fun firstActiveId(): String?
+
+    @Query("SELECT id FROM wallets WHERE archived = 0 AND type = 'BANK' ORDER BY sortOrder, createdAt, id LIMIT 1")
+    suspend fun firstActiveBankId(): String?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: WalletEntity)
@@ -82,6 +88,6 @@ interface WalletDao {
     suspend fun delete(id: String)
 }
 
-/** The wallet a new entry goes into unless the user picks one: the last one used, else the first. */
+/** The wallet a new entry goes into unless the user picks one: the last one used by hand, else the first. */
 suspend fun WalletDao.defaultWalletId(): String =
     lastUsedActiveId() ?: firstActiveId() ?: error("There is always at least one wallet that is not archived")

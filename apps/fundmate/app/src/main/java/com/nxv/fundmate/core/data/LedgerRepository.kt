@@ -6,6 +6,7 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.MonthBudgets
 import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.PaymentSuggestion
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import java.time.LocalDate
@@ -38,6 +39,13 @@ interface LedgerRepository {
 
     /** Puts back an entry removed by [delete] (undo). */
     suspend fun restore(transaction: Transaction)
+
+    /**
+     * What was picked the last time [payeeKey] was paid by QR code. For someone new it is the category and wallet of
+     * the last payment to anyone, because some shops use a new account for every bill. Before the first payment it is
+     * only the first wallet at a bank.
+     */
+    suspend fun suggestionFor(payeeKey: String?): PaymentSuggestion
 
     /** Built-in categories first, then the ones the user added, oldest first. */
     fun observeCategories(): Flow<List<Category>>

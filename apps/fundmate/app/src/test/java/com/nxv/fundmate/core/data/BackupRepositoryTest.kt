@@ -443,6 +443,25 @@ class BackupRepositoryTest {
         assertTrue(old.ledger.observeBudgets(week, null, 1).first().isEmpty)
     }
 
+    /** AC61: a backup keeps who was paid by QR code; a version 12 file, without payees, still reads. */
+    @Test fun ac61_payee_roundTrips_andVersionTwelveFileReads() = runTest {
+        val source = newApp().apply { fill() }
+        source.ledger.add(
+            NewTransaction(TransactionType.EXPENSE, 45_000, Category.FOOD, "Cô Ba", today, payeeKey = "970422:0009")
+        )
+        suspend fun App.payees() = ledger.observeMonth(YearMonth.from(today)).first().map { it.payeeKey }
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+        assertEquals(source.payees(), target.payees())
+        assertEquals("970422:0009", target.payees().filterNotNull().single())
+
+        val v12 = JSONObject(newApp().apply { fill() }.backup.export()).put("formatVersion", 12)
+        val older = newApp()
+        older.backup.import(v12.toString())
+        assertTrue(older.payees().isNotEmpty() && older.payees().all { it == null })
+    }
+
     /** AC47: icons of added categories survive a backup; older files and unknown icons read as no icon. */
     @Test fun ac47_categoryIcons_roundTrip_andOldFilesStillImport() = runTest {
         val source = newApp()

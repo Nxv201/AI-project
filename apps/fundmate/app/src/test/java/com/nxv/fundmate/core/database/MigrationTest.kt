@@ -368,4 +368,27 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun ac59_migrate15To16_keepsEntries_withoutAPayee() {
+        helper.createDatabase(dbName, 15).use { db ->
+            db.execSQL(
+                "INSERT INTO wallets (id, name, type, initialBalance, excludeFromTotal, archived, sortOrder, " +
+                    "createdAt, updatedAt) VALUES ('cash-default', 'Tiền mặt', 'CASH', 500000, 0, 0, 0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "walletId, createdAt, updatedAt) " +
+                    "VALUES ('a', 'EXPENSE', 50000, 'FOOD', 'Phở', $day, NULL, 'cash-default', 1, 1)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 16, true).use { db ->
+            db.query("SELECT amount, note, payeeKey FROM transactions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(50_000L, cursor.getLong(0))
+                assertEquals("Phở", cursor.getString(1))
+                assertTrue(cursor.isNull(2))
+            }
+        }
+    }
 }

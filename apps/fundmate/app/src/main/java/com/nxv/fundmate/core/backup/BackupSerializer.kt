@@ -62,13 +62,14 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
  * limit `ALL_EXPENSES`; older budgets apply to every month. Version 9 adds an optional `walletId` to budgets
  * (left out for limits on every wallet). Version 10 adds `rollover` to budgets (false when missing).
  * Version 11 adds `period` to budgets (WEEK, MONTH, QUARTER or YEAR; MONTH when missing). Version 12 adds an optional
- * `icon` to categories (left out when the user picked none); a missing or unknown icon reads as none.
+ * `icon` to categories (left out when the user picked none); a missing or unknown icon reads as none. Version 13 adds
+ * an optional `payeeKey` to entries (left out when they weren't made from a QR code).
  * [decode] checks the whole file (shape, enum values, category references) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 12
+    const val FORMAT_VERSION = 13
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
@@ -286,6 +287,7 @@ object BackupSerializer {
         .put("id", id).put("type", type).put("amount", amount).put("category", category).put("note", note)
         .put("epochDay", epochDay).put("sourceContributionId", sourceContributionId ?: JSONObject.NULL)
         .put("walletId", walletId).put("createdAt", createdAt).put("updatedAt", updatedAt)
+        .also { json -> payeeKey?.let { json.put("payeeKey", it) } }
 
     private fun JSONObject.toTransaction(version: Int) = TransactionEntity(
         id = getString("id"),
@@ -297,7 +299,8 @@ object BackupSerializer {
         sourceContributionId = nullableString("sourceContributionId"),
         walletId = if (version < WALLETS_VERSION) Wallet.DEFAULT_ID else getString("walletId"),
         createdAt = getLong("createdAt"),
-        updatedAt = getLong("updatedAt")
+        updatedAt = getLong("updatedAt"),
+        payeeKey = optString("payeeKey").ifEmpty { null }
     )
 
     private fun GroupEntity.toJson() = JSONObject()
