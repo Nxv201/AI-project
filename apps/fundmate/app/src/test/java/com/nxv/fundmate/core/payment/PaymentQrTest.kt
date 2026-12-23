@@ -110,6 +110,42 @@ class PaymentQrTest {
         }
     }
 
+    /** The expected codes were worked out by another program, checksum included. */
+    @Test fun ac57_amountIsWrittenIntoTheCode() {
+        val stall = PaymentQr.withAmount(SampleCodes.TRANSFER_NO_AMOUNT, 180_000)
+        val bill = PaymentQr.withAmount(SampleCodes.TRANSFER_180K, 95_000)
+
+        val account = "00020101021238570010A00000072701270006970403011300110123456780208QRIBFTTA"
+        assertEquals(account + "530370454061800005802VN63049E5B", stall)
+        assertEquals(account + "53037045405950005802VN62340107NPS68690819thanh toan don hang6304B774", bill)
+    }
+
+    @Test fun ac57_sameAmount_leavesTheCodeAsItIs() {
+        val code = SampleCodes.TRANSFER_180K
+        assertEquals(code, PaymentQr.withAmount(" $code\n", 180_000))
+    }
+
+    @Test fun ac57_onlyAccountTransfersAreRewritten() {
+        val card = code(napas(number = "9704000000000000", service = "QRIBFTTC"), vnd)
+        listOf(SampleCodes.shop(), card, "https://example.com/menu", SampleCodes.TRANSFER_180K.dropLast(1)).forEach {
+            assertNull(it, PaymentQr.withAmount(it, 50_000))
+        }
+    }
+
+    @Test fun ac57_nameAndMemoStay_howeverTheirLengthsAreCounted() {
+        val name = "QUÁN CÔ BA"
+        val memo = field("62", field("08", "com trua"))
+        val byCharacters = code(napas(), vnd, field("58", "VN"), field("59", name), memo)
+        val byBytes = code(napas(), field("58", "VN"), "59" + name.encodeToByteArray().size + name, memo)
+
+        listOf(byCharacters, byBytes).forEach {
+            val before = PaymentQr.parse(it) as Transfer
+            val after = PaymentQr.withAmount(it, 1_250_000)
+            assertEquals(before.copy(amount = 1_250_000), PaymentQr.parse(checkNotNull(after)))
+            assertEquals(name, before.name)
+        }
+    }
+
     @Test fun lowerCaseChecksum_isAccepted() {
         val code = SampleCodes.TRANSFER_180K
         assertEquals(PaymentQr.parse(code), PaymentQr.parse(code.dropLast(4) + code.takeLast(4).lowercase()))

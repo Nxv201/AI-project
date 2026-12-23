@@ -10,8 +10,10 @@ import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
+import com.nxv.fundmate.core.payment.BankApp
 import com.nxv.fundmate.core.payment.PaymentQr
 import com.nxv.fundmate.core.payment.SampleCodes
+import com.nxv.fundmate.testing.FakeBankLauncher
 import com.nxv.fundmate.testing.FakeBudgetNotifier
 import com.nxv.fundmate.testing.FakeBudgetSettings
 import com.nxv.fundmate.testing.FakeLedgerRepository
@@ -23,6 +25,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,12 +39,14 @@ class AddTransactionViewModelTest {
 
     private val settings = FakeBudgetSettings()
     private val notifier = FakeBudgetNotifier()
+    private val bank = FakeBankLauncher()
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = AddTransactionViewModel(
         handle,
         repository,
         wallets,
         BudgetAlerts(repository, wallets, settings, notifier, FakeTimeProvider(today)),
+        bank,
         FakeTimeProvider(today)
     )
 
@@ -110,6 +115,58 @@ class AddTransactionViewModelTest {
             // The name filled in at the start doesn't come back once it was cleared.
             assertEquals("", note)
         }
+    }
+
+    @Test fun ac73_theEntryIsSaved_beforeTheBankAppOpensWithTheAmount() {
+        val vm = viewModel(scanned(SampleCodes.TRANSFER_NO_AMOUNT))
+        assertEquals(listOf(BankApp.MB), vm.uiState.value.bankApps)
+        var savedByThen = 0
+        bank.onOpen = { savedByThen = repository.added.size }
+
+        vm.onAmountChange("45000")
+        vm.onSave(BankApp.MB)
+
+        assertEquals(1, savedByThen)
+        assertEquals(45_000L, repository.added.single().amount)
+        assertEquals(
+            listOf(BankApp.MB to PaymentQr.withAmount(SampleCodes.TRANSFER_NO_AMOUNT, 45_000)),
+            bank.opened
+        )
+        assertTrue(vm.uiState.value.saved)
+        assertNull(vm.uiState.value.notOpened)
+    }
+
+    @Test fun ac73_bankAppThatDoesNotOpen_keepsTheEntry_andSaysSo() {
+        bank.canOpen = false
+        val vm = viewModel(scanned(SampleCodes.TRANSFER_180K))
+
+        vm.onSave(BankApp.MB)
+        vm.onSave(BankApp.MB)
+
+        assertEquals(1, repository.added.size)
+        assertEquals(1, bank.opened.size)
+        assertTrue(vm.uiState.value.saved)
+        assertEquals(BankApp.MB, vm.uiState.value.notOpened)
+    }
+
+    @Test fun ac73_nothingOpens_whenNothingIsSaved_orNoAppIsChosen() {
+        val vm = viewModel(scanned(SampleCodes.TRANSFER_NO_AMOUNT))
+        vm.onSave(BankApp.MB)
+        assertTrue(vm.uiState.value.showAmountError)
+
+        vm.onAmountChange("45000")
+        vm.onSave()
+        assertTrue(vm.uiState.value.saved)
+        assertTrue(bank.opened.isEmpty())
+    }
+
+    @Test fun ac97_shopCode_opensTheBankAppWithoutTheCode() {
+        viewModel(scanned(SampleCodes.shop())).onSave(BankApp.MB)
+        assertEquals(listOf<Pair<BankApp, String?>>(BankApp.MB to null), bank.opened)
+    }
+
+    @Test fun ac77_bankAppsAreOnlyOffered_forAScannedCode() {
+        assertTrue(viewModel().uiState.value.bankApps.isEmpty())
     }
 
     @Test fun ac2_zeroOrEmptyAmount_showsErrorAndSavesNothing() {

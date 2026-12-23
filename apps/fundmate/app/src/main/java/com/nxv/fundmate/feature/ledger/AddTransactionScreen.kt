@@ -1,5 +1,6 @@
 package com.nxv.fundmate.feature.ledger
 
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -89,15 +91,20 @@ import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.payment.BankApp
 import java.time.LocalDate
 
 @Composable
 fun AddTransactionRoute(onBack: () -> Unit, onSaved: () -> Unit, viewModel: AddTransactionViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = rememberHapticConfirm()
+    val context = LocalContext.current
+    val notOpened = uiState.notOpened?.let { stringResource(R.string.pay_not_opened, it.label) }
     LaunchedEffect(uiState.saved) {
         if (uiState.saved) {
             haptic()
+            // A toast, because the form is about to close.
+            if (notOpened != null) Toast.makeText(context, notOpened, Toast.LENGTH_LONG).show()
             onSaved()
         }
     }
@@ -127,7 +134,7 @@ fun AddTransactionScreen(
     onCategoryChange: (Category) -> Unit,
     onNoteChange: (String) -> Unit,
     onDateChange: (LocalDate) -> Unit,
-    onSave: () -> Unit,
+    onSave: (BankApp?) -> Unit,
     modifier: Modifier = Modifier,
     onAddCategory: (String, CategoryIcon?) -> Unit = { _, _ -> },
     onWalletChange: (String) -> Unit = {},
@@ -138,6 +145,8 @@ fun AddTransactionScreen(
     var editingCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNote by rememberSaveable { mutableStateOf(false) }
+    // The bank app to open after saving; null to only write the entry down.
+    var bankApp by rememberSaveable { mutableStateOf(uiState.bankApps.firstOrNull()) }
     // The sum typed on the keypad; null until the first key, so an entry being edited shows its saved amount.
     var expression by rememberSaveable { mutableStateOf<String?>(null) }
     val shownExpression = expression ?: uiState.amountText
@@ -154,7 +163,9 @@ fun AddTransactionScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { AddTransactionTopBar(uiState.isEditing, onBack) },
-        bottomBar = { KeypadAndSave(shownExpression, onExpressionChange, uiState.canSave, onSave) }
+        bottomBar = {
+            KeypadAndSave(shownExpression, onExpressionChange, uiState, bankApp, onSave = { onSave(bankApp) })
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -171,7 +182,8 @@ fun AddTransactionScreen(
                 onDateChange = onDateChange,
                 onWalletChange = onWalletChange,
                 onNoteClick = { showNote = true },
-                onAddCategory = { showAddCategory = true }
+                onAddCategory = { showAddCategory = true },
+                bankChip = { BankAppChip(uiState.bankApps, bankApp, onChange = { bankApp = it }) }
             )
         }
     }

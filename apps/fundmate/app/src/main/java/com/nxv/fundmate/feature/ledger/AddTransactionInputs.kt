@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -93,6 +94,7 @@ import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.payment.BankApp
 import java.time.LocalDate
 
 /** Chi / Thu as one pill: the chosen side is filled with [accent] (red for expense, green for income). */
@@ -245,7 +247,7 @@ private fun RowScope.CategoryCell(
     }
 }
 
-/** Date, wallet, note and "Thêm danh mục" as white pills under the categories. */
+/** Date, wallet, note, [bankChip] and "Thêm danh mục" as white pills under the categories. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailChips(
@@ -253,7 +255,8 @@ internal fun DetailChips(
     onDateChange: (LocalDate) -> Unit,
     onWalletChange: (String) -> Unit,
     onNoteClick: () -> Unit,
-    onAddCategory: () -> Unit
+    onAddCategory: () -> Unit,
+    bankChip: @Composable () -> Unit = {}
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DateButton(date = uiState.date, maxDate = uiState.maxDate, onDateChange = onDateChange, asChip = true)
@@ -265,6 +268,7 @@ internal fun DetailChips(
             muted = note.isEmpty(),
             modifier = Modifier.widthIn(max = NoteChipMaxWidth)
         )
+        bankChip()
         PillChip(text = "+ " + stringResource(R.string.category_add), onClick = onAddCategory, muted = true)
     }
 }
@@ -296,7 +300,13 @@ private fun WalletChip(uiState: AddTransactionUiState, onWalletChange: (String) 
 }
 
 @Composable
-private fun PillChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, muted: Boolean = false) {
+internal fun PillChip(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    trailingIcon: ImageVector? = null
+) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
@@ -304,28 +314,50 @@ private fun PillChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
         contentColor = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         modifier = modifier.heightIn(min = ChipHeight)
     ) {
-        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, Modifier.size(ChipIconSize))
         }
     }
 }
 
-/** Bottom of the add screen: the calculator keypad with "=" and "Lưu", kept above the system navigation bar. */
+/**
+ * Bottom of the add screen, kept above the system navigation bar: the calculator keypad with "=" and "Lưu", or
+ * "Lưu và mở MB" over what to do there when a [bankApp] opens after saving.
+ */
 @Composable
 internal fun KeypadAndSave(
     expression: String,
     onExpressionChange: (String) -> Unit,
-    canSave: Boolean,
+    uiState: AddTransactionUiState,
+    bankApp: BankApp?,
     onSave: () -> Unit
 ) {
-    CalculatorKeypad(
-        expression = expression,
-        onExpressionChange = onExpressionChange,
-        actionLabel = stringResource(R.string.add_save),
-        onAction = onSave,
-        actionEnabled = canSave,
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
-    )
+    Column(
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CalculatorKeypad(
+            expression = expression,
+            onExpressionChange = onExpressionChange,
+            actionLabel = if (bankApp == null) {
+                stringResource(R.string.add_save)
+            } else {
+                stringResource(R.string.pay_save_and_open, bankApp.label)
+            },
+            onAction = onSave,
+            actionEnabled = uiState.canSave
+        )
+        if (bankApp != null) {
+            Text(
+                bankAppHint(bankApp, uiState),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
 /** Edits the note in a dialog, so the keypad stays the only way to type the amount. */
@@ -356,6 +388,7 @@ object AddTransactionTestTags {
 private const val GRID_COLUMNS = 4
 private val TypeSwitchHeight = 40.dp
 private val ChipHeight = 36.dp
+private val ChipIconSize = 18.dp
 private val NoteChipMaxWidth = 200.dp
 private val CellMinHeight = 84.dp
 private val CellCorner = 18.dp
