@@ -3,6 +3,7 @@ package com.nxv.fundmate.feature.ledger
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.payment.BankApp
 import com.nxv.fundmate.core.payment.PaymentQr
 import java.time.LocalDate
 
@@ -22,13 +23,17 @@ data class AddTransactionUiState(
     val maxDate: LocalDate,
     /** Who the scanned QR code pays; null when the form wasn't opened from one. */
     val payee: PaymentQr.Payable? = null,
+    /** Bank apps on this phone that can pay [payee]. */
+    val bankApps: List<BankApp> = emptyList(),
     /** True when the form edits a saved entry instead of adding one. */
     val isEditing: Boolean = false,
     /** True while the entry being edited is read from the database. */
     val isLoading: Boolean = false,
     val showAmountError: Boolean = false,
     val isSaving: Boolean = false,
-    val saved: Boolean = false
+    val saved: Boolean = false,
+    /** The bank app that should have opened after saving, but couldn't. */
+    val notOpened: BankApp? = null
 ) {
     val amount: Long get() = amountText.toLongOrNull() ?: 0L
 

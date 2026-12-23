@@ -13,6 +13,10 @@ internal fun parseTlv(text: String): Map<String, String>? {
     return fields.takeIf { it.lastOrNull()?.end == text.length }?.associate { it.tag to it.value }
 }
 
+/** One field as it is written in a code: what [parseTlv] reads. */
+internal fun tlv(tag: String, value: String): String =
+    tag + value.length.toString().padStart(HEADER_LENGTH - TAG_LENGTH, '0') + value
+
 private class Field(val tag: String, val value: String, val end: Int)
 
 private fun fieldAt(text: String, start: Int): Field? {

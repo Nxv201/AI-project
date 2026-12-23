@@ -44,13 +44,25 @@ sealed interface PaymentQr {
                 else -> fieldsOf(text)?.let(::payable) ?: Unreadable(Reason.CUT_SHORT)
             }
         }
+
+        /**
+         * The text of a [Transfer] code that asks for [amount]. It stays as it is when it already does, so the payee
+         * can match the payment to a bill. Null for any other code: those are not ours to change.
+         */
+        fun withAmount(code: String, amount: Long): String? {
+            val text = code.trim()
+            val transfer = parse(text) as? Transfer ?: return null
+            return if (transfer.amount == amount) text else fieldsOf(text)?.askingFor(amount)
+        }
     }
 }
 
 private const val START = "000201"
 private const val CHECKSUM_LENGTH = 4
-private val END = Regex("6304[0-9A-Fa-f]{$CHECKSUM_LENGTH}$")
+private const val CHECKSUM_HEADER = "6304"
+private val END = Regex("$CHECKSUM_HEADER[0-9A-Fa-f]{$CHECKSUM_LENGTH}$")
 
+private const val USE_FIELD = "01"
 private const val NAPAS_FIELD = "38"
 private const val CURRENCY_FIELD = "53"
 private const val AMOUNT_FIELD = "54"
@@ -61,6 +73,7 @@ private const val CHECKSUM_FIELD = "63"
 private const val NAPAS_ID = "A000000727"
 private const val TO_ACCOUNT = "QRIBFTTA"
 private const val VND = "704"
+private const val SINGLE_USE = "12"
 private val BIN = Regex("[0-9]{6}")
 private val ACCOUNT_NUMBER = Regex("[0-9A-Za-z]+")
 private val WHOLE_DONG = Regex("""([0-9]{1,12})(\.0*)?""")
@@ -73,6 +86,15 @@ private class Fields(private val raw: Map<String, String>, private val decode: (
     operator fun get(tag: String): String? = raw[tag]?.let(decode)?.trim()?.ifEmpty { null }
 
     fun inside(tag: String): Fields? = raw[tag]?.let(::parseTlv)?.let { Fields(it, decode) }
+
+    /** A code with these fields that asks for [amount], once. The other fields keep their values and order. */
+    fun askingFor(amount: Long): String {
+        val others = raw + (USE_FIELD to SINGLE_USE) - listOf(CURRENCY_FIELD, AMOUNT_FIELD, CHECKSUM_FIELD)
+        val (before, after) = others.toList().partition { (tag, _) -> tag < CURRENCY_FIELD }
+        val fields = before + listOf(CURRENCY_FIELD to VND, AMOUNT_FIELD to amount.toString()) + after
+        val text = decode(fields.joinToString("") { (tag, value) -> tlv(tag, value) }) + CHECKSUM_HEADER
+        return text + crc16(text)
+    }
 }
 
 /**

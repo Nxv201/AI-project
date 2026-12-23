@@ -12,6 +12,8 @@ import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.payment.BankApp
+import com.nxv.fundmate.core.payment.BankLauncher
 import com.nxv.fundmate.core.payment.PaymentQr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -34,6 +36,7 @@ class AddTransactionViewModel @Inject constructor(
     private val repository: LedgerRepository,
     private val walletRepository: WalletRepository,
     private val budgetAlerts: BudgetAlerts,
+    private val bankLauncher: BankLauncher,
     timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -46,7 +49,8 @@ class AddTransactionViewModel @Inject constructor(
         ?.let { minOf(it, today) }
         ?: today
 
-    private val payee = savedStateHandle.get<String>(KEY_QR)?.let { PaymentQr.parse(it) } as? PaymentQr.Payable
+    private val qr: String? = savedStateHandle[KEY_QR]
+    private val payee = qr?.let { PaymentQr.parse(it) } as? PaymentQr.Payable
 
     private val _uiState = MutableStateFlow(restore())
     val uiState: StateFlow<AddTransactionUiState> = _uiState.asStateFlow()
@@ -115,7 +119,8 @@ class AddTransactionViewModel @Inject constructor(
 
     fun onDateChange(date: LocalDate) = edit { it.copy(date = minOf(date, today)) }
 
-    fun onSave() {
+    /** Saves the entry, then opens [bankApp], if any, to pay the scanned code. */
+    fun onSave(bankApp: BankApp? = null) {
         val state = _uiState.value
         val walletId = state.walletId
         if (state.isBusy || walletId == null) return
@@ -130,7 +135,10 @@ class AddTransactionViewModel @Inject constructor(
                 if (editingId == null) repository.add(input) else repository.update(editingId, input)
             }
             if (input.type == TransactionType.EXPENSE) budgetAlerts.watch(input.date, walletId, save) else save()
-            _uiState.update { it.copy(isSaving = false, saved = true) }
+            // Only now: the entry must be there even if the person never comes back from the bank app.
+            val opened = bankApp == null ||
+                bankLauncher.open(bankApp, qr?.let { PaymentQr.withAmount(it, state.amount) })
+            _uiState.update { it.copy(isSaving = false, saved = true, notOpened = bankApp.takeUnless { opened }) }
         }
     }
 
@@ -172,6 +180,7 @@ class AddTransactionViewModel @Inject constructor(
             date = savedStateHandle.get<Long>(KEY_DATE)?.let(LocalDate::ofEpochDay) ?: initialDate,
             maxDate = today,
             payee = payee,
+            bankApps = if (payee != null) bankLauncher.installed() else emptyList(),
             isEditing = editingId != null,
             isLoading = editingId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true
         )

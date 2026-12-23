@@ -78,6 +78,13 @@
     <string name="payee_unknown_bank">Ngân hàng %1$s</string>
     <string name="payee_other">Mã thanh toán</string>
     <string name="payee_no_account">Mã không có số tài khoản</string>
+    <string name="pay_app_chip">Mở: %1$s</string>
+    <string name="pay_no_app">Không mở app</string>
+    <string name="pay_save_and_open">Lưu và mở %1$s</string>
+    <string name="pay_hint_check">Nhớ kiểm tra tên người nhận trong %1$s.</string>
+    <string name="pay_hint_rescan">%1$s không tự điền mã này.\nVào %1$s bấm Quét QR, quét lại mã.</string>
+    <string name="pay_hint_rescan_amount">%1$s không tự điền mã này.\nVào %1$s bấm Quét QR, quét lại mã, gõ %2$s.</string>
+    <string name="pay_not_opened">Đã lưu khoản chi. Không mở được %1$s.</string>
     <string name="ledger_view_list">Danh sách</string>
     <string name="ledger_view_calendar">Lịch</string>
     <string name="ledger_calendar_income">↑ Thu</string>
