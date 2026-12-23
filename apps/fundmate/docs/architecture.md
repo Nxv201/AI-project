@@ -39,6 +39,8 @@ com.nxv.fundmate/
   FundMateApplication.kt (@HiltAndroidApp), MainActivity.kt, navigation/
   core/model/         Transaction, Category, Group, Member, Contribution, GroupExpense, ... (không import android.*)
   core/domain/        SplitCalculator, GroupBalanceCalculator (không import android.*)
+  core/payment/       PaymentQr (đọc mã VietQR), BankDirectory (BIN sang tên ngân hàng) (không import android.*)
+  core/qr/            QrDecoder (điểm ảnh sang chữ trong mã QR, dùng ZXing) (không import android.*)
   core/database/      entity/, dao/, FundMateDatabase, Converters, di/DatabaseModule
   core/data/          LedgerRepository, GroupRepository (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
   core/designsystem/  FundMateTheme, MoneyText, AmountField, định dạng VND
@@ -46,7 +48,7 @@ com.nxv.fundmate/
   feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel)
 ```
 
-Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model` và `core.domain` không import `android.*`, Room hay Hilt.
+Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model`, `core.domain` và `core.payment` không import `android.*`, Room hay Hilt.
 
 ### Khi nào tách module (trigger)
 Tách khi xảy ra **một** trong các điều sau: có feature thứ 3 trở lên (ví dụ ngân sách, báo cáo), bắt đầu làm đồng bộ (thêm `:core:network`), có người thứ hai cùng code, hoặc build incremental `:app` vượt khoảng 1 phút. Khi đó các package hiện có chuyển gần như nguyên vẹn thành module, build logic dùng chung đặt trong convention plugin ở `build-logic/`:
