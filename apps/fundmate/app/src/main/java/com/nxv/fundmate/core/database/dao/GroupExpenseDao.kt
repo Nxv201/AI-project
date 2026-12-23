@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
@@ -34,6 +35,15 @@ interface GroupExpenseDao {
     )
     fun observeGuestPaymentsByGroup(groupId: String): Flow<List<GuestPaymentEntity>>
 
+    @Query("SELECT * FROM group_expenses WHERE id = :id")
+    suspend fun getById(id: String): GroupExpenseEntity?
+
+    @Query("SELECT * FROM expense_shares WHERE expenseId = :expenseId ORDER BY position")
+    suspend fun getShares(expenseId: String): List<ExpenseShareEntity>
+
+    @Query("SELECT * FROM guest_payments WHERE expenseId = :expenseId ORDER BY position")
+    suspend fun getGuestPayments(expenseId: String): List<GuestPaymentEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGuestPayments(payments: List<GuestPaymentEntity>)
 
@@ -42,6 +52,16 @@ interface GroupExpenseDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertShares(shares: List<ExpenseShareEntity>)
+
+    // Never REPLACE: it deletes the row first and would cascade to its shares and guest payments.
+    @Update
+    suspend fun update(expense: GroupExpenseEntity)
+
+    @Query("DELETE FROM expense_shares WHERE expenseId = :expenseId")
+    suspend fun deleteShares(expenseId: String)
+
+    @Query("DELETE FROM guest_payments WHERE expenseId = :expenseId")
+    suspend fun deleteGuestPayments(expenseId: String)
 
     /** Shares and guest payments are removed by CASCADE. */
     @Query("DELETE FROM group_expenses WHERE id = :id")

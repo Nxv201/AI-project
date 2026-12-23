@@ -53,7 +53,7 @@ com.nxv.fundmate/
   core/designsystem/  FundMateTheme, MoneyText, AmountField, định dạng VND
   feature/ledger/     LedgerScreen + LedgerViewModel, AddTransactionScreen + ViewModel
   feature/scan/       ScanScreen + ScanViewModel, ScanCamera (CameraX), CameraPermission
-  feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel), MemberPicker (chọn nhiều người), DeleteEntryDialog
+  feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel), MemberPicker (chọn nhiều người), DeleteEntryDialog, GroupDetailActions
 ```
 
 Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model`, `core.domain` và `core.payment` không import `android.*`, Room hay Hilt.
@@ -99,7 +99,9 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 
 `Category` là enum trong code (ví dụ `FOOD`, `TRANSPORT`, `SALARY`, `GROUP_FUND` hiển thị "Quỹ nhóm"); lưu bằng key String, không lưu ordinal. Enum lưu qua `TypeConverter` dạng tên.
 
-**Liên kết sổ cá nhân**: `GroupRepository.addContributions()` trong cùng một `withTransaction`: chèn mọi `ContributionEntity` của lần lưu; với member có `isMe = true` thì chèn thêm `TransactionEntity(EXPENSE, GROUP_FUND, note = "Đóng quỹ <tên nhóm>", sourceContributionId = contribution.id)`. Xoá contribution thì khoản chi cá nhân bị xoá theo (CASCADE). Ở sổ cá nhân, khoản có `sourceContributionId` chỉ được xoá từ phía nhóm.
+**Liên kết sổ cá nhân**: `GroupRepository.addContributions()` trong cùng một `withTransaction`: chèn mọi `ContributionEntity` của lần lưu; với member có `isMe = true` thì có thêm `TransactionEntity(EXPENSE, GROUP_FUND, note = "Đóng quỹ <tên nhóm>", sourceContributionId = contribution.id)`. Xoá contribution thì khoản chi cá nhân bị xoá theo (CASCADE). Ở sổ cá nhân, khoản có `sourceContributionId` chỉ được sửa và xoá từ phía nhóm. `syncPersonalEntry` (`core/data/GroupPersonalEntry.kt`) là chỗ duy nhất ghi khoản liên kết, luôn chạy trong transaction ghi khoản đóng: đã có thì sửa tại chỗ (giữ mã, giờ tạo, ghi chú, ví), chưa có thì tạo ở ví mặc định, khoản không còn của "tôi" thì xoá. `Contribution.personal` cho màn hình biết khoản đó có khoản liên kết hay không.
+
+**Sửa khoản của nhóm**: hai form dùng chung cho ghi mới và sửa. Route có thêm `contributionId` hoặc `expenseId`; ViewModel nạp khoản đó vào bản nháp đúng một lần (khoá `loaded` trong `SavedStateHandle`), còn bản đang lưu thì đọc lại mỗi khi mở để biết khoản đã bị xoá. `updateContribution` và `updateExpense` dùng `@Update`, không `REPLACE`, vì `REPLACE` xoá dòng cũ và kéo theo khoản cá nhân hoặc phần chia. Sửa khoản chi thì xoá hết phần chia và khách rồi chia lại.
 
 **Ghi cùng lần**: một lần gọi `addContributions()` chỉ lấy giờ một lần, nên mọi khoản của nó có cùng `createdAt`. Hộp hỏi xoá dựa vào đó để tìm các khoản ghi cùng lần (`savedTogether`), không cần thêm cột hay bảng.
 
@@ -152,6 +154,5 @@ Các lát cắt sau: 2 = Group/Member (DB v2 + migration), 3 = Contribution/Expe
 
 ## 9. Câu hỏi mở
 
-- Có cho sửa khoản đã ghi không (spec chỉ nói xoá)? Ảnh hưởng tới việc sửa contribution có liên kết sổ cá nhân.
 - Khi "tôi" ứng tiền trả hộ nhóm (`paidByMemberId` = tôi), có ghi khoản chi cá nhân không? Spec hiện chỉ yêu cầu cho đóng góp.
 - Xoá thành viên đã có giao dịch: chặn (đang chọn RESTRICT) hay lưu trữ (archive)?

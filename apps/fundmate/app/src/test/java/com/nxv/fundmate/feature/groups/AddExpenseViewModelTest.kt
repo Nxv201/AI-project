@@ -4,10 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewGroup
+import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
+import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,5 +164,78 @@ class AddExpenseViewModelTest {
             onGuestNameChange(1, "Em")
         }
         assertEquals(listOf("Dũng", "Em"), viewModel(handle).uiState.value.guestNames)
+    }
+
+    /** The state of the form that edits "Thuê sân": 300.000 that An paid on 3/12 for An, Bình and the guest Dũng. */
+    private suspend fun editing(): SavedStateHandle {
+        val (_, an, binh) = repository.observeMembers(groupId).first().map { it.id }
+        val day = LocalDate.of(2026, 12, 3)
+        val id = repository.addExpense(
+            NewGroupExpense(groupId, "Thuê sân", 300_000, an, listOf(an, binh), day, "Sân 2", listOf("Dũng"))
+        )
+        return SavedStateHandle(mapOf("groupId" to groupId, "expenseId" to id))
+    }
+
+    @Test fun editing_startsWithWhatWasSaved_andChangesItInPlace() = runTest {
+        val handle = editing()
+        val before = repository.expenses.value.single()
+        val vm = viewModel(handle)
+
+        with(vm.uiState.value) {
+            assertTrue(isEditing)
+            assertEquals("Thuê sân", title)
+            assertEquals("300000", amountText)
+            assertEquals(before.paidByMemberId, payerId)
+            assertEquals(before.shares, preview)
+            assertEquals(before.guests, guestPreview)
+            assertEquals(before.date, date)
+            assertEquals("Sân 2", note)
+        }
+        vm.onPayerChange(null)
+        vm.onToggleAll()
+        vm.onRemoveGuest(0)
+        vm.onSave()
+
+        val after = repository.expenses.value.single()
+        assertEquals(before.id, after.id)
+        assertNull(after.paidByMemberId)
+        assertEquals(listOf(100_000L, 100_000L, 100_000L), after.shares.map { it.amount })
+        assertTrue(after.guests.isEmpty())
+        assertTrue(vm.uiState.value.saved)
+    }
+
+    @Test fun editing_saveBeforeTheExpenseIsLoaded_changesNothing() = runTest {
+        val handle = editing()
+        val before = repository.expenses.value
+        val loading = CompletableDeferred<Unit>()
+        repository.beforeRead = { loading.await() }
+        val vm = viewModel(handle)
+
+        vm.onTitleChange("Nước")
+        vm.onAmountChange("1000")
+        vm.onSave()
+        assertEquals(before, repository.expenses.value)
+
+        loading.complete(Unit)
+        assertEquals(2, vm.uiState.value.participants.size)
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test fun ac110_editSurvivesProcessDeath_andClosesWhenTheExpenseIsGone() = runTest {
+        val handle = editing()
+        viewModel(handle).apply {
+            onTitleChange("Sân số 3")
+            onAddGuest()
+            onGuestNameChange(1, "Em")
+        }
+
+        val restored = viewModel(handle).uiState.value
+        assertEquals("Sân số 3", restored.title)
+        assertEquals(listOf("Dũng", "Em"), restored.guestNames)
+        assertEquals(2, restored.participants.size)
+        assertFalse(restored.saved)
+
+        repository.deleteExpense(repository.expenses.value.single().id)
+        assertTrue(viewModel(handle).uiState.value.saved)
     }
 }

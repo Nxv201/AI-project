@@ -23,7 +23,7 @@ data class Transaction(
     /** When the person was first asked whether the payment went through, in epoch milliseconds. */
     val askedAt: Long? = null
 ) {
-    /** Entries created from a group contribution can only be removed from the group side. */
+    /** Entries created from a group contribution can only be changed or removed from the group side. */
     val isLinkedToGroup: Boolean get() = sourceContributionId != null
 
     /** Group-linked entries and balance adjustments are not edited in the entry form. */

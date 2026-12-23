@@ -57,14 +57,7 @@ class OfflineFirstWalletRepositoryTest {
         wallets = OfflineFirstWalletRepository(db, db.walletDao(), time)
         ledger =
             OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
-        groups = OfflineFirstGroupRepository(
-            db,
-            db.groupDao(),
-            db.contributionDao(),
-            db.groupExpenseDao(),
-            db.transactionDao(),
-            time
-        )
+        groups = OfflineFirstGroupRepository(db, db.groupDao(), db.contributionDao(), db.groupExpenseDao(), time)
     }
 
     @After fun tearDown() = db.close()

@@ -108,14 +108,7 @@ class OfflineFirstLedgerRepositoryTest {
     fun delete_rejectsEntryLinkedToGroup() = runTest {
         // A linked entry needs a real contribution (foreign key), so create one through the group repository.
         val time = FakeTimeProvider(today)
-        val groups = OfflineFirstGroupRepository(
-            db,
-            db.groupDao(),
-            db.contributionDao(),
-            db.groupExpenseDao(),
-            db.transactionDao(),
-            time
-        )
+        val groups = OfflineFirstGroupRepository(db, db.groupDao(), db.contributionDao(), db.groupExpenseDao(), time)
         val groupId = groups.createGroup(NewGroup("CLB", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
         val me = groups.observeMembers(groupId).first().single()
         groups.addContribution(NewContribution(groupId, me.id, 200_000, today, ""))

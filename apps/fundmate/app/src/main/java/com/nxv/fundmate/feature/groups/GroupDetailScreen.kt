@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.groups
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,7 @@ fun GroupDetailRoute(
     onBack: () -> Unit,
     onContribute: (String) -> Unit,
     onAddExpense: (String) -> Unit,
+    actions: GroupDetailActions,
     viewModel: GroupDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,7 +111,8 @@ fun GroupDetailRoute(
                 .putExtra(Intent.EXTRA_SUBJECT, state.group.name)
                 .putExtra(Intent.EXTRA_TEXT, report)
             context.startActivity(Intent.createChooser(send, resources.getString(R.string.report_share)))
-        }
+        },
+        actions = actions
     )
 }
 
@@ -122,7 +125,8 @@ fun GroupDetailScreen(
     onAddExpense: () -> Unit,
     onDelete: (List<GroupHistoryItem>) -> Unit,
     modifier: Modifier = Modifier,
-    onShare: (GroupDetailUiState.Success) -> Unit = {}
+    onShare: (GroupDetailUiState.Success) -> Unit = {},
+    actions: GroupDetailActions = GroupDetailActions()
 ) {
     // Only the id is saved; the item is looked up again so a stale object is never deleted.
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -167,6 +171,7 @@ fun GroupDetailScreen(
                 onContribute = onContribute,
                 onAddExpense = onAddExpense,
                 onDeleteClick = { pendingDeleteId = it.id },
+                actions = actions,
                 modifier = Modifier.padding(padding)
             )
         }
@@ -193,6 +198,7 @@ private fun GroupDetailContent(
     onContribute: () -> Unit,
     onAddExpense: () -> Unit,
     onDeleteClick: (GroupHistoryItem) -> Unit,
+    actions: GroupDetailActions,
     modifier: Modifier = Modifier
 ) {
     val membersById = state.membersById
@@ -235,9 +241,9 @@ private fun GroupDetailContent(
         } else {
             item {
                 GroupedCard {
-                    Column(Modifier.padding(horizontal = CardPadding, vertical = 4.dp)) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
                         state.history.forEach { item ->
-                            key(item.id) { HistoryRow(item, membersById, onDeleteClick) }
+                            key(item.id) { HistoryRow(item, membersById, actions.onEdit, onDeleteClick) }
                         }
                     }
                 }
@@ -344,6 +350,7 @@ private fun memberLabel(member: Member?): String = if (member == null) "?" else 
 private fun HistoryRow(
     item: GroupHistoryItem,
     membersById: Map<String, Member>,
+    onEdit: (GroupHistoryItem) -> Unit,
     onDeleteClick: (GroupHistoryItem) -> Unit
 ) {
     val (headline, detail, signed) = when (item) {
@@ -377,7 +384,9 @@ private fun HistoryRow(
     val colors = FundMateTheme.colors
     val dot = if (signed >= 0) colors.income else colors.expense
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier.fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.edit_title)) { onEdit(item) }
+            .padding(horizontal = CardPadding, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class GroupDetailScreenTest {
@@ -29,7 +30,8 @@ class GroupDetailScreenTest {
 
     private val day = LocalDate.of(2026, 12, 17)
 
-    @Test fun ac3_showsFundAndMemberBalances() {
+    /** The example of docs/SPEC.md. */
+    private fun show(onShare: (GroupDetailUiState.Success) -> Unit = {}, onEdit: (GroupHistoryItem) -> Unit = {}) {
         val members = listOf("Tôi", "An", "Bình", "Chi").mapIndexed { i, name ->
             Member("m$i", "g", name, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, i == 0, i)
         }
@@ -40,7 +42,6 @@ class GroupDetailScreenTest {
                 SplitCalculator.split(300_000, listOf("m0", "m1", "m2"))
             )
         )
-        var shared: String? = null
         composeRule.setContent {
             FundMateTheme(dynamicColor = false) {
                 GroupDetailScreen(
@@ -54,10 +55,16 @@ class GroupDetailScreenTest {
                     onContribute = {},
                     onAddExpense = {},
                     onDelete = {},
-                    onShare = { shared = it.group.name }
+                    onShare = onShare,
+                    actions = GroupDetailActions(onEdit = onEdit)
                 )
             }
         }
+    }
+
+    @Test fun ac3_showsFundAndMemberBalances() {
+        var shared: String? = null
+        show(onShare = { shared = it.group.name })
 
         composeRule.onNodeWithTag(GroupTestTags.FUND).assertTextEquals("500.000đ")
         composeRule.onNodeWithText("Tôi").assertIsDisplayed()
@@ -65,6 +72,18 @@ class GroupDetailScreenTest {
         // Fund report: AC5
         composeRule.onNodeWithContentDescription("Chia sẻ báo cáo quỹ").performClick()
         assertEquals("CLB cầu lông", shared)
+    }
+
+    @Config(qualifiers = "w360dp-h1200dp")
+    @Test
+    fun tappingAnEntry_editsIt() {
+        val edited = mutableListOf<String>()
+        show(onEdit = { edited += it.id })
+
+        composeRule.onNodeWithText("Thuê sân").performClick()
+        composeRule.onNodeWithText("An đóng quỹ").performClick()
+
+        assertEquals(listOf("e", "c-m1"), edited)
     }
 
     @Test fun emptyGroupList_showsHint() {

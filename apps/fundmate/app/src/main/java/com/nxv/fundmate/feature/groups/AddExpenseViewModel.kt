@@ -35,6 +35,10 @@ data class AddExpenseUiState(
     val note: String = "",
     /** Guests of this session, in the order entered. */
     val guestNames: List<String> = emptyList(),
+    /** True when the form changes a saved expense instead of adding one. */
+    val isEditing: Boolean = false,
+    /** True while the expense being edited is read from the database. */
+    val isLoading: Boolean = false,
     val showAmountError: Boolean = false,
     val isSaving: Boolean = false,
     val saved: Boolean = false
@@ -70,10 +74,17 @@ data class AddExpenseUiState(
 
     val canAddGuest: Boolean get() = guestNames.size < NewGroupExpense.MAX_GUESTS
 
+    /** Saving, already saved, or still loading: the form ignores Save. */
+    val isBusy: Boolean get() = isSaving || saved || isLoading
+
     val canSave: Boolean
-        get() = title.isNotBlank() && amount > 0 && headCount > 0 && guestErrors.isEmpty() && !isSaving && !saved
+        get() = title.isNotBlank() && amount > 0 && headCount > 0 && guestErrors.isEmpty() && !isBusy
 }
 
+/**
+ * Form for a group expense. With [KEY_EXPENSE_ID] in the [SavedStateHandle] it loads that expense once, then works on
+ * a draft like the add form.
+ */
 @HiltViewModel
 class AddExpenseViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
@@ -81,8 +92,9 @@ class AddExpenseViewModel @Inject constructor(
     timeProvider: TimeProvider
 ) : ViewModel() {
     private val groupId: String = checkNotNull(savedStateHandle[KEY_GROUP_ID]) { "groupId missing" }
+    private val editingId: String? = savedStateHandle[KEY_EXPENSE_ID]
     private val today = timeProvider.today()
-    private val progress = MutableStateFlow(FormProgress())
+    private val progress = MutableStateFlow(FormProgress(isLoading = editingId != null))
 
     private val text = combine(
         savedStateHandle.getStateFlow(KEY_TITLE, ""),
@@ -112,11 +124,26 @@ class AddExpenseViewModel @Inject constructor(
             maxDate = today,
             note = note,
             guestNames = guests,
+            isEditing = editingId != null,
+            isLoading = p.isLoading,
             showAmountError = p.showAmountError,
             isSaving = p.isSaving,
             saved = p.saved
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, AddExpenseUiState(date = today, maxDate = today))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        AddExpenseUiState(
+            date = today,
+            maxDate = today,
+            isEditing = editingId != null,
+            isLoading = editingId != null
+        )
+    )
+
+    init {
+        if (editingId != null) viewModelScope.launch { load(editingId) }
+    }
 
     fun onTitleChange(value: String) {
         savedStateHandle[KEY_TITLE] = value.take(FormLimits.MAX_TITLE)
@@ -174,7 +201,7 @@ class AddExpenseViewModel @Inject constructor(
     fun onSave() {
         val state = uiState.value
         when {
-            state.isSaving || state.saved -> return
+            state.isBusy -> return
             state.amount <= 0 -> progress.update { it.copy(showAmountError = true) }
             state.canSave -> save(state)
         }
@@ -182,21 +209,39 @@ class AddExpenseViewModel @Inject constructor(
 
     private fun save(state: AddExpenseUiState) {
         progress.update { it.copy(isSaving = true) }
+        val input = NewGroupExpense(
+            groupId = groupId,
+            title = state.title,
+            amount = state.amount,
+            paidByMemberId = state.payerId,
+            participantIds = state.participants.map { it.id },
+            date = state.date,
+            note = state.note,
+            guestNames = state.guestNames.map { it.trim() }
+        )
         viewModelScope.launch {
-            repository.addExpense(
-                NewGroupExpense(
-                    groupId = groupId,
-                    title = state.title,
-                    amount = state.amount,
-                    paidByMemberId = state.payerId,
-                    participantIds = state.participants.map { it.id },
-                    date = state.date,
-                    note = state.note,
-                    guestNames = state.guestNames.map { it.trim() }
-                )
-            )
+            if (editingId == null) repository.addExpense(input) else repository.updateExpense(editingId, input)
             progress.update { it.copy(isSaving = false, saved = true) }
         }
+    }
+
+    /**
+     * Fills the form in the first time only: after the app was killed, the draft counts. The saved expense itself is
+     * read every time, because it may be gone; then there is nothing to edit and the form closes.
+     */
+    private suspend fun load(id: String) {
+        val expense = repository.getExpense(id)
+        if (expense != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true) {
+            savedStateHandle[KEY_TITLE] = expense.title
+            savedStateHandle[KEY_AMOUNT] = expense.amount.toString()
+            savedStateHandle[KEY_PAYER] = expense.paidByMemberId.orEmpty()
+            savedStateHandle[KEY_PARTICIPANTS] = ArrayList(expense.shares.map { it.memberId })
+            savedStateHandle[KEY_GUESTS] = ArrayList(expense.guests.map { it.name })
+            savedStateHandle[KEY_DATE] = expense.date.toEpochDay()
+            savedStateHandle[KEY_NOTE] = expense.note
+            savedStateHandle[KEY_LOADED] = true
+        }
+        progress.update { it.copy(isLoading = false, saved = expense == null) }
     }
 
     private companion object {
@@ -207,5 +252,8 @@ class AddExpenseViewModel @Inject constructor(
         const val KEY_DATE = "date"
         const val KEY_NOTE = "note"
         const val KEY_GUESTS = "guests"
+
+        /** Route property of `AddExpenseRoute`. */
+        const val KEY_EXPENSE_ID = "expenseId"
     }
 }

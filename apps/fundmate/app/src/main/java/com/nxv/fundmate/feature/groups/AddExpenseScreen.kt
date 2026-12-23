@@ -80,7 +80,8 @@ fun AddExpenseScreen(
     onRemoveGuest: (Int) -> Unit = {},
     onToggleAll: () -> Unit = {}
 ) {
-    FormScaffold(title = stringResource(R.string.expense_title), onBack = onBack, modifier = modifier) {
+    val formTitle = stringResource(if (uiState.isEditing) R.string.expense_edit_title else R.string.expense_title)
+    FormScaffold(title = formTitle, onBack = onBack, modifier = modifier) {
         OutlinedTextField(
             value = uiState.title,
             onValueChange = onTitleChange,

@@ -28,17 +28,23 @@ class AddContributionScreenTest {
     }
     private val taps = mutableListOf<String>()
 
-    private fun show(selectedIds: Set<String>, paidIds: Set<String> = emptySet()) = composeRule.setContent {
+    private fun show(selectedIds: Set<String>, paidIds: Set<String> = emptySet()) {
+        show(
+            AddContributionUiState(
+                members = members,
+                selectedIds = selectedIds,
+                paidIds = paidIds,
+                amountText = "200000",
+                date = today,
+                maxDate = today
+            )
+        )
+    }
+
+    private fun show(uiState: AddContributionUiState) = composeRule.setContent {
         FundMateTheme(dynamicColor = false) {
             AddContributionScreen(
-                uiState = AddContributionUiState(
-                    members = members,
-                    selectedIds = selectedIds,
-                    paidIds = paidIds,
-                    amountText = "200000",
-                    date = today,
-                    maxDate = today
-                ),
+                uiState = uiState,
                 onBack = {},
                 onMemberToggle = { taps += it },
                 onAmountChange = {},
@@ -78,5 +84,24 @@ class AddContributionScreenTest {
         composeRule.onNodeWithText("Lưu").assertIsEnabled()
         composeRule.onNodeWithText("Bỏ chọn").performClick()
         assertEquals(listOf("skip"), taps)
+    }
+
+    @Test fun ac109_editing_hasNoPickAll_andWarnsAboutMyLedger() {
+        show(
+            AddContributionUiState(
+                members = members,
+                selectedIds = setOf("m1"),
+                amountText = "200000",
+                date = today,
+                maxDate = today,
+                isEditing = true,
+                hasPersonalEntry = true
+            )
+        )
+
+        composeRule.onNodeWithText("Sửa khoản").assertIsDisplayed()
+        composeRule.onNodeWithText("Khoản trong sổ cá nhân của bạn sẽ bị xoá.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chọn hết").assertDoesNotExist()
+        composeRule.onNodeWithText("Lưu").assertIsEnabled()
     }
 }

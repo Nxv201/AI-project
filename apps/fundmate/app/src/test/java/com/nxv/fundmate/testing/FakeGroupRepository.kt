@@ -9,10 +9,12 @@ import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
 import com.nxv.fundmate.core.model.GroupSummary
 import com.nxv.fundmate.core.model.GuestPayment
+import com.nxv.fundmate.core.model.LinkedEntry
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
+import com.nxv.fundmate.core.model.Wallet
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,9 @@ class FakeGroupRepository : GroupRepository {
     val contributions = MutableStateFlow<List<Contribution>>(emptyList())
     val expenses = MutableStateFlow<List<GroupExpense>>(emptyList())
     val createdGroups = mutableListOf<NewGroup>()
+
+    /** Runs before one entry is read; suspend in it to act while a form is still loading. */
+    var beforeRead: suspend () -> Unit = {}
     private var nextId = 1
     private fun id() = "id${nextId++}"
 
@@ -70,23 +75,63 @@ class FakeGroupRepository : GroupRepository {
 
     override suspend fun addContributions(inputs: List<NewContribution>): List<String> {
         val now = nextId.toLong()
-        val added = inputs.map { Contribution(id(), it.groupId, it.memberId, it.amount, it.date, it.note, now) }
+        val added = inputs.map {
+            Contribution(id(), it.groupId, it.memberId, it.amount, it.date, it.note, now, personalEntry(it))
+        }
         contributions.update { it + added }
         return added.map { it.id }
     }
 
     override suspend fun addExpense(input: NewGroupExpense): String {
         val id = id()
+        val expense = expense(id, input, createdAt = nextId.toLong())
+        expenses.update { it + expense }
+        return id
+    }
+
+    override suspend fun updateContribution(id: String, input: NewContribution) = contributions.update { list ->
+        list.map {
+            if (it.id == id) {
+                it.copy(
+                    memberId = input.memberId,
+                    amount = input.amount,
+                    date = input.date,
+                    note = input.note,
+                    personal = personalEntry(input)
+                )
+            } else {
+                it
+            }
+        }
+    }
+
+    override suspend fun updateExpense(id: String, input: NewGroupExpense) = expenses.update { list ->
+        list.map { if (it.id == id) expense(id, input, it.createdAt) else it }
+    }
+
+    override suspend fun getContribution(id: String): Contribution? {
+        beforeRead()
+        return contributions.value.find { it.id == id }
+    }
+
+    override suspend fun getExpense(id: String): GroupExpense? {
+        beforeRead()
+        return expenses.value.find { it.id == id }
+    }
+
+    /** Only my own contributions also land in the personal ledger. */
+    private fun personalEntry(input: NewContribution): LinkedEntry? = members.value
+        .find { it.id == input.memberId && it.isMe }
+        ?.let { LinkedEntry(input.amount, Wallet.DEFAULT_ID) }
+
+    private fun expense(id: String, input: NewGroupExpense, createdAt: Long): GroupExpense {
         val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)
         val shares = input.participantIds.mapIndexed { i, memberId -> ExpenseShare(memberId, parts[i]) }
         val guests = input.guestNames.mapIndexed { i, name -> GuestPayment(name, parts[input.participantIds.size + i]) }
-        expenses.update {
-            it + GroupExpense(
-                id, input.groupId, input.title, input.amount, input.paidByMemberId, input.date, input.note,
-                nextId.toLong(), shares, guests
-            )
-        }
-        return id
+        return GroupExpense(
+            id, input.groupId, input.title, input.amount, input.paidByMemberId, input.date, input.note,
+            createdAt, shares, guests
+        )
     }
 
     override suspend fun deleteContributions(ids: List<String>) = contributions.update { list ->
