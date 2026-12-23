@@ -132,7 +132,7 @@ internal fun LedgerCalendarContent(
     state: LedgerUiState.Success,
     selectedDay: LocalDate,
     onSelectDay: (LocalDate) -> Unit,
-    actions: LedgerRowActions,
+    rows: LedgerRowActions,
     walletActions: LedgerWalletActions,
     modifier: Modifier = Modifier
 ) {
@@ -167,9 +167,7 @@ internal fun LedgerCalendarContent(
                 transaction = transaction,
                 walletName = state.walletNames[transaction.walletId],
                 shape = groupedRowShape(index, dayItems.size),
-                onDelete = actions.onDelete,
-                onEdit = actions.onEdit,
-                onCopy = actions.onCopy,
+                rows = rows,
                 maxDate = today,
                 modifier = Modifier.animateItem()
             )
@@ -177,11 +175,16 @@ internal fun LedgerCalendarContent(
     }
 }
 
-/** What a row of the ledger does when tapped, long-pressed or swiped. */
+/**
+ * What a row of the ledger does when tapped, long-pressed or swiped. [askedId] is the entry the question on top is
+ * about: its own row doesn't say that the payment is unclear.
+ */
 internal data class LedgerRowActions(
     val onDelete: (Transaction) -> Unit,
     val onEdit: (Transaction) -> Unit,
-    val onCopy: (Transaction, LocalDate) -> Unit
+    val onCopy: (Transaction, LocalDate) -> Unit,
+    val onPaid: (Transaction) -> Unit,
+    val askedId: String?
 )
 
 @Composable

@@ -45,5 +45,9 @@ data class TransactionEntity(
     val createdAt: Long,
     val updatedAt: Long,
     /** Who was paid, on an entry made from a QR code: a `PaymentQr.Payable.payeeKey`. Null on any other entry. */
-    val payeeKey: String? = null
+    val payeeKey: String? = null,
+    /** As `Transaction.awaitingQr`. */
+    val awaitingQr: String? = null,
+    /** As `Transaction.askedAt`. */
+    val askedAt: Long? = null
 )

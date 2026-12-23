@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -34,23 +35,46 @@ import com.nxv.fundmate.core.designsystem.MoneyText
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType
 
-/** What a long press on an entry offers. Each is null when the entry does not allow it (group or adjustment). */
+/**
+ * What a long press on an entry offers. Each is null when the entry does not allow it: group entries and adjustments
+ * are read-only, and only a payment nobody has confirmed has [onPaid].
+ */
 internal data class TransactionRowActions(
+    val onPaid: (() -> Unit)?,
     val onEdit: (() -> Unit)?,
     val onCopy: (() -> Unit)?,
     val onDelete: (() -> Unit)?
 )
 
-/**
- * Bottom sheet opened by a long press on an entry: the entry on top, then "Sửa", "Sao chép sang ngày khác" and
- * "Xoá". Picking one closes the sheet first.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Opened by a long press on an entry: "Đã chuyển", "Sửa", "Sao chép sang ngày khác" and "Xoá". */
 @Composable
 internal fun TransactionActionsSheet(transaction: Transaction, actions: TransactionRowActions, onDismiss: () -> Unit) {
+    TransactionSheet(transaction, onDismiss, Modifier.testTag(LedgerTestTags.ACTIONS)) {
+        ActionItem(Icons.Outlined.Check, stringResource(R.string.pay_done), actions.onPaid, onDismiss)
+        ActionItem(Icons.Outlined.Edit, stringResource(R.string.edit_title), actions.onEdit, onDismiss)
+        ActionItem(Icons.Outlined.ContentCopy, stringResource(R.string.ledger_copy), actions.onCopy, onDismiss)
+        ActionItem(
+            Icons.Outlined.Delete,
+            stringResource(R.string.ledger_delete),
+            actions.onDelete,
+            onDismiss,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+}
+
+/** Bottom sheet about one entry: the entry on top, then its [items]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TransactionSheet(
+    transaction: Transaction,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    items: @Composable () -> Unit
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp).testTag(LedgerTestTags.ACTIONS)) {
+        Column(modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
             val signed = if (transaction.type == TransactionType.EXPENSE) -transaction.amount else transaction.amount
             Row(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -66,30 +90,25 @@ internal fun TransactionActionsSheet(transaction: Transaction, actions: Transact
                 MoneyText(signed, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            ActionItem(Icons.Outlined.Edit, stringResource(R.string.edit_title), actions.onEdit, onDismiss)
-            ActionItem(Icons.Outlined.ContentCopy, stringResource(R.string.ledger_copy), actions.onCopy, onDismiss)
-            ActionItem(
-                Icons.Outlined.Delete,
-                stringResource(R.string.ledger_delete),
-                actions.onDelete,
-                onDismiss,
-                color = MaterialTheme.colorScheme.error
-            )
+            items()
         }
     }
 }
 
+/** One thing to do in a [TransactionSheet], which it closes first. Not shown when [onClick] is null. */
 @Composable
-private fun ActionItem(
+internal fun ActionItem(
     icon: ImageVector,
     label: String,
     onClick: (() -> Unit)?,
     onDismiss: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.onSurface
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    detail: String? = null
 ) {
     if (onClick == null) return
     ListItem(
         headlineContent = { Text(label) },
+        supportingContent = if (detail != null) ({ Text(detail) }) else null,
         leadingContent = { Icon(icon, contentDescription = null) },
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,

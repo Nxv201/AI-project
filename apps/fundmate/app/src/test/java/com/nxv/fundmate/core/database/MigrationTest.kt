@@ -391,4 +391,27 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun ac59_migrate16To17_keepsWhoWasPaid_andAsksAboutNothing() {
+        helper.createDatabase(dbName, 16).use { db ->
+            db.execSQL(
+                "INSERT INTO wallets (id, name, type, initialBalance, excludeFromTotal, archived, sortOrder, " +
+                    "createdAt, updatedAt) VALUES ('cash-default', 'Tiền mặt', 'CASH', 500000, 0, 0, 0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, type, amount, category, note, epochDay, sourceContributionId, " +
+                    "walletId, createdAt, updatedAt, payeeKey) " +
+                    "VALUES ('a', 'EXPENSE', 45000, 'FOOD', 'Cô Ba', $day, NULL, 'cash-default', 1, 1, '970422:0009')"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 17, true).use { db ->
+            db.query("SELECT amount, payeeKey, awaitingQr, askedAt FROM transactions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(45_000L, cursor.getLong(0))
+                assertEquals("970422:0009", cursor.getString(1))
+                assertTrue(cursor.isNull(2) && cursor.isNull(3))
+            }
+        }
+    }
 }

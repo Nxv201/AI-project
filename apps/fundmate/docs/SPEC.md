@@ -124,7 +124,7 @@ Thiết kế người dùng duyệt ngày 23/12/2026, làm dần trong nhiều P
 | 2 | Lưu khoản chi rồi mở thẳng app MB, người nhận và số tiền đã điền sẵn | Xong |
 | 3 | Quét bằng camera | Xong |
 | 4 | Nhớ quán quen: danh mục, ghi chú, ví chọn sẵn như lần trước | Xong |
-| 5 | Thẻ "Đã chuyển chưa?", phát hành 1.7.0 | Chưa làm |
+| 5 | Thẻ "Đã chuyển chưa?", phát hành 1.7.0 | Xong |
 | 6 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Để bản 1.7.1 |
 
 Nút QR nằm trên nút "+" ở Sổ cá nhân, mở màn "Quét mã QR". Đưa mã vào khung thì máy rung nhẹ và form mở ra ngay. Màn này còn có
@@ -138,9 +138,16 @@ QR gần nhất, vì có cửa hàng dùng một số tài khoản riêng cho m�
 sao lưu từ phiên bản 13 có người nhận, tức là có số tài khoản của người khác.
 
 Máy có app MB thì nút "Lưu" thành "Lưu và mở MB"; muốn chỉ lưu thì chọn "Không mở app" ở nút "Mở: MB". FundMate viết số tiền vào
-mã rồi đưa thẳng cho app MB, không qua trang web nào và không cần quyền Internet. FundMate không giữ tiền và không biết bạn đã bấm
-chuyển hay chưa: cho tới khi có thẻ "Đã chuyển chưa?", nếu huỷ chuyển khoản thì tự xoá khoản chi. App ngân hàng khác được thêm sau
-khi thử trên máy thật và thấy tự điền đúng. Tiêu chí bị nhảy số thuộc các phần sau hoặc đã bỏ.
+mã rồi đưa thẳng cho app MB, không qua trang web nào và không cần quyền Internet. App ngân hàng khác được thêm sau khi thử trên
+máy thật và thấy tự điền đúng.
+
+FundMate không giữ tiền và không biết bạn đã bấm chuyển hay chưa. Khoản chi được tính ngay khi lưu, rồi đầu Sổ có thẻ hỏi, ví dụ
+"Đã chuyển 45.000đ cho Cơm tấm Cô Ba chưa?". Bấm "Chưa" thì có thể mở lại MB, sao chép số tài khoản để trả bằng app khác, sửa số
+tiền, hoặc xoá khoản. Mỗi lần chỉ hỏi khoản mới nhất. Không trả lời thì thẻ tự ẩn 24 giờ sau lần đầu nhìn thấy; khoản chi vẫn giữ và
+dòng đó ghi "chưa rõ đã chuyển", nhấn giữ dòng để chọn "Đã chuyển". Sửa khoản cũng coi như đã chuyển. Mã đưa sang app ngân hàng nằm
+trong máy tới khi xác nhận, để mở lại đúng từng ký tự; mã không phải chuyển khoản thì không giữ, vì có thể chứa số thẻ.
+
+Tiêu chí bị nhảy số thuộc các phần sau hoặc đã bỏ.
 
 - AC55: Given mã VietQR có số tiền 180.000đ và nội dung chuyển khoản, When đọc mã, Then ra đúng ngân hàng, số tài khoản, số tiền và
   nội dung.
@@ -148,11 +155,13 @@ khi thử trên máy thật và thấy tự điền đúng. Tiêu chí bị nh�
   bị văng.
 - AC57: Given mã chuyển khoản không có số tiền hoặc có số tiền khác, When nhập 95.000đ rồi mở app ngân hàng, Then mã đưa đi có đúng
   95.000đ và mã kiểm (CRC) đúng, các trường khác giữ nguyên; số tiền không đổi thì mã giữ nguyên từng ký tự.
-- AC59: Given database v15 có khoản thu chi, When nâng lên v16, Then mọi khoản còn nguyên và chưa có người nhận.
+- AC59: Given database v15 có khoản thu chi, When nâng lên v17, Then mọi khoản còn nguyên, chưa có người nhận và không khoản nào bị
+  hỏi "Đã chuyển chưa?".
 - AC60: Given đã trả một tài khoản hai lần, lần sau là "Ăn uống", ghi chú "Cơm tấm Cô Ba", ví MB, When quét lại, Then thẻ người nhận
   có nhãn "Quán quen", ba thứ đó chọn sẵn, chỉ còn gõ số tiền; tài khoản khác cùng ngân hàng thì chỉ lấy danh mục và ví, không lấy
   ghi chú.
 - AC61: Given file sao lưu phiên bản 12, When nhập vào, Then đọc được; khoản trả bằng QR xuất rồi nhập lại thì người nhận còn nguyên.
+  Khoản chưa xác nhận thì file không chứa mã QR, nhập lại coi như đã chuyển.
 - AC62: Given khoản gần nhất trả bằng QR từ ví MB, trước đó ghi tay bằng Tiền mặt, When mở Thêm khoản, Then ví mặc định vẫn là Tiền
   mặt.
 - AC63: Given đã cho dùng camera, When camera thấy mã thanh toán, Then máy rung nhẹ và form mở đúng một lần, dù các khung hình sau vẫn
@@ -171,6 +180,13 @@ khi thử trên máy thật và thấy tự điền đúng. Tiêu chí bị nh�
   được thì báo "Đã lưu khoản chi. Không mở được MB." và sổ chỉ có một khoản; chọn "Không mở app" thì chỉ lưu.
 - AC77: Given danh sách app ngân hàng trong FundMate, Then app nào cũng được khai trong manifest để Android cho biết máy có cài hay
   không; máy không cài app nào thì form chỉ có nút "Lưu".
+- AC81: Given vừa bấm "Lưu và mở MB" cho khoản 45.000đ, When quay lại FundMate, Then đầu Sổ, cả Danh sách và Lịch, có thẻ hỏi; số
+  dư, ngân sách và tổng ngày đã tính khoản này.
+- AC82: Given thẻ đang hiện, When bấm "Đã chuyển", Then thẻ mất, khoản giữ nguyên; còn khoản khác chưa trả lời thì hỏi tiếp khoản đó.
+- AC83: Given chưa trả, When bấm "Chưa" rồi "Xoá khoản này", Then khoản mất; bấm Hoàn tác thì khoản và thẻ trở lại như cũ.
+- AC84: Given app bị tắt khi đang ở app ngân hàng, When mở lại, Then thẻ vẫn còn và "Mở lại MB" đưa sang đúng mã ban đầu, kể cả số
+  hoá đơn; quá 24 giờ từ lần đầu thấy thẻ thì không hỏi nữa, khoản vẫn được tính và dòng đó ghi "chưa rõ đã chuyển".
+- AC86: Given trả số tiền khác, When bấm "Chưa" rồi "Sửa số tiền" và lưu, Then khoản có số tiền mới và không bị hỏi lại.
 - AC97: Given trả bằng MB, When bấm "Lưu và mở MB", Then app MB được gọi thẳng với mã có số tiền; mã cửa hàng, VNPAY-QR hoặc mã chuyển
   tới thẻ thì MB mở ở màn hình đầu, dòng dưới nút nhắc quét lại mã và số tiền cần gõ.
 

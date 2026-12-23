@@ -90,7 +90,7 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 
 | Entity | Trường chính | Ghi chú |
 |---|---|---|
-| `TransactionEntity` | id, type (`INCOME`/`EXPENSE`), amount: Long (> 0), category: String (key của enum `Category`), note, epochDay, sourceContributionId: String? | Index unique trên `sourceContributionId`; FK tới contribution `ON DELETE CASCADE` |
+| `TransactionEntity` | id, type (`INCOME`/`EXPENSE`), amount: Long (> 0), category: String (key của enum `Category`), note, epochDay, sourceContributionId: String?, payeeKey, awaitingQr, askedAt | Index unique trên `sourceContributionId`; FK tới contribution `ON DELETE CASCADE`. Khoản trả bằng QR: `payeeKey` là người nhận; `awaitingQr` là mã đã đưa sang app ngân hàng, khác null khi chưa ai xác nhận đã chuyển; `askedAt` là lần đầu hỏi |
 | `GroupEntity` | id, name | |
 | `MemberEntity` | id, groupId (FK CASCADE), name, role (`TREASURER`/`MEMBER`), isMe, position: Int | "Đúng một `isMe` mỗi nhóm" được repository đảm bảo (Room không hỗ trợ partial unique index qua annotation) và có test |
 | `ContributionEntity` | id, groupId (FK CASCADE), memberId (FK RESTRICT), amount, epochDay, note | |

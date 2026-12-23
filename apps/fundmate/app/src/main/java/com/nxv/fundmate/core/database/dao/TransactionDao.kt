@@ -42,6 +42,23 @@ interface TransactionDao {
     )
     suspend fun lastPaidByQr(payeeKey: String?): TransactionEntity?
 
+    /** The newest payment nobody has confirmed, unless the person was first asked about it before [askedSince]. */
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE awaitingQr IS NOT NULL AND (askedAt IS NULL OR askedAt >= :askedSince)
+        ORDER BY createdAt DESC LIMIT 1
+        """
+    )
+    fun observeAwaiting(askedSince: Long): Flow<TransactionEntity?>
+
+    /** Remembers the first time only. */
+    @Query("UPDATE transactions SET askedAt = :now WHERE id = :id AND askedAt IS NULL")
+    suspend fun markAsked(id: String, now: Long)
+
+    @Query("UPDATE transactions SET awaitingQr = NULL, askedAt = NULL, updatedAt = :now WHERE id = :id")
+    suspend fun confirmPaid(id: String, now: Long)
+
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: String): TransactionEntity?
 

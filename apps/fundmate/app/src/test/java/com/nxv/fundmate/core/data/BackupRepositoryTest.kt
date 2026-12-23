@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -460,6 +461,20 @@ class BackupRepositoryTest {
         val older = newApp()
         older.backup.import(v12.toString())
         assertTrue(older.payees().isNotEmpty() && older.payees().all { it == null })
+    }
+
+    @Test fun ac61_unconfirmedPayment_leavesItsCodeOutOfTheFile_andComesBackAsPaid() = runTest {
+        val source = newApp()
+        source.ledger.add(
+            NewTransaction(TransactionType.EXPENSE, 45_000, Category.FOOD, "Cô Ba", today, awaitingQr = "000201CODE")
+        )
+        val file = source.backup.export()
+        val target = newApp()
+
+        target.backup.import(file)
+
+        assertFalse("000201CODE" in file)
+        assertFalse(target.ledger.observeMonth(YearMonth.from(today)).first().single().isAwaitingPayment)
     }
 
     /** AC47: icons of added categories survive a backup; older files and unknown icons read as no icon. */

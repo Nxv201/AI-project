@@ -89,14 +89,19 @@ internal fun PayeeCard(payee: PaymentQr.Payable, isKnown: Boolean, modifier: Mod
 @Composable
 private fun payeeLines(payee: PaymentQr.Payable): Pair<String, String> = when (payee) {
     is PaymentQr.Transfer -> {
-        val (bin, number) = payee.account
-        val bank = BankDirectory.nameOf(bin) ?: stringResource(R.string.payee_unknown_bank, bin)
-        val name = payee.name
-        if (name != null) name to "$bank · ${inGroups(number)}" else bank to inGroups(number)
+        val (bank, number) = accountParts(payee.account)
+        payee.name?.let { it to "$bank · $number" } ?: (bank to number)
     }
 
     is PaymentQr.Other ->
         (payee.name ?: stringResource(R.string.payee_other)) to stringResource(R.string.payee_no_account)
+}
+
+/** The bank as people know it, and the number in groups that are easy to compare. */
+@Composable
+internal fun accountParts(account: PayeeAccount): Pair<String, String> {
+    val bank = BankDirectory.nameOf(account.bin) ?: stringResource(R.string.payee_unknown_bank, account.bin)
+    return bank to inGroups(account.number)
 }
 
 /** "0011012345678" as "0011 0123 4567 8"; numbers with letters stay as they are. */
