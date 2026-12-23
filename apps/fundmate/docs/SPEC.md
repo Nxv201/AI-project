@@ -30,6 +30,7 @@ Một app có hai "không gian" dùng chung một sổ:
 | "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ mới ghi) | Chốt mặc định ở lát cắt 2 |
 | Phân phối | Cài bằng APK, không lên Google Play; không đăng nhập, không máy chủ; không khoá PIN | Theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
+| Trả tiền bằng QR | FundMate chỉ chuẩn bị thông tin và ghi khoản chi. App ngân hàng chuyển tiền; FundMate không giữ tiền | Người dùng duyệt ngày 23/12/2026 |
 
 ## Mô hình số dư nhóm
 
@@ -112,6 +113,35 @@ giữa, tên "FundMate" ở dưới (chỉ từ Android 12). Khoá ví trượt 
 
 - AC53: Given vừa mở app, When Sổ cá nhân tải xong và đã đủ 1 giây, Then màn hình mở app mờ đi và Sổ hiện ngay, không qua vòng xoay.
 - AC54: Given dữ liệu tải lâu hơn 1,5 giây, Then màn hình mở app vẫn mờ đi và Sổ hiện vòng xoay như trước.
+
+## Quét QR để ghi khoản chi
+
+Thiết kế người dùng duyệt ngày 23/12/2026, làm dần trong nhiều PR và phát hành ở bản 1.7.0:
+
+| Phần | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Chọn ảnh mã QR, form Thêm khoản mở ra với người nhận và số tiền điền sẵn | Đang làm |
+| 2 | Lưu khoản chi rồi mở app ngân hàng | Chưa làm |
+| 3 | Quét bằng camera | Chưa làm |
+| 4 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Chưa làm |
+| 5 | Thẻ "Đã chuyển chưa?", quán quen, phát hành 1.7.0 | Chưa làm |
+
+Nút QR nằm trên nút "+" ở Sổ cá nhân. Ảnh được đọc ngay trên máy, không lưu lại và không gửi đi đâu. Trên form, thẻ người nhận
+thay chỗ công tắc Khoản chi / Khoản thu: tên ngân hàng và số tài khoản, thêm tên người nhận nếu mã có. Tên đó cũng điền sẵn vào
+ghi chú, vì khoản chi chưa lưu người nhận. Mã sai mã kiểm (CRC) thì không dùng, để không bao giờ đưa nhầm số tài khoản.
+Tiêu chí bị nhảy số thuộc các phần sau.
+
+- AC55: Given mã VietQR có số tiền 180.000đ và nội dung chuyển khoản, When đọc mã, Then ra đúng ngân hàng, số tài khoản, số tiền và
+  nội dung.
+- AC56: Given mã sai một ký tự, mã bị cắt cụt, link web hoặc chữ bất kỳ, When đọc mã, Then ra đúng lý do không dùng được, app không
+  bị văng.
+- AC65: Given ảnh có mã QR (chụp, chụp màn hình, nhận qua Zalo), When chọn ảnh, Then đọc được mã; ảnh không có mã thì báo "Không thấy mã
+  QR trong ảnh".
+- AC66: Given mã của cửa hàng (dịch vụ `QRPUSH`), VNPAY-QR hoặc mã chuyển tới thẻ, When chọn ảnh, Then form vẫn mở, điền tên và số
+  tiền nếu mã có, không hiện số thẻ; ảnh có mã QR khác thì báo "Mã QR này không phải mã chuyển khoản".
+- AC70: Given mã có số tiền 180.000đ, When mở form, Then số tiền điền sẵn và vẫn sửa được.
+- AC71: Given đang nhập trên form mở từ mã QR, When app bị hệ thống tắt rồi mở lại, Then người nhận, số tiền, danh mục và ví còn
+  nguyên.
 
 ## Nguồn tiền (ví), giống Money Lover
 
