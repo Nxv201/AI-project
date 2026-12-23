@@ -231,6 +231,13 @@
     <string name="group_balance_even">không dư không nợ</string>
     <string name="group_contribution_row">%1$s đóng quỹ</string>
     <string name="group_payout_row">Trả lại %1$s</string>
+    <string name="group_income">Thu khác</string>
+    <plurals name="group_shared_among">
+        <item quantity="other">Chia cho %1$d người</item>
+    </plurals>
+    <string name="group_balance_left">%1$s để lại phần dư cho nhóm</string>
+    <string name="group_debt_covered">Nhóm gánh phần nợ của %1$s</string>
+    <string name="group_fund_unchanged">Quỹ không đổi</string>
     <string name="group_paid_by_fund">Trả từ quỹ</string>
     <string name="group_paid_by_member">%1$s trả</string>
     <string name="group_delete">Xoá</string>
@@ -264,8 +271,22 @@
     <string name="member_collect">Thu nợ %1$s</string>
     <string name="member_rename">Đổi tên</string>
     <string name="member_leave">Cho nghỉ</string>
+    <string name="member_leave_balance">Để lại cho nhóm</string>
+    <plurals name="member_leave_balance_text">
+        <item quantity="other">%1$s của %2$s sẽ chia đều cho %3$d người. Tiền trong quỹ không đổi.</item>
+    </plurals>
+    <string name="member_cover_debt">Nhóm gánh phần nợ</string>
+    <plurals name="member_cover_debt_text">
+        <item quantity="other">%1$s %2$s còn nợ sẽ chia đều cho %3$d người gánh. Tiền trong quỹ không đổi.</item>
+    </plurals>
+    <string name="member_share_among">Chia cho ai?</string>
 
     <string name="contribution_title">Đóng quỹ</string>
+    <string name="contribution_by_members">Thành viên đóng</string>
+    <string name="contribution_income_hint">Tiền không của riêng ai: tài trợ, tiền phạt, tiền dư cũ.</string>
+    <plurals name="contribution_income_split">
+        <item quantity="other">Chia đều cho %1$d người</item>
+    </plurals>
     <string name="contribution_member">Ai đóng?</string>
     <string name="contribution_wallet">Trừ từ ví nào của bạn?</string>
     <string name="personal_no_entry">Không ghi sổ cá nhân</string>
@@ -315,6 +336,7 @@
     <string name="report_member">- %1$s: %2$s</string>
     <string name="report_member_noted">- %1$s: %2$s (%3$s)</string>
     <string name="report_contribution_line">- %1$s %2$s đóng quỹ: %3$s</string>
+    <string name="report_line">- %1$s %2$s: %3$s</string>
     <string name="report_payout_line">- %1$s Trả lại %2$s: %3$s</string>
     <plurals name="report_contributions_line">
         <item quantity="other">- %1$s %2$d người đóng quỹ: %3$s/người</item>

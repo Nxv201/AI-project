@@ -59,14 +59,16 @@ data class EditGroupRoute(
 @Serializable
 data class GroupDetailRoute(val groupId: String)
 
-// AddContributionViewModel also reads `contributionId`: when set, the form edits that contribution. Else, with
-// `forMemberId` the form starts with that member picked, and `owed` as the amount unless it is 0.
+// AddContributionViewModel also reads `contributionId` or `incomeId`: when set, the form edits that contribution, or
+// that income (a group expense). Else, with `forMemberId` the form starts with that member picked, and `owed` as the
+// amount unless it is 0.
 @Serializable
 data class AddContributionRoute(
     val groupId: String,
     val contributionId: String? = null,
     val forMemberId: String? = null,
-    val owed: Long = 0
+    val owed: Long = 0,
+    val incomeId: String? = null
 )
 
 // PayoutViewModel also reads `forMemberId`, who gets money back, or `contributionId`, the payout to edit: exactly one.

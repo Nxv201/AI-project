@@ -14,6 +14,7 @@ import com.nxv.fundmate.core.model.Member
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -71,6 +72,7 @@ class GroupDetailViewModel @Inject constructor(
 
     /** Shown instead of the group from the moment it is being deleted; null until then. */
     private val deletion = MutableStateFlow<GroupDetailUiState?>(null)
+    private var shareOut: Job? = null
 
     val uiState: StateFlow<GroupDetailUiState> = combine(
         repository.observeGroup(groupId),
@@ -103,6 +105,16 @@ class GroupDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (contributions.isNotEmpty()) repository.deleteContributions(contributions.map { it.id })
             expenses.forEach { repository.deleteExpense(it.id) }
+        }
+    }
+
+    /** Hands the balance of [memberId], who left, to [toIds]. */
+    fun onShareOut(memberId: String, toIds: List<String>) {
+        // Once is enough: the balance is 0 after that, and doing it again would be refused.
+        if (shareOut?.isActive == true) return
+        shareOut = viewModelScope.launch {
+            // Confirmed already, and the sheet is gone: leaving the screen must not call it off.
+            withContext(NonCancellable) { admin.shareOutBalance(groupId, memberId, toIds) }
         }
     }
 

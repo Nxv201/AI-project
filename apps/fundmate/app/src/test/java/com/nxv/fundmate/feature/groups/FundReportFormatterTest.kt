@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.domain.SplitCalculator
 import com.nxv.fundmate.core.model.Contribution
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.Member
@@ -164,6 +165,34 @@ class FundReportFormatterTest {
             report.lines().filter { it.startsWith("- 17/12") }
         )
         assertFalse(report, "đóng quỹ" in report || "Đã đóng" in report)
+    }
+
+    @Test fun ac145_ac151_income_andWhatPeopleWhoLeftHandedOn_haveTheirOwnLines() {
+        fun signed(entry: GroupExpense, kind: GroupExpenseKind) =
+            entry.copy(kind = kind, amount = -entry.amount, shares = entry.shares.map { it.copy(amount = -it.amount) })
+        val income = signed(expense("i1", 500_000, listOf("m0", "m1"), 5), GroupExpenseKind.INCOME)
+        val entries = listOf(
+            income.copy(note = "Tài trợ"),
+            income.copy(id = "i2", createdAt = 4),
+            signed(expense("left", 80_000, listOf("m0", "m1"), 3), GroupExpenseKind.SHARE_OUT)
+                .copy(paidByMemberId = "m3"),
+            expense("debt", 50_000, listOf("m0", "m1"), 2)
+                .copy(kind = GroupExpenseKind.SHARE_OUT, paidByMemberId = "m2")
+        )
+        val report = FundReportFormatter.format(resources, state(emptyList(), entries), day)
+
+        assertEquals(
+            report,
+            listOf(
+                "- 17/12 Thu khác: +500.000đ (Tài trợ)",
+                "- 17/12 Thu khác: +500.000đ",
+                "- 17/12 Chi để lại phần dư cho nhóm: 80.000đ",
+                "- 17/12 Nhóm gánh phần nợ của Bình: 50.000đ"
+            ),
+            report.lines().filter { it.startsWith("- 17/12") }
+        )
+        assertTrue(report, "Quỹ còn: 1.000.000đ" in report.lines())
+        assertFalse("nobody paid in", "Đã đóng" in report)
     }
 
     @Test fun emptyHistory_saysSo() {

@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.GroupEdit
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
@@ -18,6 +19,7 @@ import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.newIncome
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
@@ -43,6 +45,7 @@ class GroupInvariantTest {
     private lateinit var groupId: String
     private lateinit var members: List<Member>
     private var newNames = 0
+    private val kindsSeen = mutableSetOf<GroupExpenseKind>()
     private val today = LocalDate.of(2026, 12, 17)
     private val random = Random(SEED)
 
@@ -56,6 +59,11 @@ class GroupInvariantTest {
         admin = OfflineFirstGroupAdminRepository(db, time)
         ledger =
             OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
+        createGroup()
+    }
+
+    /** From here on, everything that changes is in this group. */
+    private suspend fun createGroup() {
         groupId = groups.createGroup(
             NewGroup(
                 "CLB cầu lông",
@@ -71,7 +79,30 @@ class GroupInvariantTest {
 
     @Test fun ac112_balancesAddUpToTheFund_afterEveryChange() = runTest(timeout = 3.minutes) {
         repeat(STEPS) { step -> assertRules("step $step: ${changeSomething()}") }
+        // Every kind of entry was there, so the rules were put to the test with all of them.
+        assertEquals(GroupExpenseKind.entries.toSet(), kindsSeen)
     }
+
+    @Test fun ac154_myBalances_areTheOnesOnTheScreenOfEachGroup() = runTest(timeout = 3.minutes) {
+        val expected = List(2) {
+            if (it > 0) createGroup()
+            var steps = 0
+            // Until the group has every kind of entry, also money given back.
+            while (steps++ < STEPS / 2 || !hasEveryKindOfEntry()) changeSomething()
+            val history = groups.observeContributions(groupId).first() to groups.observeExpenses(groupId).first()
+            groupId to GroupBalanceCalculator.calculate(members, history.first, history.second)
+                .perMember.getValue(members.first().id)
+        }
+
+        // Newest group first, like in the list of groups.
+        val mine = admin.observeMyBalances().first()
+        assertEquals(expected.reversed(), mine.map { it.group.id to it.balance })
+        assertEquals(groups.observeGroups().first().map { it.group }, mine.map { it.group })
+    }
+
+    private suspend fun hasEveryKindOfEntry(): Boolean =
+        groups.observeExpenses(groupId).first().map { it.kind }.toSet() == GroupExpenseKind.entries.toSet() &&
+            groups.observeContributions(groupId).first().any { it.isPayout }
 
     /**
      * What I paid out of pocket is all that my ledger does not know about. That holds as long as I let it write down
@@ -135,6 +166,19 @@ class GroupInvariantTest {
 
     private fun newName() = "Tên ${newNames++}"
 
+    /** Somebody who left and is not even leaves that to the others. Returns null when there is nobody like that. */
+    private suspend fun shareOutSomething(): String? {
+        val before = admin.memberBalances(groupId).filter { !it.member.isActive && it.balance != 0L }
+        val from = before.randomOrNull(random) ?: return null
+        val to = members.filter { it.isActive }.shuffled(random).run { take(random.nextInt(1, size + 1)) }
+        admin.shareOutBalance(groupId, from.member.id, to.map { it.id })
+
+        val after = admin.memberBalances(groupId).associate { it.member.id to it.balance }
+        val what = "share out $from to $to"
+        assertEquals(what, 0L, after[from.member.id])
+        return what
+    }
+
     private suspend fun changeContributions(): String {
         val saved = groups.observeContributions(groupId).first().randomOrNull(random)
         return when {
@@ -164,21 +208,24 @@ class GroupInvariantTest {
     }
 
     private suspend fun changeExpenses(): String {
-        val saved = groups.observeExpenses(groupId).first().randomOrNull(random)?.id
-        val input = newExpense()
+        if (random.nextInt(4) == 0) shareOutSomething()?.let { return it }
+        val saved = groups.observeExpenses(groupId).first().randomOrNull(random)
         return when {
             saved == null || random.nextInt(3) == 0 -> {
+                val input = if (random.nextInt(3) == 0) newIncome() else newExpense()
                 groups.addExpense(input)
                 "add $input"
             }
 
-            random.nextInt(3) > 0 -> {
-                groups.updateExpense(saved, input)
+            // What was handed on can only be deleted.
+            random.nextInt(3) > 0 && saved.kind != GroupExpenseKind.SHARE_OUT -> {
+                val input = if (saved.kind == GroupExpenseKind.INCOME) newIncome() else newExpense()
+                groups.updateExpense(saved.id, input)
                 "change $saved to $input"
             }
 
             else -> {
-                groups.deleteExpense(saved)
+                groups.deleteExpense(saved.id)
                 "delete expense $saved"
             }
         }
@@ -192,13 +239,21 @@ class GroupInvariantTest {
         assertEquals(after, balance.fund, groups.observeGroups().first().single().fund)
         // The same balances whether SQL or Kotlin adds them up.
         assertEquals(after, balance.perMember, admin.memberBalances(groupId).associate { it.member.id to it.balance })
+        val mine = admin.observeMyBalances().first().single()
+        assertEquals(after, balance.perMember[members.first().id], mine.balance)
         val history = GroupHistoryItem.merge(contributions, expenses)
         members.forEach {
             assertEquals(after, balance.perMember[it.id], GroupBalanceCalculator.statement(it.id, history).balance)
         }
         expenses.forEach { expense ->
             assertEquals(after, expense.amount, expense.shares.sumOf { it.amount } + expense.guestTotal)
+            // The screens and the backup file go by the kind for this.
+            val isBelowZero = expense.kind == GroupExpenseKind.INCOME ||
+                (expense.kind == GroupExpenseKind.SHARE_OUT && !expense.coversDebt)
+            assertEquals(after, isBelowZero, expense.amount < 0)
+            assertTrue(after, expense.shares.all { if (isBelowZero) it.amount <= 0 else it.amount >= 0 })
         }
+        kindsSeen += expenses.map { it.kind }
 
         // My personal ledger has exactly what I paid in, and nothing else but money I got back.
         val (back, paidIn) = contributions.filter { it.memberId == members.first().id }.partition { it.isPayout }
@@ -230,6 +285,8 @@ class GroupInvariantTest {
         note = "",
         guestNames = List(random.nextInt(3)) { "Khách $it" }
     )
+
+    private fun newIncome() = newIncome(groupId, amount(), somePeople().map { it.id }, day())
 
     /** At least one member, in member order. */
     private fun somePeople(): List<Member> =

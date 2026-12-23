@@ -2,13 +2,20 @@ package com.nxv.fundmate.core.data
 
 import androidx.room.withTransaction
 import com.nxv.fundmate.core.database.FundMateDatabase
+import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
+import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
+import com.nxv.fundmate.core.domain.SplitCalculator
 import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.GroupEdit
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.MemberBalance
 import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.MyGroupBalance
 import com.nxv.fundmate.core.model.PayoutInfo
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** A group itself: its name, who is in it, and what they have in the fund. Money moves through [GroupRepository]. */
 interface GroupAdminRepository {
@@ -24,6 +31,15 @@ interface GroupAdminRepository {
 
     /** With [editingId], everything is as if that payout had not been recorded yet. */
     suspend fun payoutInfo(groupId: String, memberId: String, editingId: String?): PayoutInfo
+
+    /**
+     * Hands what [memberId], who left, still has in the fund or owes it to [toIds], who take part, in equal parts. They
+     * end at 0 and the fund does not change. Deleting the entry this makes undoes it. Refused when the balance is 0.
+     */
+    suspend fun shareOutBalance(groupId: String, memberId: String, toIds: List<String>)
+
+    /** What I have in, or owe, each group, newest group first. The same as on the group's own screen. */
+    fun observeMyBalances(): Flow<List<MyGroupBalance>>
 
     /**
      * Deletes the group with everyone and every entry in it. What it wrote in my personal ledger stays, as ordinary
@@ -93,6 +109,35 @@ class OfflineFirstGroupAdminRepository @Inject constructor(
         )
     }
 
+    override suspend fun shareOutBalance(groupId: String, memberId: String, toIds: List<String>) {
+        val now = timeProvider.nowMillis()
+        val today = timeProvider.today().toEpochDay()
+        database.withTransaction {
+            val rows = memberDao.balances(groupId)
+            val from = requireNotNull(rows.find { it.member.id == memberId }) { "Member is not in this group" }
+            require(from.member.leftEpochDay != null) { "Only for somebody who left" }
+            require(from.balance != 0L) { "There is nothing to share out" }
+            // In member order, like every split: the first ones take the extra đồng.
+            val takers = rows.map { it.member }.filter { it.leftEpochDay == null && it.id in toIds }
+            require(takers.isNotEmpty() && takers.size == toIds.size) { "Only to people who take part, each once" }
+
+            val id = newId()
+            val amount = -from.balance
+            val title = if (from.balance > 0) TITLE_BALANCE_LEFT else TITLE_DEBT_COVERED
+            val kind = GroupExpenseKind.SHARE_OUT.name
+            database.groupExpenseDao().insertExpense(
+                GroupExpenseEntity(id, groupId, title, amount, memberId, today, note = "", now, now, kind)
+            )
+            val parts = SplitCalculator.signedAmounts(amount, takers.size)
+            database.groupExpenseDao().insertShares(
+                takers.mapIndexed { index, member -> ExpenseShareEntity(id, member.id, index, parts[index]) }
+            )
+        }
+    }
+
+    override fun observeMyBalances(): Flow<List<MyGroupBalance>> =
+        memberDao.observeMine().map { rows -> rows.map { MyGroupBalance(it.group.toModel(), it.balance) } }
+
     override suspend fun deleteGroup(groupId: String) = database.withTransaction {
         // In this order: nothing may still point to what is deleted, and no CASCADE may reach my personal ledger.
         database.transactionDao().unlinkGroup(groupId, timeProvider.nowMillis())
@@ -100,6 +145,12 @@ class OfflineFirstGroupAdminRepository @Inject constructor(
         database.contributionDao().deleteByGroup(groupId)
         memberDao.deleteByGroup(groupId)
         groupDao.deleteGroup(groupId)
+    }
+
+    private companion object {
+        /** Only backup files show these: a screen goes by the kind of the entry. */
+        const val TITLE_BALANCE_LEFT = "Để lại cho nhóm"
+        const val TITLE_DEBT_COVERED = "Nhóm gánh phần nợ"
     }
 }
 

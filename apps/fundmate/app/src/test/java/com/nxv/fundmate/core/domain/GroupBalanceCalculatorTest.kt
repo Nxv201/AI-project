@@ -133,5 +133,18 @@ class GroupBalanceCalculatorTest {
         )
     }
 
+    @Test fun ac152_income_isALineOfItsOwn_notPartOfWhatTheyCarry() {
+        val contributions = members.map { contribution(it.id, 200_000) }
+        val court = expense(300_000, paidBy = null, participants = listOf("me", "an", "binh"))
+        val donation = expense(500_000, paidBy = null, participants = members.map { it.id })
+            .let { it.copy(kind = GroupExpenseKind.INCOME, amount = -it.amount, shares = it.shares.negated()) }
+        val history = GroupHistoryItem.merge(contributions, listOf(court, donation))
+
+        val ofAn = GroupBalanceCalculator.statement("an", history)
+
+        assertEquals(MemberStatement(contributed = 200_000, shares = 100_000, income = 125_000), ofAn)
+        assertEquals(225_000L, ofAn.balance)
+    }
+
     private fun List<ExpenseShare>.negated() = map { it.copy(amount = -it.amount) }
 }

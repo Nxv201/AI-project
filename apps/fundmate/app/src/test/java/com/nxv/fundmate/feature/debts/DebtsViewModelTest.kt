@@ -8,11 +8,16 @@ import com.nxv.fundmate.core.model.NewDebt
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.feature.groups.GroupDetailUiState
+import com.nxv.fundmate.feature.groups.GroupDetailViewModel
 import com.nxv.fundmate.testing.FakeDebtRepository
+import com.nxv.fundmate.testing.FakeGroupAdminRepository
 import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.addContribution
+import com.nxv.fundmate.testing.leave
+import com.nxv.fundmate.testing.newIncome
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -33,11 +38,12 @@ class DebtsViewModelTest {
 
     private val debts = FakeDebtRepository()
     private val groups = FakeGroupRepository()
+    private val admin = FakeGroupAdminRepository(groups)
     private val today = LocalDate.of(2026, 12, 17)
 
     /** With somebody looking at the tab: without that the data is not read. */
     private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): DebtsViewModel {
-        val vm = DebtsViewModel(handle, debts, groups, FakeTimeProvider(today))
+        val vm = DebtsViewModel(handle, debts, admin, FakeTimeProvider(today))
         backgroundScope.launch(mainDispatcherRule.dispatcher) { vm.uiState.collect {} }
         return vm
     }
@@ -121,6 +127,34 @@ class DebtsViewModelTest {
         assertEquals(100_000L, state.totals.iOwe)
     }
 
+    @Test fun ac154_myBalance_isTheOneOnTheScreenOfEachGroup() = runTest {
+        val clubs = listOf("CLB", "Lớp").mapIndexed { i, name ->
+            val people = listOf("Tôi", "An", "Chi").map { NewMember(it, MemberRole.MEMBER, isMe = it == "Tôi") }
+            val groupId = groups.createGroup(NewGroup(name, people))
+            val (me, an, chi) = groups.observeMembers(groupId).first()
+            groups.addContributions(listOf(me, chi).map { NewContribution(groupId, it.id, 200_000, today, "") })
+            if (i == 1) groups.addContribution(NewContribution(groupId, me.id, -30_000, today, ""))
+            groups.addExpense(NewGroupExpense(groupId, "Sân", 90_000, an.id, listOf(me.id, an.id), today, ""))
+            groups.addExpense(newIncome(groupId, 10_000, listOf(me.id, an.id, chi.id), today))
+            groups.leave(chi.id)
+            admin.shareOutBalance(groupId, chi.id, listOf(me.id, an.id))
+            groupId
+        }
+
+        val state = viewModel().uiState.value
+
+        val onTheirScreens = clubs.map { groupId ->
+            val handle = SavedStateHandle(mapOf("groupId" to groupId))
+            val screen = GroupDetailViewModel(handle, groups, admin, FakeTimeProvider(today)).uiState
+                .first { it is GroupDetailUiState.Success } as GroupDetailUiState.Success
+            screen.balanceOf(screen.members.single { it.isMe })
+        }
+        // 200.000 paid in, 45.000 of the court, 3.334 of the income and half of what Chi left; 30.000 came back once.
+        assertEquals(listOf(260_001L, 230_001L), onTheirScreens)
+        assertEquals(onTheirScreens, state.groups.map { it.balance })
+        assertEquals(onTheirScreens.sum(), state.totals.owedToMe)
+    }
+
     @Test fun groupsWhereImEven_areHidden() = runTest {
         groups.createGroup(NewGroup("CLB", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
         assertTrue(viewModel().uiState.value.groups.isEmpty())
@@ -130,7 +164,7 @@ class DebtsViewModelTest {
     @Test
     fun ac104_leavingTheTab_stopsReadingTheGroups() = runTest {
         groups.createGroup(NewGroup("CLB", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
-        val vm = DebtsViewModel(SavedStateHandle(), debts, groups, FakeTimeProvider(today))
+        val vm = DebtsViewModel(SavedStateHandle(), debts, admin, FakeTimeProvider(today))
         val tab = launch(mainDispatcherRule.dispatcher) { vm.uiState.collect {} }
         assertTrue(groups.contributions.subscriptionCount.value > 0)
 

@@ -5,12 +5,14 @@ import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.model.Contribution
 import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 /**
  * Plain-text fund report a treasurer can paste into a chat app (Zalo, Messenger...):
@@ -103,7 +105,12 @@ object FundReportFormatter {
     private fun historyLine(resources: Resources, line: List<GroupHistoryItem>, name: (String) -> String): String =
         when (val item = line.first()) {
             is GroupHistoryItem.ContributionItem -> contributionLine(resources, item.contribution, line.size, name)
-            is GroupHistoryItem.ExpenseItem -> expenseLine(resources, item.expense, name)
+
+            is GroupHistoryItem.ExpenseItem -> when (item.expense.kind) {
+                GroupExpenseKind.EXPENSE -> expenseLine(resources, item.expense, name)
+                GroupExpenseKind.INCOME -> incomeLine(resources, item.expense)
+                GroupExpenseKind.SHARE_OUT -> shareOutLine(resources, item.expense, name)
+            }
         }
 
     /** [people] is how many paid the same as [contribution] on that day, itself included. */
@@ -124,6 +131,29 @@ object FundReportFormatter {
 
             else -> resources.getQuantityString(R.plurals.report_contributions_line, people, date, people, "+$amount")
         }
+    }
+
+    /** The note says where the money came from, when there is one. */
+    private fun incomeLine(resources: Resources, income: GroupExpense): String {
+        val date = income.date.format(shortDate)
+        val title = resources.getString(R.string.group_income)
+        val amount = "+" + VndFormatter.format(-income.amount)
+        return if (income.note.isBlank()) {
+            resources.getString(R.string.report_line, date, title, amount)
+        } else {
+            resources.getString(R.string.report_expense_line, date, title, amount, income.note)
+        }
+    }
+
+    /** No sign: the fund stays what it was. */
+    private fun shareOutLine(resources: Resources, entry: GroupExpense, name: (String) -> String): String {
+        val title = if (entry.coversDebt) R.string.group_debt_covered else R.string.group_balance_left
+        return resources.getString(
+            R.string.report_line,
+            entry.date.format(shortDate),
+            resources.getString(title, name(entry.paidByMemberId.orEmpty())),
+            VndFormatter.format(abs(entry.amount))
+        )
     }
 
     private fun expenseLine(resources: Resources, expense: GroupExpense, name: (String) -> String): String {

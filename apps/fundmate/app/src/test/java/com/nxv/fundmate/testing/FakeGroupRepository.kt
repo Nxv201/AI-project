@@ -142,12 +142,13 @@ class FakeGroupRepository : GroupRepository {
     }
 
     private fun expense(id: String, input: NewGroupExpense, createdAt: Long): GroupExpense {
-        val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)
+        val amount = if (input.kind == GroupExpenseKind.INCOME) -input.amount else input.amount
+        val parts = SplitCalculator.signedAmounts(amount, input.participantIds.size + input.guestNames.size)
         val shares = input.participantIds.mapIndexed { i, memberId -> ExpenseShare(memberId, parts[i]) }
         val guests = input.guestNames.mapIndexed { i, name -> GuestPayment(name, parts[input.participantIds.size + i]) }
         return GroupExpense(
-            id, input.groupId, input.title, input.amount, input.paidByMemberId, input.date, input.note,
-            createdAt, shares, guests
+            id, input.groupId, input.title, amount, input.paidByMemberId, input.date, input.note,
+            createdAt, shares, guests, input.kind
         )
     }
 

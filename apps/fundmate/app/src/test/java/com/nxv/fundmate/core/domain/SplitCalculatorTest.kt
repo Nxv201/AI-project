@@ -34,5 +34,16 @@ class SplitCalculatorTest {
         SplitCalculator.split(10, listOf("a", "a"))
     }
 
+    @Test fun ac148_belowZero_theFirstOnesTakeTheExtraDongToo() {
+        assertEquals(listOf(-34L, -33L, -33L), SplitCalculator.signedAmounts(-100, 3))
+        assertEquals(listOf(-1L, 0L, 0L), SplitCalculator.signedAmounts(-1, 3))
+        assertEquals(listOf(34L, 33L, 33L), SplitCalculator.signedAmounts(100, 3))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun signedAmounts_ofNothing_isRejected() {
+        SplitCalculator.signedAmounts(0, 3)
+    }
+
     @Test fun amounts_byCount() = assertEquals(listOf(34L, 33L, 33L), SplitCalculator.amounts(100, 3))
 }

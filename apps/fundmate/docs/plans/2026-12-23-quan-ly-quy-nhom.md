@@ -213,14 +213,16 @@ File sao lưu phiên bản 1 đến 13 vẫn đọc được: mọi người đa
 
 - AC145: Given mẫu, When ghi thu khác 500.000đ cho cả bốn, ghi chú "Tài trợ", Then quỹ 1.000.000đ; Tôi, An, Bình 225.000đ,
   Chi 325.000đ; sổ cá nhân không đổi; lịch sử thêm đúng một dòng, dòng đó có "Tài trợ · Chia cho 4 người"; không ai được
-  tính là đã đóng. Test: `OfflineFirstGroupRepositoryTest`, `GroupHistoryTest`.
+  tính là đã đóng. Test: `OfflineFirstGroupRepositoryTest`, `GroupHistoryTest`, `AddContributionScreenTest`,
+  `FundReportFormatterTest`.
 - AC146: Given mẫu, When ghi thu khác 300.000đ và bỏ chọn Chi, Then quỹ 800.000đ, cả bốn người 200.000đ. Test:
   `AddContributionViewModelTest`, `OfflineFirstGroupRepositoryTest`.
 - AC147: Given AC145, sau đó Chi nghỉ và Em vào, When sửa thu khác thành 600.000đ, Then form vẫn chọn Tôi, An, Bình, Chi;
   lưu xong Tôi, An, Bình 250.000đ, Chi 350.000đ, Em 0đ, quỹ 1.100.000đ. Test: `AddContributionViewModelTest`,
-  `OfflineFirstGroupRepositoryTest`.
+  `OfflineFirstGroupRepositoryTest`, `AddContributionScreenTest`.
 - AC148: Given mẫu và Chi đã nghỉ, When "Để lại cho nhóm" với mọi người, Then Tôi 166.667đ, An 166.667đ, Bình 166.666đ,
-  Chi 0đ, quỹ 500.000đ, sổ cá nhân không đổi. Test: `OfflineFirstGroupAdminRepositoryTest`.
+  Chi 0đ, quỹ 500.000đ, sổ cá nhân không đổi. Test: `OfflineFirstGroupAdminRepositoryTest`, `SplitCalculatorTest`,
+  `MemberSheetTest`, `GroupDetailViewModelTest`.
 - AC149: Given An đã nghỉ còn nợ 50.000đ, Em mới vào, When "Nhóm gánh phần nợ" và bỏ chọn Em, Then An 0đ, Em 0đ, Tôi và
   Bình bị trừ 16.667đ, Chi bị trừ 16.666đ, quỹ không đổi. Nhóm 35 người thì nút thao tác vẫn thấy khi chưa cuộn. Test:
   `OfflineFirstGroupAdminRepositoryTest`, `MemberSheetTest`.
@@ -228,11 +230,11 @@ File sao lưu phiên bản 1 đến 13 vẫn đọc được: mọi người đa
   nhập sao lưu được. Test: `OfflineFirstGroupAdminRepositoryTest`, `BackupRepositoryTest`.
 - AC151: Given dòng để lại hoặc gánh trong lịch sử, When chạm vào, Then không mở form; dòng ghi "Quỹ không đổi", không dấu
   cộng trừ, không ghi ai "trả"; xoá dòng thì mọi số dư trở lại như trước. Test: `GroupHistoryTest`,
-  `OfflineFirstGroupAdminRepositoryTest`.
+  `OfflineFirstGroupAdminRepositoryTest`, `FundReportFormatterTest`.
 - AC152: Given AC145, When chạm vào An, Then bảng có dòng riêng "Được chia từ thu khác 125.000đ", dòng "Phần chia" vẫn là
-  −100.000đ. Test: `GroupBalanceCalculatorTest`.
+  −100.000đ. Test: `GroupBalanceCalculatorTest`, `MemberSheetTest`.
 - AC153: Given người đang tham gia, hoặc người đã nghỉ có số dư 0, hoặc không chọn ai, When gọi `shareOutBalance`, Then bị
-  từ chối, không dòng nào được ghi. Test: `OfflineFirstGroupAdminRepositoryTest`.
+  từ chối, không dòng nào được ghi. Test: `OfflineFirstGroupAdminRepositoryTest`, `MemberSheetTest`.
 - AC154: Given hai nhóm có đủ loại khoản, When mở tab Nợ, Then số của "tôi" ở mỗi nhóm bằng số ở màn chi tiết. Test:
   `GroupInvariantTest`, `DebtsViewModelTest`.
 
@@ -246,4 +248,4 @@ Cả sáu PR là 1.8.0, mỗi PR tăng `versionCode` một số; gắn thẻ `v1
 - [x] PR 3. Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ; Room 18, sao lưu 14. versionCode 22.
 - [x] PR 4. Bảng thành viên (số dư từ đâu ra), chọn ví khi "tôi" đóng quỹ, lịch sử dựng từng dòng. versionCode 23.
 - [x] PR 5. Trả lại tiền, xoá nhóm. versionCode 24.
-- [ ] PR 6. Thu khác, để lại cho nhóm, nhóm gánh phần nợ, tab Nợ tính bằng SQL. versionCode 25.
+- [x] PR 6. Thu khác, để lại cho nhóm, nhóm gánh phần nợ, tab Nợ tính bằng SQL. versionCode 25.

@@ -58,7 +58,8 @@ class AddContributionScreenTest {
                 onSave = {},
                 onToggleAll = { taps += "all" },
                 onSkipPaid = { taps += "skip" },
-                onPersonalChange = { taps += "$it" }
+                onPersonalChange = { taps += "$it" },
+                onIncomeChange = { taps += "income $it" }
             )
         }
     }
@@ -125,6 +126,51 @@ class AddContributionScreenTest {
 
         composeRule.onNodeWithText("Chi (đã nghỉ)").assertIsDisplayed()
         composeRule.onNodeWithText("An").assertIsDisplayed()
+    }
+
+    @Test fun ac145_income_saysWhatItIs_andAsksWhoItIsFor() {
+        show(
+            AddContributionUiState(
+                isIncome = true,
+                members = members,
+                selectedIds = members.map { it.id }.toSet(),
+                amountText = "500000",
+                date = today,
+                maxDate = today
+            )
+        )
+
+        composeRule.onNodeWithText("Thu khác").assertIsSelected()
+        composeRule.onNodeWithText("Tiền không của riêng ai: tài trợ, tiền phạt, tiền dư cũ.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chia cho ai?").assertIsDisplayed()
+        composeRule.onNodeWithText("Bỏ chọn hết").assertIsDisplayed()
+        composeRule.onNodeWithText("Số tiền (đ)").assertExists()
+        composeRule.onNodeWithText("Chia đều cho 4 người").assertIsDisplayed()
+        listOf("Ai đóng?", "Trừ từ ví nào của bạn?").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        composeRule.onNodeWithText("Tổng", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Lưu").assertIsEnabled()
+
+        composeRule.onNodeWithText("Thành viên đóng").assertIsNotSelected().performClick()
+        assertEquals(listOf("income false"), taps)
+    }
+
+    @Test fun ac147_editingAnIncome_cannotTurnItIntoAnythingElse() {
+        show(
+            AddContributionUiState(
+                isIncome = true,
+                members = members.take(3) + members[3].copy(leftOn = today),
+                selectedIds = members.map { it.id }.toSet(),
+                amountText = "500000",
+                date = today,
+                maxDate = today,
+                isEditing = true
+            )
+        )
+
+        composeRule.onNodeWithText("Sửa khoản").assertIsDisplayed()
+        composeRule.onNodeWithText("Chi (đã nghỉ)").assertIsSelected()
+        composeRule.onNodeWithText("Bỏ chọn hết").assertIsDisplayed()
+        listOf("Thành viên đóng", "Thu khác").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
     }
 
     @Test fun ac129_iPickMyWallet_orNoPersonalEntry() {

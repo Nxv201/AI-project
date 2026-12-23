@@ -5,6 +5,7 @@ import android.content.res.Resources
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
@@ -19,6 +20,7 @@ import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.addContribution
 import com.nxv.fundmate.testing.deleteContribution
 import com.nxv.fundmate.testing.leave
+import com.nxv.fundmate.testing.newIncome
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -346,6 +348,138 @@ class AddContributionViewModelTest {
         vm.onSave()
 
         assertNull(repository.contributions.value.single().personal)
+    }
+
+    @Test fun ac146_income_startsWithEveryone_andGoesOnlyToThePeoplePicked() = runTest {
+        wallets.set(cash, bank)
+        val handle = club()
+        paidIn(handle, setOf("An"), LocalDate.of(2026, 12, 3))
+        val vm = viewModel(handle)
+        vm.toggle("Bình")
+        vm.onIncomeChange(true)
+        vm.onAmountChange("300.000")
+        assertEquals(listOf("Tôi", "An", "Bình", "Chi"), vm.picked())
+        assertTrue(vm.uiState.value.allSelected)
+        assertNull("nobody pays in", vm.notice())
+        assertFalse("my wallets have no part in it", vm.uiState.value.asksForWallet)
+
+        vm.onToggleAll()
+        assertFalse(vm.uiState.value.canSave)
+        vm.onToggleAll()
+        vm.toggle("Chi")
+        vm.onNoteChange("Tài trợ")
+        vm.onSave()
+        vm.onSave()
+
+        assertEquals("nothing was paid in", 1, repository.contributions.value.size)
+        val income = repository.expenses.value.single()
+        assertEquals(GroupExpenseKind.INCOME, income.kind)
+        assertEquals("Thu khác" to "Tài trợ", income.title to income.note)
+        assertEquals(-300_000L, income.amount)
+        assertNull(income.paidByMemberId)
+        val names = repository.members.value.associate { it.id to it.name }
+        assertEquals(
+            listOf("Tôi" to -100_000L, "An" to -100_000L, "Bình" to -100_000L),
+            income.shares.map { names[it.memberId] to it.amount }
+        )
+        assertTrue(vm.uiState.value.saved)
+    }
+
+    @Test fun income_andPayingIn_keepTheirOwnPick_alsoAfterProcessDeath() = runTest {
+        val handle = club()
+        viewModel(handle).apply {
+            toggle("An")
+            onIncomeChange(true)
+            toggle("Tôi")
+        }
+
+        val restored = viewModel(handle)
+
+        assertTrue(restored.uiState.value.isIncome)
+        assertEquals(listOf("An", "Bình", "Chi"), restored.picked())
+        restored.onIncomeChange(false)
+        assertEquals(listOf("An"), restored.picked())
+    }
+
+    @Test fun income_isNotForWhoLeft_evenWhenTheFormWasOpenedForThem() = runTest {
+        val handle = club()
+        val an = repository.members.value.single { it.name == "An" }
+        repository.leave(an.id)
+        handle["forMemberId"] = an.id
+        val vm = viewModel(handle)
+        assertEquals(listOf("An"), vm.picked())
+
+        vm.onIncomeChange(true)
+
+        assertEquals(listOf("Tôi", "Bình", "Chi"), vm.picked())
+        assertTrue(vm.uiState.value.members.none { it.id == an.id })
+    }
+
+    /** AC147: an income of 500.000 for all four, before Chi left and Em came. Returns its form and its id. */
+    private suspend fun editingIncome(): Pair<SavedStateHandle, String> {
+        val handle = club()
+        val groupId = checkNotNull(handle.get<String>("groupId"))
+        val everyone = repository.observeMembers(groupId).first()
+        val day = LocalDate.of(2026, 12, 3)
+        val id = repository.addExpense(newIncome(groupId, 500_000, everyone.map { it.id }, day, "Tài trợ"))
+        repository.leave(everyone.last().id)
+        repository.members.value += everyone[1].copy(id = "em", name = "Em", position = 4)
+        handle["incomeId"] = id
+        return handle to id
+    }
+
+    @Test fun ac147_editingAnIncome_keepsWhoHadAPart_andOnlyOffersWhoIsNew() = runTest {
+        val (handle, id) = editingIncome()
+        val before = repository.expenses.value.single()
+        val vm = viewModel(handle)
+        with(vm.uiState.value) {
+            assertTrue(isIncome && isEditing && canSave)
+            assertEquals("500000" to "Tài trợ", amountText to note)
+            assertEquals(LocalDate.of(2026, 12, 3), date)
+            assertEquals(listOf("Tôi", "An", "Bình", "Chi", "Em"), members.map { it.name })
+        }
+        assertEquals(listOf("Tôi", "An", "Bình", "Chi"), vm.picked())
+
+        vm.onIncomeChange(false)
+        assertTrue("what is saved stays an income", vm.uiState.value.isIncome)
+        vm.onAmountChange("600.000")
+        vm.onSave()
+
+        val saved = repository.expenses.value.single()
+        assertEquals(before.copy(amount = -600_000, shares = saved.shares), saved)
+        assertEquals(id, saved.id)
+        assertEquals(before.shares.map { it.memberId to -150_000L }, saved.shares.map { it.memberId to it.amount })
+        assertTrue(repository.contributions.value.isEmpty())
+    }
+
+    @Test fun ac147_whoLeft_canBePickedAgain_afterProcessDeath_andAGoneIncomeClosesTheForm() = runTest {
+        val (handle, id) = editingIncome()
+        viewModel(handle).toggle("Chi")
+
+        val restored = viewModel(handle)
+        assertEquals(listOf("Tôi", "An", "Bình"), restored.picked())
+        restored.toggle("Chi")
+        assertEquals(listOf("Tôi", "An", "Bình", "Chi"), restored.picked())
+
+        repository.deleteExpense(id)
+        assertTrue(viewModel(handle).uiState.value.saved)
+    }
+
+    @Test fun editingAnIncome_saveBeforeItIsLoaded_changesNothing() = runTest {
+        val (handle, _) = editingIncome()
+        val before = repository.expenses.value
+        val loading = CompletableDeferred<Unit>()
+        repository.beforeRead = { loading.await() }
+        val vm = viewModel(handle)
+
+        vm.onAmountChange("1000")
+        assertFalse(vm.uiState.value.canSave)
+        vm.onSave()
+        assertEquals(before, repository.expenses.value)
+
+        loading.complete(Unit)
+        assertEquals("500000", vm.uiState.value.amountText)
+        assertTrue(vm.uiState.value.canSave)
     }
 
     @Test fun editing_choosingNoPersonalEntry_warnsThatItGoes_andSomeoneElsesStartsWithTheDefault() = runTest {

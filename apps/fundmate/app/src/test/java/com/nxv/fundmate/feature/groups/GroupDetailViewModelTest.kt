@@ -1,6 +1,7 @@
 package com.nxv.fundmate.feature.groups
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.MemberRole
@@ -13,8 +14,10 @@ import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.addContribution
+import com.nxv.fundmate.testing.leave
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -102,6 +105,53 @@ class GroupDetailViewModelTest {
             assertEquals(500_000L, after.balance.fund)
             assertEquals(before.history - together.toSet(), after.history)
         }
+    }
+
+    /** Chi, who paid in 200.000, left. */
+    private suspend fun clubChiLeft(): Pair<String, List<String>> {
+        val groupId = club()
+        val ids = repository.observeMembers(groupId).first().map { it.id }
+        repository.addContribution(NewContribution(groupId, ids.last(), 200_000, day, ""))
+        repository.leave(ids.last())
+        return groupId to ids
+    }
+
+    @Test fun ac148_sharingOutABalance_happensOnce_howeverOftenItIsTapped() = runTest {
+        val (groupId, ids) = clubChiLeft()
+        val vm = viewModel(groupId)
+        val sharing = CompletableDeferred<Unit>()
+        admin.beforeShareOut = { sharing.await() }
+
+        vm.uiState.test {
+            assertEquals(200_000L, (awaitItem() as GroupDetailUiState.Success).balance.perMember[ids.last()])
+            repeat(2) { vm.onShareOut(ids.last(), ids.take(3)) }
+            sharing.complete(Unit)
+
+            val after = awaitItem() as GroupDetailUiState.Success
+            assertEquals(listOf(66_667L, 66_667L, 66_666L, 0L), ids.map { after.balance.perMember[it] })
+            assertEquals(200_000L, after.balance.fund)
+            assertEquals(2, after.history.size)
+            expectNoEvents()
+
+            // Deleted, it can be done again.
+            vm.onDelete(after.history.filterIsInstance<GroupHistoryItem.ExpenseItem>())
+            assertEquals(200_000L, (awaitItem() as GroupDetailUiState.Success).balance.perMember[ids.last()])
+            vm.onShareOut(ids.last(), ids.take(1))
+            assertEquals(200_000L, (awaitItem() as GroupDetailUiState.Success).balance.perMember[ids.first()])
+        }
+    }
+
+    @Test fun ac148_leavingTheScreen_doesNotCallTheSharingOff() = runTest {
+        val (groupId, ids) = clubChiLeft()
+        val vm = viewModel(groupId)
+        val sharing = CompletableDeferred<Unit>()
+        admin.beforeShareOut = { sharing.await() }
+        vm.onShareOut(ids.last(), ids.take(3))
+
+        vm.viewModelScope.cancel()
+        sharing.complete(Unit)
+
+        assertEquals(1, repository.expenses.value.size)
     }
 
     @Test fun ac144_deletingTheGroup_endsTheScreen_withoutSayingItCannotBeFound() = runTest {

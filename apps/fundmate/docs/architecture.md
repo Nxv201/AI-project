@@ -49,11 +49,11 @@ com.nxv.fundmate/
   core/banking/       AndroidBankLauncher (gọi app ngân hàng bằng intent), di/BankingModule
   core/qr/            QrFrameAnalyzer (khung hình camera, dùng zxing-cpp), QrImageReader (ảnh đã chọn, dùng ZXing); QrDecoder không import android.*
   core/database/      entity/, dao/, FundMateDatabase, Converters, di/DatabaseModule
-  core/data/          LedgerRepository, GroupRepository (tiền của nhóm), GroupAdminRepository (tên nhóm, thành viên, xoá nhóm) (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
+  core/data/          LedgerRepository, GroupRepository (tiền của nhóm), GroupAdminRepository (tên nhóm, thành viên và số dư của họ, xoá nhóm) (interface) + OfflineFirst*Repository, di/DataModule, TimeProvider
   core/designsystem/  FundMateTheme, MoneyText, AmountField, ActionItem (một việc trong bảng trượt), groupedRowShape, định dạng VND
   feature/ledger/     LedgerScreen + LedgerViewModel, AddTransactionScreen + ViewModel
   feature/scan/       ScanScreen + ScanViewModel, ScanCamera (CameraX), CameraPermission
-  feature/groups/     GroupList, GroupDetail, GroupForm (tạo và sửa nhóm), AddContribution, AddExpense, Payout (trả lại tiền) (Screen + ViewModel), MemberPicker (chọn nhiều người), PersonalWalletPicker và MyWallets (chọn ví của "tôi"), GroupMembersCard, MemberSheet (bảng của một thành viên), GroupHistory, GroupDetailMenu (sửa, xoá nhóm), DeleteEntryDialog, GroupDetailActions
+  feature/groups/     GroupList, GroupDetail, GroupForm (tạo và sửa nhóm), AddContribution (đóng quỹ và thu khác), AddExpense, Payout (trả lại tiền) (Screen + ViewModel), MemberPicker (chọn nhiều người), PersonalWalletPicker và MyWallets (chọn ví của "tôi"), GroupMembersCard, MemberSheet (bảng của một thành viên), GroupHistory, GroupDetailMenu (sửa, xoá nhóm), DeleteEntryDialog, GroupDetailActions
 ```
 
 Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model`, `core.domain` và `core.payment` không import `android.*`, Room hay Hilt.
@@ -80,7 +80,7 @@ graph TD
 
 - **UI (Compose)**: Screen stateless nhận `UiState` + lambda; một composable `XxxRoute` lấy ViewModel qua `hiltViewModel()` và `collectAsStateWithLifecycle()`. Không có logic tiền ở UI.
 - **ViewModel**: gộp các Flow từ repository bằng `combine` thành `UiState` (`stateIn(viewModelScope, WhileSubscribed(5_000), Loading)`). Dữ liệu form nháp lưu trong `SavedStateHandle` để sống sót khi process bị kill; tham số route đọc qua `savedStateHandle.toRoute<T>()`.
-- **Domain (`core.domain`)**: hàm thuần, không I/O. `SplitCalculator.split(amount, participantIds)` áp dụng quy tắc phần dư (người đầu danh sách gánh thêm 1 đồng). `GroupBalanceCalculator.calculate(contributions, expenses, shares)` trả về `GroupBalance(fund, perMember)`. Chưa tạo lớp use case: chỉ thêm khi cùng một logic lặp ở hai ViewModel.
+- **Domain (`core.domain`)**: hàm thuần, không I/O. `SplitCalculator.split(amount, participantIds)` áp dụng quy tắc phần dư (người đầu danh sách gánh thêm 1 đồng); số âm thì `signedAmounts` chia trị tuyệt đối rồi đổi dấu. `GroupBalanceCalculator.calculate(contributions, expenses, shares)` trả về `GroupBalance(fund, perMember)`. Chưa tạo lớp use case: chỉ thêm khi cùng một logic lặp ở hai ViewModel.
 - **Data (`core.data`)**: repository là nguồn sự thật duy nhất; expose `Flow<List<Model>>` và hàm `suspend` để ghi. Ánh xạ Entity sang Model ở đây. Mọi thao tác ghi nhiều bảng dùng `database.withTransaction { }`. Việc ghép nặng (khoản chi với phần chia của cả nhóm) chạy ở `Dispatchers.Default` bằng `flowOn`, đặt trong repository để test ViewModel vẫn chạy tức thì.
 - **Database (`core.database`)**: Room entity, DAO (đọc trả `Flow`, ghi `suspend`), schema xuất ra `app/schemas/` và được commit.
 
@@ -101,7 +101,7 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 
 **Liên kết sổ cá nhân**: `GroupRepository.addContributions()` trong cùng một `withTransaction`: chèn mọi `ContributionEntity` của lần lưu; với member có `isMe = true` thì có thêm `TransactionEntity(EXPENSE, GROUP_FUND, note = "Đóng quỹ <tên nhóm>", sourceContributionId = contribution.id)`. Xoá contribution thì khoản chi cá nhân bị xoá theo (CASCADE). Ở sổ cá nhân, khoản có `sourceContributionId` chỉ được sửa và xoá từ phía nhóm. `syncPersonalEntry` (`core/data/GroupPersonalEntry.kt`) là chỗ duy nhất ghi khoản liên kết, luôn chạy trong transaction ghi khoản đóng: đã có thì sửa tại chỗ (giữ mã, giờ tạo, ghi chú), chưa có thì tạo, khoản không còn của "tôi" thì xoá. `NewContribution.personal` (`PersonalEntry`) nói ghi vào đâu: `Default` là ví đang ghi, chưa có thì ví mặc định; `InWallet` là một ví cụ thể, ví đã lưu trữ chỉ nhận khi khoản đang ở đó; `None` là không ghi. `Contribution.personal` cho màn hình biết khoản đó có khoản liên kết hay không. `WalletDao.lastUsedActiveId` bỏ qua khoản liên kết, nên đóng quỹ không làm đổi ví mặc định.
 
-**Sửa khoản của nhóm**: hai form dùng chung cho ghi mới và sửa. Route có thêm `contributionId` hoặc `expenseId`; ViewModel nạp khoản đó vào bản nháp đúng một lần (khoá `loaded` trong `SavedStateHandle`), còn bản đang lưu thì đọc lại mỗi khi mở để biết khoản đã bị xoá. `updateContribution` và `updateExpense` dùng `@Update`, không `REPLACE`, vì `REPLACE` xoá dòng cũ và kéo theo khoản cá nhân hoặc phần chia. Sửa khoản chi thì xoá hết phần chia và khách rồi chia lại.
+**Sửa khoản của nhóm**: hai form dùng chung cho ghi mới và sửa. Route có thêm `contributionId`, `incomeId` (thu khác) hoặc `expenseId`; ViewModel nạp khoản đó vào bản nháp đúng một lần (khoá `loaded` trong `SavedStateHandle`), còn bản đang lưu thì đọc lại mỗi khi mở để biết khoản đã bị xoá. `updateContribution` và `updateExpense` dùng `@Update`, không `REPLACE`, vì `REPLACE` xoá dòng cũ và kéo theo khoản cá nhân hoặc phần chia. Sửa khoản chi thì xoá hết phần chia và khách rồi chia lại.
 
 **Ghi cùng lần**: một lần gọi `addContributions()` chỉ lấy giờ một lần, nên mọi khoản của nó có cùng `createdAt`. Hộp hỏi xoá dựa vào đó để tìm các khoản ghi cùng lần (`savedTogether`), không cần thêm cột hay bảng.
 
@@ -113,13 +113,21 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 
 **Xoá nhóm**: `deleteGroup()` gỡ `sourceContributionId` của các khoản cá nhân trước, rồi xoá khoản chi, khoản đóng, thành viên, nhóm. Không xoá thẳng `fund_groups`, vì CASCADE sẽ kéo theo khoản cá nhân. Trong lúc xoá, `GroupDetailViewModel` phát `Loading` rồi `Deleted` thay cho dữ liệu, để màn hình không kịp hiện "Không tìm thấy nhóm này". Khoản đã gỡ liên kết không còn phân biệt được với khoản ghi tay nên `lastUsedActiveId` lại tính nó; chấp nhận, vì chỉ đổi ví chọn sẵn cho tới lần ghi tay tiếp theo, còn muốn tránh thì phải thêm cột.
 
-**Số âm và `kind`**: có từ Room 18 và sao lưu 14; màn hình ghi ra các `kind` khác `EXPENSE` làm ở phần 6 của bản 1.8.0. Cách lưu được chọn sao cho công thức quỹ và số dư không phải sửa dòng nào. Màn hình không tự so dấu mà dùng `Contribution.isPayout` và `GroupExpense.kind`. File sao lưu được kiểm dấu theo từng `kind` trước khi ghi (`checkGroupEntries`).
+**Thu khác**: `addExpense()` và `updateExpense()` với `NewGroupExpense.kind = INCOME`. Số tiền đưa vào luôn dương, repository tự đổi dấu khi lưu; không có người trả, không có khách. Sửa thì không đổi `kind`. Màn hình dùng chung form với đóng quỹ (`AddContributionViewModel`); mỗi loại giữ danh sách người được chọn riêng trong bản nháp, của thu khác để null là "mọi người".
+
+**Để lại cho nhóm, nhóm gánh phần nợ**: `GroupAdminRepository.shareOutBalance()` là chỗ duy nhất tạo `kind = SHARE_OUT`. Người đã nghỉ là "người trả" của số −số dư, nên họ về 0 mà quỹ không đổi; số dư đọc bên trong transaction. Chỉ xoá được, không sửa được, vì số tiền là số dư lúc đó. ViewModel chạy nó trong `NonCancellable`, vì bảng thành viên đóng ngay khi bấm.
+
+**Tab Nợ**: số dư của "tôi" ở mọi nhóm lấy bằng một câu SQL (`MemberDao.observeMine`, qua `GroupAdminRepository.observeMyBalances()`), chỉ đọc các dòng của "tôi" qua chỉ mục có sẵn, không nạp lịch sử của nhóm nào.
+
+**Số âm và `kind`**: có từ Room 18 và sao lưu 14. Cách lưu được chọn sao cho công thức quỹ và số dư không phải sửa dòng nào. Màn hình không tự so dấu mà dùng `Contribution.isPayout` và `GroupExpense.kind`. File sao lưu được kiểm dấu theo từng `kind` trước khi ghi (`checkGroupEntries`). `title` của hai `kind` này chỉ để file sao lưu đọc được, màn hình chọn chữ theo `kind`.
+
+**Nếu sau này chi quỹ bằng QR**: khoản đang chờ chuyển tiền không được tính vào quỹ, nên phải lọc ở bốn chỗ: SQL của quỹ (`GroupDao.observeGroupsWithFund`), SQL của số dư (`MEMBER_BALANCE_SQL`), `GroupBalanceCalculator` và báo cáo. Khoản "ứng cho quỹ" đã ghi vào ví cá nhân thì không được tính là phần ứng chưa hoàn (`MemberDao.advanceMoves`).
 
 ## 5. Luồng dữ liệu: "ghi một khoản chi nhóm"
 
 1. `AddExpenseScreen` (route `AddExpenseRoute(groupId)`) gửi sự kiện: số tiền, tiêu đề, người trả (quỹ hoặc member), danh sách người tham gia (theo `position`).
 2. `AddExpenseViewModel` validate (amount > 0, ít nhất 1 người tham gia), cập nhật `UiState(isSaving = true)`, gọi `groupRepository.addExpense(input)`.
-3. `OfflineFirstGroupRepository.addExpense`: gọi `SplitCalculator.split(amount, participantIds)` để có phần chia từng người, rồi trong `withTransaction` chèn `GroupExpenseEntity` và các `ExpenseShareEntity`.
+3. `OfflineFirstGroupRepository.addExpense`: gọi `SplitCalculator.signedAmounts` (chia đều, giữ dấu của số tiền: thu khác lưu số âm) để có phần chia từng người, rồi trong `withTransaction` chèn `GroupExpenseEntity` và các `ExpenseShareEntity`.
 4. Room phát lại các Flow liên quan; `GroupDetailViewModel` đang `combine(contributions, expenses, shares, members)` gọi `GroupBalanceCalculator` và phát `UiState` mới (quỹ còn lại, số dư từng người, lịch sử).
 5. `AddExpenseViewModel` phát sự kiện "đã lưu" qua state (`savedExpenseId != null`), UI gọi `navController.popBackStack()`.
 
@@ -133,7 +141,7 @@ Ví dụ trong spec (quỹ 800.000đ, chi 300.000đ cho 3 người) là test đ�
 | Repository là interface + `OfflineFirst*` impl | Thêm một lớp; đổi lại có thể thêm remote source/WorkManager sau và dùng fake trong test ViewModel | ViewModel gọi DAO thẳng: nhanh hơn nhưng khoá chặt vào Room |
 | Id UUID String | Index lớn hơn, khó đọc khi debug | `Long` autoGenerate: đơn giản nhưng phải migrate toàn bộ khoá khi có đồng bộ |
 | Lưu `shareAmount` khi ghi | Có dữ liệu suy ra; nhưng lịch sử không đổi nếu quy tắc chia thay đổi, và "chia không đều" sau này không cần đổi schema | Tính phần chia lúc đọc: không dư thừa nhưng phụ thuộc thứ tự và quy tắc hiện tại |
-| Tính số dư bằng Kotlin thuần trong bộ nhớ | Dữ liệu nhóm nhỏ nên đủ nhanh, test JVM dễ | Tổng hợp bằng SQL: nhanh với dữ liệu lớn nhưng logic khó test và khó đọc |
+| Tính số dư bằng Kotlin thuần ở màn chi tiết nhóm, bằng SQL ở nơi chỉ cần con số (`MEMBER_BALANCE_SQL`: tab Nợ, form Sửa nhóm, trả lại tiền, để lại hoặc gánh nợ) | Màn chi tiết đã nạp cả lịch sử để hiện nên cộng luôn tại chỗ, test JVM dễ. Nơi khác mà nạp cả lịch sử chỉ để lấy một số thì tốn pin và CPU. Đổi lại một luật có hai bản; `GroupInvariantTest` so hai bản sau hàng trăm thao tác ngẫu nhiên | Chỉ Kotlin: tab Nợ phải đọc mọi khoản của mọi nhóm. Chỉ SQL: bảng "số dư từ đâu ra" khó viết và khó test |
 | Entity tách khỏi Model | Phải viết mapper | Dùng Entity làm Model: ít code nhưng Room lọt vào domain và UI |
 | Danh mục là enum cố định | Không cho người dùng tự tạo danh mục | Bảng `category`: linh hoạt nhưng ngoài phạm vi MVP |
 | Chưa có soft delete (`deletedAt`) | Khi làm đồng bộ cần thêm cột và migration | Thêm ngay: mọi query phải lọc thêm, phức tạp không cần thiết lúc này |
@@ -164,4 +172,4 @@ Các lát cắt sau: 2 = Group/Member (DB v2 + migration), 3 = Contribution/Expe
 
 ## 9. Câu hỏi mở
 
-- Khi "tôi" ứng tiền trả hộ nhóm (`paidByMemberId` = tôi), có ghi khoản chi cá nhân không? Spec hiện chỉ yêu cầu cho đóng góp.
+Không còn câu nào. Câu cũ "khi 'tôi' ứng tiền trả hộ nhóm có ghi khoản chi cá nhân không" đã chốt là không ghi; khi được trả lại phần đó cũng không ghi thu, xem "Trả lại tiền" ở mục 4.

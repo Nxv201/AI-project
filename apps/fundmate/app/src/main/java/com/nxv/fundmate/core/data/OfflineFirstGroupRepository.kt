@@ -162,12 +162,13 @@ class OfflineFirstGroupRepository @Inject constructor(
                     id = id,
                     groupId = expense.groupId,
                     title = expense.title,
-                    amount = expense.amount,
+                    amount = expense.signedAmount,
                     paidByMemberId = expense.paidByMemberId,
                     epochDay = expense.date.toEpochDay(),
                     note = expense.note,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    kind = expense.kind.name
                 )
             )
             expenseDao.insertParts(id, expense)
@@ -181,11 +182,12 @@ class OfflineFirstGroupRepository @Inject constructor(
         database.withTransaction {
             val existing = requireNotNull(expenseDao.getById(id)) { "Unknown expense" }
             require(existing.groupId == expense.groupId) { "Expense is in another group" }
+            require(existing.kind == expense.kind.name) { "Money spent and money that came in are not swapped" }
             expense.requireMembers(groupDao.getMembers(expense.groupId))
             expenseDao.update(
                 existing.copy(
                     title = expense.title,
-                    amount = expense.amount,
+                    amount = expense.signedAmount,
                     paidByMemberId = expense.paidByMemberId,
                     epochDay = expense.date.toEpochDay(),
                     note = expense.note,
@@ -212,12 +214,25 @@ class OfflineFirstGroupRepository @Inject constructor(
 private fun NewGroupExpense.checked(): NewGroupExpense {
     val checked = copy(title = title.trim(), note = note.trim(), guestNames = guestNames.map { it.trim() })
     require(checked.title.isNotEmpty()) { "Title is empty" }
+    require(amount > 0) { "Amount must be positive" }
     require(checked.guestNames.none { it.isEmpty() }) { "Guest name is empty" }
     require(checked.guestNames.map { it.lowercase() }.toSet().size == guestNames.size) { "Duplicate guest names" }
     require(guestNames.size <= NewGroupExpense.MAX_GUESTS) { "Too many guests" }
     require(participantIds.toSet().size == participantIds.size) { "Duplicate participants" }
+    when (kind) {
+        GroupExpenseKind.EXPENSE -> Unit
+
+        GroupExpenseKind.INCOME ->
+            require(paidByMemberId == null && guestNames.isEmpty()) { "Money that is nobody's has no payer, no guests" }
+
+        GroupExpenseKind.SHARE_OUT ->
+            throw IllegalArgumentException("Only GroupAdminRepository.shareOutBalance makes these")
+    }
     return checked
 }
+
+/** As it is saved: money that comes in is an expense below 0, so the fund and the balances just add up. */
+private val NewGroupExpense.signedAmount: Long get() = if (kind == GroupExpenseKind.INCOME) -amount else amount
 
 private fun NewGroupExpense.requireMembers(members: List<MemberEntity>) {
     val memberIds = members.map { it.id }.toSet()
@@ -228,7 +243,7 @@ private fun NewGroupExpense.requireMembers(members: List<MemberEntity>) {
 /** Splits the expense [id] equally and saves what each participant carries and what each guest pays. */
 private suspend fun GroupExpenseDao.insertParts(id: String, input: NewGroupExpense) {
     // Members first (in the order given), then guests: the extra đồng goes to members first.
-    val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)
+    val parts = SplitCalculator.signedAmounts(input.signedAmount, input.participantIds.size + input.guestNames.size)
     insertShares(
         input.participantIds.mapIndexed { index, memberId -> ExpenseShareEntity(id, memberId, index, parts[index]) }
     )
@@ -241,7 +256,7 @@ private suspend fun GroupExpenseDao.insertParts(id: String, input: NewGroupExpen
 
 internal fun newId() = UUID.randomUUID().toString()
 
-private fun GroupEntity.toModel() = Group(id, name, createdAt)
+internal fun GroupEntity.toModel() = Group(id, name, createdAt)
 
 internal fun MemberEntity.toModel() =
     Member(id, groupId, name, MemberRole.valueOf(role), isMe, position, leftEpochDay?.let(LocalDate::ofEpochDay))
