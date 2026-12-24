@@ -117,27 +117,27 @@ File sao lưu phiên bản 1 đến 13 vẫn đọc được: mọi người đa
 
 - AC113: Given mẫu, When thêm Dũng, Then Dũng 0đ, đứng cuối; quỹ và số dư người khác không đổi; khoản chi mới chọn sẵn
   Dũng; khoản cũ không có Dũng. Sửa khoản cũ và chọn thêm Dũng thì chia lại cho bốn người. Test:
-  `OfflineFirstGroupAdminRepositoryTest`, `AddExpenseViewModelTest`.
+  `OfflineFirstGroupAdminRepositoryTest`, `AddExpenseViewModelTest`, `GroupFormViewModelTest`, `GroupFormScreenTest`.
 - AC114: Given An đã có khoản, When đổi thành "An Lê" và đổi tên nhóm, Then lịch sử, form, báo cáo, danh sách hiện tên
   mới; số dư không đổi; ghi chú khoản cá nhân cũ giữ nguyên. Test: `OfflineFirstGroupAdminRepositoryTest`.
 - AC115: Given Chi dư 200.000đ, When bấm × ở dòng Chi, Then form ghi "Chi · sẽ nghỉ khi lưu, đang dư 200.000đ"; lưu xong
   thì quỹ và mọi số dư không đổi, Chi có ngày nghỉ. Tương tự với người nợ và người bằng 0. Test: `GroupFormViewModelTest`,
-  `OfflineFirstGroupAdminRepositoryTest`.
+  `GroupFormScreenTest`, `OfflineFirstGroupAdminRepositoryTest`.
 - AC116: Given Dũng chưa có khoản nào, When bỏ Dũng và lưu, Then Dũng bị xoá hẳn, đặt lại tên Dũng cho người khác được.
   Test: `OfflineFirstGroupAdminRepositoryTest`.
 - AC117: Given Chi đã nghỉ, When cho tham gia lại và lưu, Then cùng mã, cùng vị trí, cùng số dư, có lại trong form mới.
   Test: `OfflineFirstGroupAdminRepositoryTest`.
 - AC118: Given An đang tham gia, Hà đã nghỉ, When thêm " an " hoặc "hà", Then báo đúng câu của từng trường hợp và không
   lưu được; When bấm "Cho tham gia lại" ở dòng Hà, Then ô "hà" vừa gõ được thay bằng đúng Hà cũ. Test:
-  `GroupFormViewModelTest`.
+  `GroupFormViewModelTest`, `GroupFormScreenTest`, `OfflineFirstGroupAdminRepositoryTest`.
 - AC119: Given Bình là thủ quỹ, When bỏ Bình, Then có câu "Thủ quỹ sẽ là Tôi."; lưu xong nhóm có đúng một thủ quỹ là
   "tôi". Dòng "tôi" không có nút ×; `updateGroup` thiếu "tôi" thì bị từ chối. Test: `GroupFormViewModelTest`,
-  `OfflineFirstGroupAdminRepositoryTest`.
+  `GroupFormScreenTest`, `OfflineFirstGroupAdminRepositoryTest`.
 - AC120: Given Chi đã nghỉ còn dư và Dũng đã nghỉ bằng 0, cả hai có trong khoản cũ, Dũng là người **ứng tiền** của một
   khoản, Then form ghi mới không có hai người; mở khoản cũ rồi lưu không đổi gì thì mọi số dư giữ nguyên, Chi và Dũng có
   trong form kèm "(đã nghỉ)", kể cả ở hàng "Ai trả?", bỏ chọn rồi vẫn còn để chọn lại; thẻ thành viên và báo cáo có Chi,
   không có Dũng; tên Dũng trong lịch sử vẫn đúng, không thành "?". Test: `AddExpenseViewModelTest`,
-  `GroupDetailScreenTest`, `FundReportFormatterTest`.
+  `AddExpenseScreenTest`, `AddContributionScreenTest`, `GroupDetailScreenTest`, `FundReportFormatterTest`.
 - AC121: Given database v17 có nhóm, thành viên, khoản chi, When nâng lên v18, Then mọi người đang tham gia, mọi khoản là
   `EXPENSE`, số liệu còn nguyên. Test: `MigrationTest`.
 - AC122: Given file sao lưu 13, When nhập, Then đọc được với các giá trị mặc định. Given dữ liệu có người nghỉ, khoản đóng
@@ -241,7 +241,7 @@ Cả sáu PR là 1.8.0, mỗi PR tăng `versionCode` một số; gắn thẻ `v1
 - [x] PR 1. Ghi nhiều người đóng một lần, nhắc ghi trùng trong tháng, xoá cả lần ghi, báo cáo gộp dòng đóng quỹ; tab Nợ thôi đọc
   dữ liệu nhóm khi rời tab. versionCode 20.
 - [x] PR 2. Sửa khoản đóng và khoản chi đã ghi. versionCode 21.
-- [ ] PR 3. Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ; Room 18, sao lưu 14. versionCode 22.
+- [x] PR 3. Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ; Room 18, sao lưu 14. versionCode 22.
 - [ ] PR 4. Bảng thành viên (số dư từ đâu ra), chọn ví khi "tôi" đóng quỹ, lịch sử dựng từng dòng. versionCode 23.
 - [ ] PR 5. Trả lại tiền, xoá nhóm. versionCode 24.
 - [ ] PR 6. Thu khác, để lại cho nhóm, nhóm gánh phần nợ, tab Nợ tính bằng SQL. versionCode 25.

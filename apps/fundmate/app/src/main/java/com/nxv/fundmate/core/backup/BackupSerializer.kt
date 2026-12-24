@@ -21,6 +21,7 @@ import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
@@ -63,13 +64,15 @@ class InvalidBackupException(message: String, cause: Throwable? = null) : Except
  * (left out for limits on every wallet). Version 10 adds `rollover` to budgets (false when missing).
  * Version 11 adds `period` to budgets (WEEK, MONTH, QUARTER or YEAR; MONTH when missing). Version 12 adds an optional
  * `icon` to categories (left out when the user picked none); a missing or unknown icon reads as none. Version 13 adds
- * an optional `payeeKey` to entries (left out when they weren't made from a QR code).
- * [decode] checks the whole file (shape, enum values, category references) before anything is written.
+ * an optional `payeeKey` to entries (left out when they weren't made from a QR code). Version 14 adds an optional
+ * `leftEpochDay` to members (left out while they take part) and `kind` to group expenses (EXPENSE, INCOME or SHARE_OUT;
+ * EXPENSE when missing), and allows the signed amounts those kinds and payouts need; older files hold none below 0.
+ * [decode] checks the whole file (shape, enum values, references, signs) before anything is written.
  */
 @Suppress("TooManyFunctions") // One encoder and one decoder per table.
 object BackupSerializer {
     const val APP = "FundMate"
-    const val FORMAT_VERSION = 13
+    const val FORMAT_VERSION = 14
     private const val FIRST_VERSION = 1
     private const val BUDGETS_VERSION = 2
     private const val DEBTS_VERSION = 3
@@ -77,6 +80,7 @@ object BackupSerializer {
     private const val WALLETS_VERSION = 5
     private const val TRANSFERS_VERSION = 6
     private const val BUDGET_MONTHS_VERSION = 8
+    private const val SIGNED_AMOUNTS_VERSION = 14
     private const val INDENT = 2
 
     fun encode(data: BackupData, exportedAt: Long): String = JSONObject()
@@ -111,9 +115,9 @@ object BackupSerializer {
                 transactions = root.list("transactions") { it.toTransaction(version) },
                 groups = root.list("groups") { it.toGroup() },
                 members = root.list("members") { it.toMember() },
-                contributions = root.list("contributions") { it.toContribution() },
-                groupExpenses = root.list("groupExpenses") { it.toGroupExpense() },
-                expenseShares = root.list("expenseShares") { it.toExpenseShare() },
+                contributions = root.list("contributions") { it.toContribution(version) },
+                groupExpenses = root.list("groupExpenses") { it.toGroupExpense(version) },
+                expenseShares = root.list("expenseShares") { it.toExpenseShare(version) },
                 guestPayments = root.list("guestPayments") { it.toGuestPayment() },
                 budgets = root.listSince(version, BUDGETS_VERSION, "budgets") { it.toBudget(version) },
                 debts = root.listSince(version, DEBTS_VERSION, "debts") { it.toDebt() },
@@ -134,7 +138,30 @@ object BackupSerializer {
         }
         checkCategories(data)
         checkWallets(data)
+        checkGroupEntries(data)
         return data
+    }
+
+    /**
+     * I never leave a group. Each [GroupExpenseKind] stands for one sign and one kind of payer; its shares are 0 or on
+     * the same side.
+     */
+    private fun checkGroupEntries(data: BackupData) {
+        if (data.members.any { it.isMe && it.leftEpochDay != null }) invalid("I cannot have left a group")
+        data.groupExpenses.forEach {
+            val valid = when (GroupExpenseKind.valueOf(it.kind)) {
+                GroupExpenseKind.EXPENSE -> it.amount >= 0
+                GroupExpenseKind.INCOME -> it.amount < 0 && it.paidByMemberId == null
+                GroupExpenseKind.SHARE_OUT -> it.amount != 0L && it.paidByMemberId != null
+            }
+            if (!valid) invalid("Group expense ${it.id} is not a valid ${it.kind}")
+        }
+        val expenses = data.groupExpenses.associateBy { it.id }
+        data.expenseShares.forEach {
+            val expense = expenses[it.expenseId] ?: invalid("Share of unknown expense ${it.expenseId}")
+            val sameSide = if (expense.amount < 0) it.shareAmount <= 0 else it.shareAmount >= 0
+            if (!sameSide) invalid("Share of ${expense.id} has the wrong sign")
+        }
     }
 
     private fun checkWallets(data: BackupData) {
@@ -195,6 +222,10 @@ object BackupSerializer {
     private fun JSONObject.nullableString(key: String): String? = if (isNull(key)) null else getString(key)
 
     private fun JSONObject.amount(key: String): Long = getLong(key).also { require(it >= 0) { "$key < 0" } }
+
+    /** An amount that newer files may hold below 0. */
+    private fun JSONObject.signedAmount(version: Int): Long =
+        if (version < SIGNED_AMOUNTS_VERSION) amount("amount") else getLong("amount")
 
     private fun transactionType(value: String) = TransactionType.valueOf(value).name
 
@@ -312,6 +343,7 @@ object BackupSerializer {
     private fun MemberEntity.toJson() = JSONObject()
         .put("id", id).put("groupId", groupId).put("name", name).put("role", role).put("isMe", isMe)
         .put("position", position).put("createdAt", createdAt).put("updatedAt", updatedAt)
+        .also { json -> leftEpochDay?.let { json.put("leftEpochDay", it) } }
 
     private fun JSONObject.toMember() = MemberEntity(
         id = getString("id"),
@@ -321,18 +353,19 @@ object BackupSerializer {
         isMe = getBoolean("isMe"),
         position = getInt("position"),
         createdAt = getLong("createdAt"),
-        updatedAt = getLong("updatedAt")
+        updatedAt = getLong("updatedAt"),
+        leftEpochDay = if (has("leftEpochDay")) getLong("leftEpochDay") else null
     )
 
     private fun ContributionEntity.toJson() = JSONObject()
         .put("id", id).put("groupId", groupId).put("memberId", memberId).put("amount", amount)
         .put("epochDay", epochDay).put("note", note).put("createdAt", createdAt).put("updatedAt", updatedAt)
 
-    private fun JSONObject.toContribution() = ContributionEntity(
+    private fun JSONObject.toContribution(version: Int) = ContributionEntity(
         id = getString("id"),
         groupId = getString("groupId"),
         memberId = getString("memberId"),
-        amount = amount("amount"),
+        amount = signedAmount(version),
         epochDay = getLong("epochDay"),
         note = getString("note"),
         createdAt = getLong("createdAt"),
@@ -342,25 +375,26 @@ object BackupSerializer {
     private fun GroupExpenseEntity.toJson() = JSONObject()
         .put("id", id).put("groupId", groupId).put("title", title).put("amount", amount)
         .put("paidByMemberId", paidByMemberId ?: JSONObject.NULL).put("epochDay", epochDay).put("note", note)
-        .put("createdAt", createdAt).put("updatedAt", updatedAt)
+        .put("createdAt", createdAt).put("updatedAt", updatedAt).put("kind", kind)
 
-    private fun JSONObject.toGroupExpense() = GroupExpenseEntity(
+    private fun JSONObject.toGroupExpense(version: Int) = GroupExpenseEntity(
         id = getString("id"),
         groupId = getString("groupId"),
         title = getString("title"),
-        amount = amount("amount"),
+        amount = signedAmount(version),
         paidByMemberId = nullableString("paidByMemberId"),
         epochDay = getLong("epochDay"),
         note = getString("note"),
         createdAt = getLong("createdAt"),
-        updatedAt = getLong("updatedAt")
+        updatedAt = getLong("updatedAt"),
+        kind = GroupExpenseKind.valueOf(optString("kind", GroupExpenseKind.EXPENSE.name)).name
     )
 
     private fun ExpenseShareEntity.toJson() = JSONObject()
         .put("expenseId", expenseId).put("memberId", memberId).put("position", position).put("amount", shareAmount)
 
-    private fun JSONObject.toExpenseShare() =
-        ExpenseShareEntity(getString("expenseId"), getString("memberId"), getInt("position"), amount("amount"))
+    private fun JSONObject.toExpenseShare(version: Int) =
+        ExpenseShareEntity(getString("expenseId"), getString("memberId"), getInt("position"), signedAmount(version))
 
     private fun GuestPaymentEntity.toJson() = JSONObject()
         .put("expenseId", expenseId).put("position", position).put("name", name).put("amount", amount)

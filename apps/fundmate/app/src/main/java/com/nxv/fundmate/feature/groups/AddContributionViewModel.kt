@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AddContributionUiState(
+    /** Everyone taking part, and the person who paid in the contribution being edited, also when they left. */
     val members: List<Member> = emptyList(),
     /** Who pays in, each of them the same amount. Nobody is picked at first; exactly one person while editing. */
     val selectedIds: Set<String> = emptySet(),
@@ -112,7 +113,7 @@ class AddContributionViewModel @Inject constructor(
     ) { members, selected, (amount, note), (day, paid), (p, contribution) ->
         val date = LocalDate.ofEpochDay(day)
         AddContributionUiState(
-            members = members,
+            members = members.pickable(setOfNotNull(contribution?.memberId)),
             selectedIds = selected.toSet(),
             // Right after the date moves to another month, this is still about the previous one.
             paidIds = paid?.takeIf { it.month == YearMonth.from(date) }?.memberIds.orEmpty(),

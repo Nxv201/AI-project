@@ -2,6 +2,21 @@ package com.nxv.fundmate.core.model
 
 import java.time.LocalDate
 
+/** What a row of the group expenses is. The amounts are signed so that the fund and the balances just add up. */
+enum class GroupExpenseKind {
+    /** Money spent. */
+    EXPENSE,
+
+    /** Money into the fund that is nobody's: a negative amount and shares, no payer. */
+    INCOME,
+
+    /**
+     * What somebody who left still had or owed, handed to the others. They are the payer of minus their balance, so
+     * they end at 0 and the fund does not change.
+     */
+    SHARE_OUT
+}
+
 /**
  * A group expense. [paidByMemberId] is null when it was paid from the fund, otherwise the
  * member who paid out of pocket. [shares] says how much of it each participant carries.
@@ -17,7 +32,8 @@ data class GroupExpense(
     val createdAt: Long,
     val shares: List<ExpenseShare>,
     /** Guests of this session; what they pay goes into the fund. */
-    val guests: List<GuestPayment> = emptyList()
+    val guests: List<GuestPayment> = emptyList(),
+    val kind: GroupExpenseKind = GroupExpenseKind.EXPENSE
 ) {
     val guestTotal: Long get() = guests.sumOf { it.amount }
 }

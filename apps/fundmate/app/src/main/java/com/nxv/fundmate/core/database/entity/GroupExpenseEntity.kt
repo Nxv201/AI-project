@@ -1,5 +1,6 @@
 package com.nxv.fundmate.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -33,5 +34,7 @@ data class GroupExpenseEntity(
     val epochDay: Long,
     val note: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** [com.nxv.fundmate.core.model.GroupExpenseKind] name. */
+    @ColumnInfo(defaultValue = "EXPENSE") val kind: String = "EXPENSE"
 )

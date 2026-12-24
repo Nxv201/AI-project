@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AddExpenseUiState(
+    /** Everyone taking part, and the people in the expense being edited, also when they left. */
     val members: List<Member> = emptyList(),
     val title: String = "",
     val amountText: String = "",
@@ -96,6 +97,9 @@ class AddExpenseViewModel @Inject constructor(
     private val today = timeProvider.today()
     private val progress = MutableStateFlow(FormProgress(isLoading = editingId != null))
 
+    /** Who paid for or shared the expense being edited, as it is saved. */
+    private val originalIds = MutableStateFlow<Set<String>>(emptySet())
+
     private val text = combine(
         savedStateHandle.getStateFlow(KEY_TITLE, ""),
         savedStateHandle.getStateFlow(KEY_AMOUNT, ""),
@@ -103,7 +107,7 @@ class AddExpenseViewModel @Inject constructor(
     ) { title, amount, note -> Triple(title, amount, note) }
 
     val uiState: StateFlow<AddExpenseUiState> = combine(
-        repository.observeMembers(groupId),
+        combine(repository.observeMembers(groupId), originalIds) { members, ids -> members.pickable(ids) },
         text,
         savedStateHandle.getStateFlow(KEY_PAYER, ""),
         combine(
@@ -240,6 +244,10 @@ class AddExpenseViewModel @Inject constructor(
             savedStateHandle[KEY_DATE] = expense.date.toEpochDay()
             savedStateHandle[KEY_NOTE] = expense.note
             savedStateHandle[KEY_LOADED] = true
+        }
+        // Not from the draft: somebody who left can be picked again after they were left out.
+        if (expense != null) {
+            originalIds.value = expense.shares.map { it.memberId }.toSet() + setOfNotNull(expense.paidByMemberId)
         }
         progress.update { it.copy(isLoading = false, saved = expense == null) }
     }

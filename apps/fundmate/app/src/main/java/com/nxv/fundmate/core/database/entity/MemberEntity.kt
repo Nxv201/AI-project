@@ -26,5 +26,7 @@ data class MemberEntity(
     val isMe: Boolean,
     val position: Int,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** The day they left; null while they take part. */
+    val leftEpochDay: Long? = null
 )

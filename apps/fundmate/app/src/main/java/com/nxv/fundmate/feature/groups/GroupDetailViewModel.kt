@@ -26,11 +26,22 @@ sealed interface GroupDetailUiState {
 
     data class Success(
         val group: Group,
+        /** Everyone the group ever had: old entries still name the people who left. */
         val members: List<Member>,
         val balance: GroupBalance,
         val history: List<GroupHistoryItem>
     ) : GroupDetailUiState {
         val membersById: Map<String, Member> get() = members.associateBy { it.id }
+        val activeMembers: List<Member> get() = members.filter { it.isActive }
+
+        /** Whose balance is worth a line: everyone who takes part, then people who left but are not even yet. */
+        val membersWithBalance: List<Member> get() = activeMembers + formerMembers.filter { balanceOf(it) != 0L }
+
+        /** People who left and neither have nor owe anything. */
+        val settledMembers: List<Member> get() = formerMembers.filter { balanceOf(it) == 0L }
+        private val formerMembers: List<Member> get() = members.filterNot { it.isActive }
+
+        fun balanceOf(member: Member): Long = balance.perMember[member.id] ?: 0L
     }
 }
 

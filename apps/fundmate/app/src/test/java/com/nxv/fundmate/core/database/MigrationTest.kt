@@ -414,4 +414,42 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun ac121_migrate17To18_everyoneTakesPart_andEveryRowIsAnExpense() {
+        helper.createDatabase(dbName, 17).use { db ->
+            db.execSQL("INSERT INTO fund_groups (id, name, createdAt, updatedAt) VALUES ('g', 'CLB', 1, 1)")
+            db.execSQL(
+                "INSERT INTO members (id, groupId, name, role, isMe, position, createdAt, updatedAt) " +
+                    "VALUES ('m', 'g', 'Tôi', 'TREASURER', 1, 0, 1, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO group_expenses (id, groupId, title, amount, paidByMemberId, epochDay, note, createdAt, " +
+                    "updatedAt) VALUES ('e', 'g', 'Thuê sân', 300000, 'm', $day, '', 2, 2)"
+            )
+            db.execSQL(
+                "INSERT INTO expense_shares (expenseId, memberId, position, shareAmount) VALUES ('e', 'm', 0, 300000)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 18, true).use { db ->
+            db.query("SELECT name, role, isMe, leftEpochDay FROM members").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("Tôi", cursor.getString(0))
+                assertEquals("TREASURER", cursor.getString(1))
+                assertEquals(1, cursor.getInt(2))
+                assertTrue(cursor.isNull(3))
+            }
+            val rows = "SELECT title, amount, paidByMemberId, kind, shareAmount FROM group_expenses " +
+                "JOIN expense_shares ON expenseId = id"
+            db.query(rows).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("Thuê sân", cursor.getString(0))
+                assertEquals(300_000L, cursor.getLong(1))
+                assertEquals("m", cursor.getString(2))
+                assertEquals("EXPENSE", cursor.getString(3))
+                assertEquals(300_000L, cursor.getLong(4))
+            }
+        }
+    }
 }

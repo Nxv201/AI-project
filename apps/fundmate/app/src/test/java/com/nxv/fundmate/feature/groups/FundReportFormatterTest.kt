@@ -138,6 +138,21 @@ class FundReportFormatterTest {
         assertTrue(report, "Đã đóng trong tháng 12: An, Bình, Chi" in report.lines())
     }
 
+    @Test fun ac120_whoLeft_isListedWhileNotEven_andStillNamedInOldEntries() {
+        // Chi has 200.000 in the fund, An is even.
+        val people = members.map { if (it.name in setOf("An", "Chi")) it.copy(leftOn = day) else it }
+        val expenses = listOf(expense("e", 200_000, listOf("m1"), 2).copy(paidByMemberId = "m1"))
+        val paid = listOf(contributions[0], contributions[3])
+        val report = FundReportFormatter.format(resources, state(paid, expenses, people), day)
+        val lines = report.lines()
+
+        assertTrue(report, "- Chi (đã nghỉ): 200.000đ (đang dư)" in lines)
+        assertTrue(report, "- Bình: 0đ" in lines)
+        assertFalse(report, lines.any { it.startsWith("- An") })
+        assertTrue(report, "- 17/12 Thuê sân: \u2212200.000đ (An trả · 1 người)" in lines)
+        assertTrue(report, "Đã đóng trong tháng 12: Tôi, Chi" in lines)
+    }
+
     @Test fun emptyHistory_saysSo() {
         val report = FundReportFormatter.format(resources, state(emptyList(), emptyList()), day)
 

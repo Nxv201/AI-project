@@ -7,6 +7,10 @@ import com.nxv.fundmate.core.backup.BackupSerializer
 import com.nxv.fundmate.core.backup.InvalidBackupException
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
+import com.nxv.fundmate.core.database.entity.ContributionEntity
+import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
+import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
+import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.model.Budget
 import com.nxv.fundmate.core.model.BudgetPeriodKind
 import com.nxv.fundmate.core.model.BudgetSpan
@@ -14,6 +18,8 @@ import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
+import com.nxv.fundmate.core.model.DefaultCategory
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewDebt
@@ -495,5 +501,130 @@ class BackupRepositoryTest {
         val fromNewer = newApp()
         fromNewer.backup.import(newer.toString())
         assertTrue(fromNewer.ledger.observeCategories().first().all { it.icon == null })
+    }
+
+    /**
+     * A group An has left, with money paid back to both members, income nobody owns, a balance of 1đ left to the group
+     * (for two people, so one share is 0) and a debt the group carried.
+     */
+    private suspend fun App.fillWithEveryKindOfGroupEntry() {
+        fill()
+        val dao = db.backupDao()
+        val (me, an) = dao.members()
+        val group = me.groupId
+        val day = today.toEpochDay()
+        db.memberDao().update(listOf(an.copy(leftEpochDay = day, role = MemberRole.MEMBER.name)))
+        dao.insertContributions(
+            listOf(
+                ContributionEntity("back-an", group, an.id, -100_000, day, "", 9, 9),
+                ContributionEntity("back-me", group, me.id, -50_000, day, "", 9, 9)
+            )
+        )
+        dao.insertTransactions(
+            listOf(
+                TransactionEntity(
+                    "booked", "INCOME", 50_000, DefaultCategory.OTHER_INCOME.name, "CLB trả lại", day,
+                    sourceContributionId = "back-me", walletId = Wallet.DEFAULT_ID, createdAt = 9, updatedAt = 9
+                )
+            )
+        )
+        dao.insertGroupExpenses(
+            listOf(
+                GroupExpenseEntity("income", group, "Thu khác", -300_000, null, day, "Tài trợ", 10, 10, "INCOME"),
+                GroupExpenseEntity("left", group, "Để lại cho nhóm", -1, an.id, day, "", 11, 11, "SHARE_OUT"),
+                GroupExpenseEntity("debt", group, "Nhóm gánh phần nợ", 40_000, an.id, day, "", 12, 12, "SHARE_OUT")
+            )
+        )
+        dao.insertExpenseShares(
+            listOf(
+                ExpenseShareEntity("income", me.id, 0, -150_000),
+                ExpenseShareEntity("income", an.id, 1, -150_000),
+                ExpenseShareEntity("left", me.id, 0, -1),
+                ExpenseShareEntity("left", an.id, 1, 0),
+                ExpenseShareEntity("debt", me.id, 0, 40_000)
+            )
+        )
+    }
+
+    private suspend fun App.groupRows(): List<Any> = with(db.backupDao()) {
+        members() + contributions() + groupExpenses() + expenseShares() + transactions()
+    }
+
+    @Test fun ac122_everyKindOfGroupEntry_roundTrips() = runTest {
+        val source = newApp().apply { fillWithEveryKindOfGroupEntry() }
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+
+        assertEquals(source.groupRows(), target.groupRows())
+        val group = target.groups.observeGroups().first().single()
+        // 200.000 as in fill(), minus 150.000 paid back, plus 300.000 of income.
+        assertEquals(350_000L, group.fund)
+        val contributions = target.groups.observeContributions(group.group.id).first()
+        assertEquals(setOf("back-an", "back-me"), contributions.filter { it.isPayout }.map { it.id }.toSet())
+        assertEquals(50_000L, contributions.single { it.id == "back-me" }.personal?.amount)
+        val kinds = target.groups.observeExpenses(group.group.id).first().associate { it.id to it.kind }
+        assertEquals(GroupExpenseKind.INCOME, kinds["income"])
+        assertEquals(GroupExpenseKind.SHARE_OUT, kinds["left"])
+        assertEquals(1, kinds.values.count { it == GroupExpenseKind.EXPENSE })
+    }
+
+    @Test fun ac122_versionThirteenFile_hasNobodyWhoLeft_andOnlyExpenses() = runTest {
+        val v13 = JSONObject(newApp().apply { fill() }.backup.export()).put("formatVersion", 13)
+        v13.getJSONArray("groupExpenses").getJSONObject(0).remove("kind")
+        // Version 13 read a contribution of 0, so it has to survive the next export too.
+        v13.getJSONArray("contributions").getJSONObject(0).put("amount", 0)
+        val target = newApp()
+
+        target.backup.import(v13.toString())
+        val again = newApp().apply { backup.import(target.backup.export()) }
+
+        assertTrue(again.db.backupDao().members().all { it.leftEpochDay == null })
+        assertEquals("EXPENSE", again.db.backupDao().groupExpenses().single().kind)
+        assertEquals(target.groupRows(), again.groupRows())
+    }
+
+    @Test fun ac122_filesWithAmountsThatMakeNoSense_areRejected_andDataIsKept() = runTest {
+        val target = newApp().apply { fill() }
+        val before = target.groupRows()
+        val good = newApp().apply { fillWithEveryKindOfGroupEntry() }.backup.export()
+        val old = newApp().apply { fill() }.backup.export()
+        val court = JSONObject(good).row("groupExpenses", "title", "Sân").getString("id")
+        fun JSONObject.expense(id: String) = row("groupExpenses", "id", id)
+        fun JSONObject.share(id: String) = row("expenseShares", "expenseId", id)
+        fun JSONObject.me() = row("members", "isMe", "true")
+
+        val brokenRows = mapOf<String, JSONObject.() -> Unit>(
+            "expense below 0" to { expense(court).put("amount", -300_000) },
+            "expense with a share below 0" to { share(court).put("amount", -1) },
+            "income with a share above 0" to { share("income").put("amount", 1) },
+            "income above 0" to { expense("income").put("amount", 1) },
+            "income somebody paid" to { expense("income").put("paidByMemberId", share("debt").getString("memberId")) },
+            "debt with a share below 0" to { share("debt").put("amount", -1) },
+            "balance of nobody" to { expense("left").put("paidByMemberId", JSONObject.NULL) },
+            "balance of 0" to { expense("left").put("amount", 0) },
+            "me having left" to { me().put("leftEpochDay", 20_000) },
+            "unknown kind" to { expense("income").put("kind", "GIFT") },
+            "share of a missing expense" to { share("debt").put("expenseId", "ghost") }
+        )
+        val negative = JSONObject(old).put("formatVersion", 13)
+        negative.getJSONArray("contributions").getJSONObject(0).put("amount", -1)
+        val broken = brokenRows.mapValues { (_, edit) -> JSONObject(good).apply(edit) } +
+            ("contribution below 0 in version 13" to negative)
+
+        broken.forEach { (case, file) ->
+            try {
+                target.backup.import(file.toString())
+                fail("Accepted: $case")
+            } catch (expected: InvalidBackupException) {
+                assertTrue(expected.message.orEmpty().isNotEmpty())
+            }
+            assertEquals(case, before, target.groupRows())
+        }
+    }
+
+    private fun JSONObject.row(table: String, key: String, value: String): JSONObject {
+        val rows = getJSONArray(table)
+        return (0 until rows.length()).map(rows::getJSONObject).first { it.getString(key) == value }
     }
 }

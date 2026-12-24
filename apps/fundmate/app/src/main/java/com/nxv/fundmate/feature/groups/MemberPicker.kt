@@ -43,9 +43,18 @@ internal fun MemberChips(members: List<Member>, selectedIds: Set<String>, onTogg
     }
 }
 
+/** Who a form can pick: everyone taking part, and people who left but are in the entry being edited ([alsoIds]). */
+internal fun List<Member>.pickable(alsoIds: Set<String> = emptySet()): List<Member> =
+    filter { it.isActive || it.id in alsoIds }
+
+/** A member's name on a form, where it matters that they left. */
 @Composable
 internal fun memberChipLabel(member: Member): String =
-    if (member.isMe && member.name != CreateGroupViewModel.DEFAULT_ME_NAME) {
+    if (member.isActive) memberName(member) else stringResource(R.string.member_left, member.name)
+
+@Composable
+internal fun memberName(member: Member): String =
+    if (member.isMe && member.name != GroupFormViewModel.DEFAULT_ME_NAME) {
         stringResource(R.string.group_me_suffix, member.name)
     } else {
         member.name

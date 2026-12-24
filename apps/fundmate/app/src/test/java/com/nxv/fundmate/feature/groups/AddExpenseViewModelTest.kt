@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.groups
 
 import androidx.lifecycle.SavedStateHandle
 import com.nxv.fundmate.core.model.GuestPayment
+import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
@@ -9,9 +10,11 @@ import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
+import com.nxv.fundmate.testing.leave
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -219,6 +222,56 @@ class AddExpenseViewModelTest {
         loading.complete(Unit)
         assertEquals(2, vm.uiState.value.participants.size)
         assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test fun ac113_someoneNew_isInNewExpenses_andCanBeAddedToAnOldOne() = runTest {
+        val handle = editing()
+        repository.members.update { it + Member("new", groupId, "Em", MemberRole.MEMBER, isMe = false, position = 3) }
+        assertEquals("Em", viewModel().uiState.value.participants.last().name)
+
+        val vm = viewModel(handle)
+        assertFalse("new" in vm.uiState.value.participants.map { it.id })
+        vm.onParticipantToggle("new")
+        vm.onSave()
+
+        // 300.000 for An, Bình, Em and the guest Dũng.
+        assertEquals(listOf(75_000L, 75_000L, 75_000L), repository.expenses.value.single().shares.map { it.amount })
+    }
+
+    @Test fun ac120_whoLeft_isOnlyInTheEntriesTheyWereIn() = runTest {
+        val handle = editing()
+        val (_, an, binh) = repository.members.value.map { it.id }
+        repository.leave(an)
+        repository.leave(binh)
+        val before = repository.expenses.value
+        assertEquals(listOf("Tôi"), viewModel().uiState.value.members.map { it.name })
+
+        viewModel(handle).onSave()
+        assertEquals(before, repository.expenses.value)
+
+        viewModel(handle).apply {
+            onPayerChange(null)
+            onParticipantToggle(an)
+        }
+        // Still there to be picked again, also after the app was killed.
+        val restored = viewModel(handle).uiState.value
+        assertEquals(listOf("Tôi", "An", "Bình"), restored.members.map { it.name })
+        assertEquals(listOf(binh), restored.participants.map { it.id })
+    }
+
+    @Test fun ac120_whoLeft_andOnlyPaid_staysThePayer() = runTest {
+        val (me, an, binh) = repository.members.value.map { it.id }
+        val shuttles = NewGroupExpense(groupId, "Cầu", 90_000, binh, listOf(me, an), LocalDate.of(2026, 12, 3), "")
+        val id = repository.addExpense(shuttles)
+        repository.leave(binh)
+        val before = repository.expenses.value
+        val vm = viewModel(SavedStateHandle(mapOf("groupId" to groupId, "expenseId" to id)))
+
+        assertEquals(listOf("Tôi", "An", "Bình"), vm.uiState.value.members.map { it.name })
+        assertEquals(binh, vm.uiState.value.payerId)
+        assertEquals(listOf(me, an), vm.uiState.value.participants.map { it.id })
+        vm.onSave()
+        assertEquals(before, repository.expenses.value)
     }
 
     @Test fun ac110_editSurvivesProcessDeath_andClosesWhenTheExpenseIsGone() = runTest {

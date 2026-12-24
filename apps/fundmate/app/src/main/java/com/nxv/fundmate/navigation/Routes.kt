@@ -44,6 +44,10 @@ data class WalletsRoute(val adjustWalletId: String? = null)
 @Serializable
 data object CreateGroupRoute
 
+// GroupFormViewModel reads `groupId` and `addRow`: true opens the form with an empty line for somebody new.
+@Serializable
+data class EditGroupRoute(val groupId: String, val addRow: Boolean = false)
+
 // ViewModels read `groupId` from SavedStateHandle: Navigation stores route properties under their names.
 @Serializable
 data class GroupDetailRoute(val groupId: String)

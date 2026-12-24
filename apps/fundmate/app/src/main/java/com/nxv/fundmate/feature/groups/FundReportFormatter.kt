@@ -33,7 +33,7 @@ object FundReportFormatter {
             "",
             resources.getString(R.string.group_members_balance) + ":"
         )
-        state.members.forEach { lines += memberLine(resources, it, state.balance.perMember[it.id] ?: 0L) }
+        state.membersWithBalance.forEach { lines += memberLine(resources, it, state.balanceOf(it)) }
         lines += ""
 
         paidLine(resources, state, today)?.let { lines += listOf(it, "") }
@@ -50,10 +50,10 @@ object FundReportFormatter {
     }
 
     private fun memberLine(resources: Resources, member: Member, balance: Long): String {
-        val label = if (member.role == MemberRole.TREASURER) {
-            resources.getString(R.string.report_treasurer, member.name)
-        } else {
-            member.name
+        val label = when {
+            !member.isActive -> resources.getString(R.string.member_left, member.name)
+            member.role == MemberRole.TREASURER -> resources.getString(R.string.report_treasurer, member.name)
+            else -> member.name
         }
         val amount = VndFormatter.format(balance)
         val note = when {

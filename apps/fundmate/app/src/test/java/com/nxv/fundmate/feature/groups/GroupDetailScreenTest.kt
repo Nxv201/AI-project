@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.groups
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -84,6 +85,51 @@ class GroupDetailScreenTest {
         composeRule.onNodeWithText("An đóng quỹ").performClick()
 
         assertEquals(listOf("e", "c-m1"), edited)
+    }
+
+    /** Chi left with 200.000 in the fund. Dũng left even: he paid 60.000 for something only he took part in. */
+    @Config(qualifiers = "w360dp-h1400dp")
+    @Test
+    fun ac120_whoLeft_isShownWhileNotEven_andKeepsTheirNameInTheHistory() {
+        val left = LocalDate.of(2026, 12, 10)
+        val members = listOf("Tôi", "Chi", "Dũng").mapIndexed { i, name ->
+            val role = if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER
+            Member("m$i", "g", name, role, i == 0, i, leftOn = left.takeIf { i > 0 })
+        }
+        val contributions = listOf(Contribution("c", "g", "m1", 200_000, day, "", 1))
+        val share = SplitCalculator.split(60_000, listOf("m2"))
+        val expenses = listOf(GroupExpense("e", "g", "Nước", 60_000, "m2", day, "", 2, share))
+        val opened = mutableListOf<Boolean>()
+        composeRule.setContent {
+            FundMateTheme(dynamicColor = false) {
+                GroupDetailScreen(
+                    uiState = GroupDetailUiState.Success(
+                        group = Group("g", "CLB", 0),
+                        members = members,
+                        balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
+                        history = GroupHistoryItem.merge(contributions, expenses)
+                    ),
+                    onBack = {},
+                    onContribute = {},
+                    onAddExpense = {},
+                    onDelete = {},
+                    actions = GroupDetailActions(onEditGroup = { _, addRow -> opened += addRow })
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("1 thành viên").assertIsDisplayed()
+        composeRule.onNodeWithText("Chi").assertIsDisplayed()
+        composeRule.onNodeWithText("Đã nghỉ").assertIsDisplayed()
+        composeRule.onNodeWithText("Dũng").assertDoesNotExist()
+        composeRule.onNode(hasText("Dũng trả", substring = true)).assertIsDisplayed()
+
+        composeRule.onNodeWithText("Đã nghỉ (1)").performClick()
+        composeRule.onNodeWithText("Dũng").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Thêm thành viên").performClick()
+        composeRule.onNodeWithContentDescription("Sửa nhóm").performClick()
+        assertEquals(listOf(true, false), opened)
     }
 
     @Test fun emptyGroupList_showsHint() {

@@ -10,6 +10,7 @@ import com.nxv.fundmate.core.database.dao.ContributionDao
 import com.nxv.fundmate.core.database.dao.DebtDao
 import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
+import com.nxv.fundmate.core.database.dao.MemberDao
 import com.nxv.fundmate.core.database.dao.SavingsDao
 import com.nxv.fundmate.core.database.dao.TransactionDao
 import com.nxv.fundmate.core.database.dao.TransferDao
@@ -41,6 +42,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
  * v13: budgets that carry what is left over to the next month.
  * v14: budgets by week, quarter or year besides month. v15: an icon on categories the user added.
  * v16: who was paid, on entries made from a QR code. v17: payments nobody has confirmed yet.
+ * v18: the day a member left their group, and what kind of row a group expense is.
  */
 @Database(
     entities = [
@@ -60,7 +62,7 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         WalletEntity::class,
         TransferEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -76,13 +78,16 @@ import com.nxv.fundmate.core.database.entity.WalletEntity
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
-        AutoMigration(from = 16, to = 17)
+        AutoMigration(from = 16, to = 17),
+        AutoMigration(from = 17, to = 18)
     ]
 )
 abstract class FundMateDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
 
     abstract fun groupDao(): GroupDao
+
+    abstract fun memberDao(): MemberDao
 
     abstract fun contributionDao(): ContributionDao
 
