@@ -10,6 +10,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.feature.budget.BudgetDetailRoute as BudgetDetailScreenRoute
@@ -183,5 +184,14 @@ private fun NavHostController.openEditForm(item: GroupHistoryItem) = when (item)
         navigate(if (isPayout) PayoutRoute(groupId, contributionId = id) else AddContributionRoute(groupId, id))
     }
 
-    is GroupHistoryItem.ExpenseItem -> navigate(AddExpenseRoute(item.expense.groupId, item.id))
+    is GroupHistoryItem.ExpenseItem -> with(item.expense) {
+        when (kind) {
+            GroupExpenseKind.EXPENSE -> navigate(AddExpenseRoute(groupId, id))
+
+            GroupExpenseKind.INCOME -> navigate(AddContributionRoute(groupId, incomeId = id))
+
+            // Follows from the balance on that day: it can only be deleted.
+            GroupExpenseKind.SHARE_OUT -> Unit
+        }
+    }
 }

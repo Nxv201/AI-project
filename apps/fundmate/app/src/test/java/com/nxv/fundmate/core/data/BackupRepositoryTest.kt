@@ -19,6 +19,8 @@ import com.nxv.fundmate.core.model.CategoryIcon
 import com.nxv.fundmate.core.model.CreditCardTerms
 import com.nxv.fundmate.core.model.DebtDirection
 import com.nxv.fundmate.core.model.DefaultCategory
+import com.nxv.fundmate.core.model.EditedMember
+import com.nxv.fundmate.core.model.GroupEdit
 import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
@@ -34,6 +36,7 @@ import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.addContribution
+import com.nxv.fundmate.testing.newIncome
 import com.nxv.fundmate.testing.observeBudgets
 import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate
@@ -59,6 +62,7 @@ class BackupRepositoryTest {
             OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
         val wallets = OfflineFirstWalletRepository(db, db.walletDao(), time)
         val groups = OfflineFirstGroupRepository(db, db.groupDao(), db.contributionDao(), db.groupExpenseDao(), time)
+        val admin = OfflineFirstGroupAdminRepository(db, time)
         val backup = BackupRepository(db, db.backupDao(), time)
         val debts = OfflineFirstDebtRepository(db, db.debtDao(), time)
         val savings = OfflineFirstSavingsRepository(db, db.savingsDao(), time)
@@ -567,6 +571,26 @@ class BackupRepositoryTest {
         assertEquals(GroupExpenseKind.INCOME, kinds["income"])
         assertEquals(GroupExpenseKind.SHARE_OUT, kinds["left"])
         assertEquals(1, kinds.values.count { it == GroupExpenseKind.EXPENSE })
+    }
+
+    @Test fun ac150_oneDongLeftToThreePeople_andIncome_roundTrip() = runTest {
+        val source = newApp().apply { fill() }
+        val (me, an) = source.db.backupDao().members()
+        source.groups.addExpense(NewGroupExpense(me.groupId, "Nước", 99_999, null, listOf(an.id), today, ""))
+        val people = listOf(EditedMember(me.id, me.name, MemberRole.TREASURER)) +
+            listOf("Bình", "Em").map { EditedMember(null, it, MemberRole.MEMBER) }
+        source.admin.updateGroup(GroupEdit(me.groupId, "CLB", people))
+        val staying = source.groups.observeMembers(me.groupId).first().filter { it.isActive }.map { it.id }
+        source.admin.shareOutBalance(me.groupId, an.id, staying)
+        source.groups.addExpense(newIncome(me.groupId, 100_000, staying, today, "Tài trợ"))
+        val target = newApp()
+
+        target.backup.import(source.backup.export())
+
+        assertEquals(source.groupRows(), target.groupRows())
+        val balances = target.admin.memberBalances(me.groupId).associate { it.member.name to it.balance }
+        assertEquals(mapOf("Tôi" to 133_335L, "An" to 0L, "Bình" to 33_333L, "Em" to 33_333L), balances)
+        assertEquals(balances.values.sum(), target.groups.observeGroups().first().single().fund)
     }
 
     @Test fun ac122_versionThirteenFile_hasNobodyWhoLeft_andOnlyExpenses() = runTest {

@@ -36,6 +36,9 @@ data class GroupExpense(
     val kind: GroupExpenseKind = GroupExpenseKind.EXPENSE
 ) {
     val guestTotal: Long get() = guests.sumOf { it.amount }
+
+    /** Of a [GroupExpenseKind.SHARE_OUT]: the one who left owed money. Otherwise they still had some. */
+    val coversDebt: Boolean get() = kind == GroupExpenseKind.SHARE_OUT && amount > 0
 }
 
 data class ExpenseShare(val memberId: String, val amount: Long)
@@ -46,6 +49,7 @@ data class GuestPayment(val name: String, val amount: Long)
 data class NewGroupExpense(
     val groupId: String,
     val title: String,
+    /** Always above 0, whatever the [kind]. */
     val amount: Long,
     val paidByMemberId: String?,
     /** In member order; the split gives the extra đồng to the first ones. */
@@ -53,9 +57,14 @@ data class NewGroupExpense(
     val date: LocalDate,
     val note: String,
     /** Guests share the expense after the members; may be empty. */
-    val guestNames: List<String> = emptyList()
+    val guestNames: List<String> = emptyList(),
+    /** [GroupExpenseKind.INCOME] has no payer and no guests. [GroupExpenseKind.SHARE_OUT] is not made this way. */
+    val kind: GroupExpenseKind = GroupExpenseKind.EXPENSE
 ) {
     companion object {
         const val MAX_GUESTS = 20
+
+        /** The title of a [GroupExpenseKind.INCOME]. Only backup files show it: a screen goes by the kind. */
+        const val INCOME_TITLE = "Thu khác"
     }
 }

@@ -5,9 +5,14 @@ import androidx.room.Delete
 import androidx.room.Embedded
 import androidx.room.Query
 import androidx.room.Update
+import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
+import kotlinx.coroutines.flow.Flow
 
 data class MemberWithBalance(@Embedded val member: MemberEntity, val balance: Long, val hasEntries: Boolean)
+
+/** [balance] is mine in [group]. */
+data class GroupWithMyBalance(@Embedded val group: GroupEntity, val balance: Long)
 
 /**
  * A group entry that changes what I paid out of pocket and have not got back: what I paid for the group, or minus the
@@ -38,6 +43,15 @@ interface MemberDao {
         """
     )
     suspend fun balances(groupId: String): List<MemberWithBalance>
+
+    /** My balance in every group, newest group first. Reads my own rows only, never the history of a group. */
+    @Query(
+        """
+        SELECT g.*, ($MEMBER_BALANCE_SQL) AS balance FROM members m JOIN fund_groups g ON g.id = m.groupId
+        WHERE m.isMe = 1 ORDER BY g.createdAt DESC
+        """
+    )
+    fun observeMine(): Flow<List<GroupWithMyBalance>>
 
     /** Oldest first, by when they were recorded: a payout can be dated before the expense it pays back. */
     @Query(

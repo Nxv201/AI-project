@@ -34,10 +34,12 @@ Một app có hai "không gian" dùng chung một sổ:
 
 ## Mô hình số dư nhóm
 
-- **Quỹ nhóm** = tổng đóng góp − tổng chi tiêu trả *từ quỹ*.
+- **Quỹ nhóm** = tổng đóng góp − tiền trả lại + thu khác + tiền khách trả − tổng chi tiêu trả *từ quỹ*.
 - Một khoản chi nhóm có người trả (quỹ, hoặc một thành viên ứng tiền) và danh sách người tham gia, chia đều.
-- **Số dư thành viên** = (đã đóng + đã ứng trả hộ) − (phần chia của mình trong các khoản chi).
+- **Số dư thành viên** = (đã đóng − đã nhận lại + đã ứng trả hộ) − (phần chia của mình trong các khoản chi) + (phần của mình trong thu
+  khác) + (phần nhận từ số dư của người đã nghỉ, âm khi nhóm gánh nợ cho họ; số dư của chính người nghỉ về 0).
   Dương: quỹ/nhóm đang giữ tiền của người đó. Âm: người đó đang nợ.
+- Tổng số dư của mọi thành viên, kể cả người đã nghỉ, luôn bằng tiền trong quỹ.
 - Phần chia không chia hết: người tham gia đầu danh sách gánh thêm 1 đồng mỗi người cho tới khi đủ, nên tổng luôn khớp.
 
 Ví dụ: CLB 4 người, mỗi người đóng 200.000đ (quỹ 800.000đ). Buổi tối thuê sân 300.000đ trả từ quỹ, 3 người chơi.
@@ -192,7 +194,7 @@ Tiêu chí bị nhảy số thuộc các phần sau hoặc đã bỏ.
 
 ## Quản lý quỹ nhóm và đổi thành viên
 
-Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ quỹ và đổi được thành viên về sau. Làm dần trong sáu phần, cả sáu là bản
+Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ quỹ và đổi được thành viên về sau. Làm trong sáu phần, cả sáu là bản
 1.8.0. Phạm vi, quy tắc và tiêu chí AC98-AC154 trong `docs/plans/2026-12-23-quan-ly-quy-nhom.md`.
 
 | Phần | Nội dung | Trạng thái |
@@ -202,7 +204,7 @@ Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ q
 | 3 | Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ | Xong |
 | 4 | Xem số dư từng người từ đâu ra, chọn ví khi "tôi" đóng quỹ | Xong |
 | 5 | Trả lại tiền cho thành viên, xoá nhóm | Xong |
-| 6 | Thu khác, xử lý số dư của người đã nghỉ | Chưa làm |
+| 6 | Thu khác, xử lý số dư của người đã nghỉ | Xong |
 
 Form Đóng quỹ mở ra chưa chọn ai. Chọn một hay nhiều người, hoặc bấm "Chọn hết"; số tiền là **của mỗi người**, dòng "Tổng 800.000đ
 cho 4 người" cho biết cả lần. Lưu tất cả hoặc không lưu gì. Có "Tôi" trong số đó thì sổ cá nhân thêm đúng một khoản, bằng phần của
@@ -218,9 +220,10 @@ Báo cáo gửi nhóm có thêm dòng "Đã đóng trong tháng 12:" với đủ
 cùng số tiền, cùng ghi chú gộp thành một dòng, ví dụ "12 người đóng quỹ: +200.000đ/người", để 10 dòng gần đây còn chỗ cho khoản chi.
 Một người đóng hai lần giống hệt nhau thì vẫn là hai dòng.
 
-Chạm vào một dòng trong lịch sử nhóm để sửa khoản đó. Khoản đóng đổi được người, số tiền, ngày, ghi chú; form sửa chỉ chọn một người và
-không nhắc ai đã đóng trong tháng. Khoản chi đổi được mọi ô, phần chia tính lại từ đầu; không đổi số tiền và người thì phần từng
-người giữ đúng từng đồng. App bị hệ thống tắt giữa chừng thì mở lại vẫn thấy bản đang sửa; khoản đã bị xoá thì form tự đóng.
+Chạm vào một dòng trong lịch sử nhóm để sửa khoản đó, trừ dòng về số dư của người đã nghỉ. Khoản đóng đổi được người, số tiền, ngày, ghi
+chú; form sửa chỉ chọn một người và không nhắc ai đã đóng trong tháng. Khoản chi đổi được mọi ô, phần chia tính lại từ đầu; không đổi số
+tiền và người thì phần từng người giữ đúng từng đồng. App bị hệ thống tắt giữa chừng thì mở lại vẫn thấy bản đang sửa; khoản đã bị xoá
+thì form tự đóng.
 
 Sửa khoản đóng của "tôi" là sửa luôn khoản của nó trong sổ cá nhân, không tạo khoản thứ hai. Đổi người đóng từ "tôi" sang người khác,
 hoặc chọn "Không ghi sổ cá nhân", thì khoản trong sổ cá nhân bị xoá, form báo trước; đổi ngược lại thì sổ cá nhân có thêm khoản mới.
@@ -262,11 +265,26 @@ Phần ứng chưa hoàn tính theo thứ tự ghi vào app, không theo ngày c
   thì mở các lần đó, từ cũ tới mới, và lưu lại; form đang là "Không ghi sổ cá nhân" mà lần đó thật ra có vào ví thì chọn lại ví rồi mới
   lưu.
 
+Form Đóng quỹ có hai loại: "Thành viên đóng" và "Thu khác". Thu khác là tiền không của riêng ai, như tài trợ, tiền phạt, tiền dư cũ: tiền
+vào quỹ và chia đều cho những người được chọn, chọn sẵn mọi người đang tham gia. Không ai được tính là đã đóng, sổ cá nhân không đổi.
+Lịch sử và báo cáo ghi "Thu khác" kèm ghi chú. Chạm vào dòng đó để sửa: form giữ đúng những người đã được chia, kể cả người đã nghỉ, và
+không tự thêm người mới. Khoản đóng và thu khác không đổi qua lại được; nhầm loại thì xoá rồi ghi lại.
+
+Người đã nghỉ còn dư mà không lấy lại thì chọn "Để lại cho nhóm"; còn nợ mà không trả thì chọn "Nhóm gánh phần nợ". Bảng hỏi "Chia cho
+ai?" trong số người đang tham gia, chọn sẵn tất cả. Số dư của người nghỉ về 0đ, phần đó chia đều cho những người được chọn, tiền trong quỹ
+không đổi, sổ cá nhân không đổi. Ví dụ Chi nghỉ còn dư 200.000đ và để lại cho ba người thì Tôi và An mỗi người thêm 66.667đ, Bình thêm
+66.666đ. Lịch sử và báo cáo ghi "Chi để lại phần dư cho nhóm" hoặc "Nhóm gánh phần nợ của An", số tiền không có dấu. Khoản này không
+sửa được; xoá đi thì mọi số dư trở lại như trước.
+
+- Người nghỉ nhượng suất cho người mới: dùng "Để lại cho nhóm" và chỉ chọn người nhận.
+- Khách trả giá cố định: ghi khoản chi cho riêng thành viên, rồi ghi tiền khách bằng Thu khác chia cho đúng những người đó. Ví dụ khoản
+  chi 500.000đ cho 6 người và thu khác 120.000đ: hai người đầu gánh 63.334đ, bốn người sau 63.333đ.
+
 "Xoá nhóm" trong nút ⋮ hỏi lại một lần rồi xoá hết thành viên và mọi khoản của nhóm, không lấy lại được. Các khoản trong sổ cá nhân vẫn
 giữ, số dư ví không đổi; chúng thành khoản thường, sửa và xoá được từ Sổ. Vì là khoản thường nên chúng cũng được tính khi chọn sẵn ví:
 nếu khoản mới nhất trong sổ là của nhóm đã xoá thì form Thêm khoản chọn sẵn ví của khoản đó, cho tới lần ghi tay tiếp theo.
 
-Đổi thủ quỹ chỉ đổi nhãn, sổ vẫn nằm ở máy này. File sao lưu có cả sổ cá nhân nên không dùng để bàn giao cho thủ quỹ mới. Từ phần này
+Đổi thủ quỹ chỉ đổi nhãn, sổ vẫn nằm ở máy này. File sao lưu có cả sổ cá nhân nên không dùng để bàn giao cho thủ quỹ mới. Từ phần 3
 file sao lưu là phiên bản 14 và dữ liệu trên máy được nâng cấp: file cũ vẫn nhập được, nhưng không cài lùi về bản cũ hơn được.
 
 ## Nguồn tiền (ví), giống Money Lover

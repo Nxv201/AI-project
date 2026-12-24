@@ -7,8 +7,11 @@ import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.GroupBalance
+import com.nxv.fundmate.core.model.GroupEdit
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.LinkedEntry
 import com.nxv.fundmate.core.model.Member
@@ -26,6 +29,7 @@ import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.addContribution
 import com.nxv.fundmate.testing.deleteContribution
+import com.nxv.fundmate.testing.newIncome
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -513,6 +517,90 @@ class OfflineFirstGroupRepositoryTest {
         assertEquals(440_000L, fund())
     }
 
+    @Test fun ac145_moneyThatIsNobodys_goesToEveryone_andIsNotPayingIn() = runTest {
+        val (id, members) = clubWithEntries()
+        val paidIn = groups.observeContributions(id).first()
+
+        val income = groups.addExpense(newIncome(id, 500_000, members.map { it.id }, today, " Tài trợ "))
+
+        assertEquals(1_000_000L, fund())
+        assertEquals(1_000_000L, detail(id, members).fund)
+        assertEquals(listOf(225_000L, 225_000L, 225_000L, 325_000L), balances(id, members))
+        assertEquals(paidIn, groups.observeContributions(id).first())
+        assertEquals(1, ledger.observeMonth(month).first().size)
+        with(groups.observeExpenses(id).first().first()) {
+            assertEquals(income, this.id)
+            assertEquals(GroupExpenseKind.INCOME, kind)
+            assertEquals("Tài trợ", note)
+            assertNull(paidByMemberId)
+        }
+        assertEquals(2, groups.observeExpenses(id).first().size)
+
+        groups.deleteExpense(income)
+        assertEquals(500_000L, fund())
+        assertEquals(listOf(100_000L, 100_000L, 100_000L, 200_000L), balances(id, members))
+    }
+
+    @Test fun ac146_incomeForSomeOnly_leavesTheOthersAsTheyWere() = runTest {
+        val (id, members) = clubWithEntries()
+
+        groups.addExpense(newIncome(id, 300_000, members.take(3).map { it.id }, today))
+
+        assertEquals(800_000L, fund())
+        assertEquals(List(4) { 200_000L }, balances(id, members))
+    }
+
+    @Test fun ac147_editingAnIncome_countsWhoLeftSince_andNobodyNew() = runTest {
+        val (id, members) = clubWithEntries()
+        val everyone = members.map { it.id }
+        val income = groups.addExpense(newIncome(id, 500_000, everyone, today, "Tài trợ"))
+        val people = members.dropLast(1).map { EditedMember(it.id, it.name, it.role) } +
+            EditedMember(null, "Em", MemberRole.MEMBER)
+        OfflineFirstGroupAdminRepository(db, FakeTimeProvider(today)).updateGroup(GroupEdit(id, "CLB", people))
+
+        groups.updateExpense(income, newIncome(id, 600_000, everyone, today))
+
+        val now = groups.observeMembers(id).first()
+        assertEquals(listOf("Tôi", "An", "Bình", "Chi", "Em"), now.map { it.name })
+        assertEquals(listOf(250_000L, 250_000L, 250_000L, 350_000L, 0L), balances(id, now))
+        assertEquals(1_100_000L, fund())
+        assertEquals("", groups.getExpense(income)?.note)
+    }
+
+    @Test fun income_thatDoesNotDivideEvenly_stillAddsUp() = runTest {
+        val (id, members) = clubWithEntries()
+        val sharers = members.take(3).map { it.id }
+
+        val income = groups.addExpense(newIncome(id, 100_000, sharers, today))
+
+        assertEquals(listOf(-33_334L, -33_333L, -33_333L), groups.getExpense(income)?.shares?.map { it.amount })
+        assertEquals(600_000L, fund())
+        assertEquals(fund(), balances(id, members).sum())
+    }
+
+    @Test fun income_whatMakesNoSense_isRefused_andNothingBecomesAnotherKind() = runTest {
+        val (id, members) = clubWithEntries()
+        val everyone = members.map { it.id }
+        val court = groups.observeExpenses(id).first().single()
+        val income = groups.addExpense(newIncome(id, 90_000, everyone, today))
+        val good = newIncome(id, 90_000, everyone, today)
+        val before = groups.observeExpenses(id).first()
+
+        val results = listOf(
+            good.copy(paidByMemberId = everyone[1]),
+            good.copy(guestNames = listOf("Dũng")),
+            good.copy(participantIds = emptyList()),
+            good.copy(amount = 0),
+            good.copy(amount = -90_000),
+            good.copy(kind = GroupExpenseKind.SHARE_OUT, paidByMemberId = everyone[1])
+        ).map { runCatching { groups.addExpense(it) } } +
+            runCatching { groups.updateExpense(court.id, good) } +
+            runCatching { groups.updateExpense(income, good.copy(kind = GroupExpenseKind.EXPENSE)) }
+
+        assertTrue(results.all { it.exceptionOrNull() is IllegalArgumentException })
+        assertEquals(before, groups.observeExpenses(id).first())
+    }
+
     @Test fun editing_whatMakesNoSense_changesNothing() = runTest {
         val (id, members) = clubWithEntries()
         val stranger = groups.observeMembers(badmintonClub()).first().last()
@@ -535,8 +623,12 @@ class OfflineFirstGroupRepositoryTest {
                     NewGroupExpense(id, "Sân", 1, null, everyone + stranger.id, today, "")
                 )
             },
+            runCatching { groups.updateExpense(expense.id, NewGroupExpense(id, "Sân", 0, null, everyone, today, "")) },
+            runCatching { groups.updateExpense(expense.id, NewGroupExpense(id, "Sân", -1, null, everyone, today, "")) },
             // Refused by the split, after the old shares were already taken out: they must come back.
-            runCatching { groups.updateExpense(expense.id, NewGroupExpense(id, "Sân", 0, null, everyone, today, "")) }
+            runCatching {
+                groups.updateExpense(expense.id, NewGroupExpense(id, "Sân", 1, null, emptyList(), today, ""))
+            }
         )
 
         assertTrue(results.all { it.exceptionOrNull() is IllegalArgumentException })

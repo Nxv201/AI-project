@@ -95,6 +95,7 @@ fun GroupDetailRoute(
         onAddExpense = { onAddExpense(viewModel.groupId) },
         onDelete = viewModel::onDelete,
         onDeleteGroup = viewModel::onDeleteGroup,
+        onShareOut = viewModel::onShareOut,
         onShare = { state ->
             val report = FundReportFormatter.format(resources, state, viewModel.reportDate())
             val send = Intent(Intent.ACTION_SEND)
@@ -118,7 +119,8 @@ fun GroupDetailScreen(
     modifier: Modifier = Modifier,
     onShare: (GroupDetailUiState.Success) -> Unit = {},
     actions: GroupDetailActions = GroupDetailActions(),
-    onDeleteGroup: () -> Unit = {}
+    onDeleteGroup: () -> Unit = {},
+    onShareOut: (memberId: String, toIds: List<String>) -> Unit = { _, _ -> }
 ) {
     // Only the id is saved; the item is looked up again so a stale object is never deleted.
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -192,7 +194,13 @@ fun GroupDetailScreen(
     }
     val openMember = success?.members?.find { it.id == openMemberId }
     if (success != null && openMember != null) {
-        MemberSheet(openMember, success, actions, onDismiss = { openMemberId = null })
+        MemberSheet(
+            member = openMember,
+            state = success,
+            actions = actions,
+            onShareOut = { toIds -> onShareOut(openMember.id, toIds) },
+            onDismiss = { openMemberId = null }
+        )
     }
 }
 

@@ -20,4 +20,11 @@ object SplitCalculator {
         val remainder = amount % count
         return List(count) { index -> base + if (index < remainder) 1 else 0 }
     }
+
+    /**
+     * [amounts] for an [amount] that may be below 0: the parts are on the same side of 0, and the first ones carry the
+     * extra đồng there too.
+     */
+    fun signedAmounts(amount: Long, count: Int): List<Long> =
+        if (amount < 0) amounts(-amount, count).map { -it } else amounts(amount, count)
 }

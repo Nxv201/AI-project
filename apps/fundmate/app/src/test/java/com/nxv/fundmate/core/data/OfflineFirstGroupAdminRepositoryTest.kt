@@ -5,10 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
-import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
-import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.GroupEdit
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
@@ -19,11 +18,13 @@ import com.nxv.fundmate.core.model.PayoutInfo
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.addContribution
+import com.nxv.fundmate.testing.newIncome
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -227,6 +228,115 @@ class OfflineFirstGroupAdminRepositoryTest {
         assertEquals(PayoutInfo(30_000, 400_000, 0), admin.payoutInfo(groupId, me.id, null))
     }
 
+    private suspend fun shareOut(name: String, vararg to: String) =
+        admin.shareOutBalance(groupId, member(name).id, to.map { member(it).id })
+
+    @Test fun ac148_whoLeft_canLeaveTheirMoneyToTheGroup() = runTest {
+        leave("Chi")
+        val ledger = db.transactionDao().observeBetween(0, Long.MAX_VALUE).first()
+
+        // The first members take the extra đồng, whatever order they were picked in.
+        shareOut("Chi", "Bình", "An", "Tôi")
+
+        assertEquals(mapOf("Tôi" to 166_667L, "An" to 166_667L, "Bình" to 166_666L, "Chi" to 0L), balances())
+        assertEquals(500_000L, fund())
+        assertEquals(ledger, db.transactionDao().observeBetween(0, Long.MAX_VALUE).first())
+        with(groups.observeExpenses(groupId).first().first()) {
+            assertEquals(GroupExpenseKind.SHARE_OUT, kind)
+            assertEquals("Để lại cho nhóm", title)
+            assertEquals(today, date)
+            assertFalse(coversDebt)
+        }
+    }
+
+    /** An used 150.000 more than An had, and left. */
+    private suspend fun anLeavesOwing() {
+        groups.addExpense(NewGroupExpense(groupId, "Nước", 150_000, null, listOf(member("An").id), today, ""))
+        leave("An")
+    }
+
+    @Test fun ac149_theGroupCanCoverWhatSomebodyOwed_withoutWhoIsNew() = runTest {
+        anLeavesOwing()
+        join("Em")
+        assertEquals(-50_000L, balances()["An"])
+
+        shareOut("An", "Tôi", "Bình", "Chi")
+
+        assertEquals(
+            mapOf("Tôi" to 83_333L, "An" to 0L, "Bình" to 83_333L, "Chi" to 183_334L, "Em" to 0L),
+            balances()
+        )
+        assertEquals(350_000L, fund())
+        with(groups.observeExpenses(groupId).first().first()) {
+            assertEquals("Nhóm gánh phần nợ", title)
+            assertTrue(coversDebt)
+        }
+    }
+
+    @Test fun ac150_oneDong_goesToTheFirstOne() = runTest {
+        groups.addExpense(NewGroupExpense(groupId, "Nước", 99_999, null, listOf(member("An").id), today, ""))
+        leave("An")
+        assertEquals(1L, balances()["An"])
+
+        shareOut("An", "Tôi", "Bình", "Chi")
+
+        assertEquals(mapOf("Tôi" to 100_001L, "An" to 0L, "Bình" to 100_000L, "Chi" to 200_000L), balances())
+        assertEquals(listOf(-1L, 0L, 0L), groups.observeExpenses(groupId).first().first().shares.map { it.amount })
+    }
+
+    @Test fun ac151_deletingTheEntry_bringsEveryBalanceBack_andItCannotBeEdited() = runTest {
+        anLeavesOwing()
+        val before = balances()
+        shareOut("An", "Tôi", "Chi")
+        val entry = groups.observeExpenses(groupId).first().first()
+        val asExpense = NewGroupExpense(groupId, "Khác", 1, null, entry.shares.map { it.memberId }, today, "")
+        GroupExpenseKind.entries.forEach { kind ->
+            val edited = runCatching { groups.updateExpense(entry.id, asExpense.copy(kind = kind)) }
+            assertTrue("$kind", edited.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertEquals(entry, groups.getExpense(entry.id))
+
+        groups.deleteExpense(entry.id)
+
+        assertEquals(before, balances())
+        assertEquals(350_000L, fund())
+    }
+
+    @Test fun ac153_onlyTheBalanceOfWhoLeft_andOnlyToPeopleWhoTakePart() = runTest {
+        anLeavesOwing()
+        leave("Chi")
+        val even = member("Bình").id
+        groups.addContribution(NewContribution(groupId, even, -100_000, today, ""))
+        leave("Bình")
+        join("Em")
+        val other = groups.createGroup(NewGroup("Lớp", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
+        val stranger = groups.observeMembers(other).first().single().id
+        val (an, chi) = listOf("An", "Chi").map { member(it).id }
+        val (me, em) = listOf("Tôi", "Em").map { member(it).id }
+        val before = groups.observeExpenses(groupId).first()
+
+        val refused = mapOf(
+            "takes part" to (me to listOf(em)),
+            "is even" to (even to listOf(me)),
+            "nobody picked" to (an to emptyList()),
+            "to somebody who left" to (an to listOf(me, chi)),
+            "to themselves" to (an to listOf(an)),
+            "to somebody twice" to (an to listOf(me, me)),
+            "to a stranger" to (an to listOf(me, stranger)),
+            "of a stranger" to (stranger to listOf(me))
+        )
+        refused.forEach { (case, input) ->
+            val result = runCatching { admin.shareOutBalance(groupId, input.first, input.second) }
+            assertTrue(case, result.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertEquals(before, groups.observeExpenses(groupId).first())
+
+        admin.shareOutBalance(groupId, an, listOf(me, em))
+        val again = runCatching { admin.shareOutBalance(groupId, an, listOf(me, em)) }
+        assertTrue("a second time", again.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(before.size + 1, groups.observeExpenses(groupId).first().size)
+    }
+
     @Test fun ac143_deletingAGroup_leavesTheOthers_andMyPersonalEntries() = runTest {
         val time = FakeTimeProvider(today, now = 5_000)
         val ledger =
@@ -238,10 +348,9 @@ class OfflineFirstGroupAdminRepositoryTest {
         groups.addExpense(
             NewGroupExpense(groupId, "Cầu", 90_000, an.id, listOf(an.id, chi.id), today, "", listOf("Dũng"))
         )
-        // Entries that other versions of the app write: money that is nobody's, and what Chi leaves to the others.
-        insertExpense("income", "INCOME", amount = -40_000, payer = null, shareOf = an)
+        groups.addExpense(newIncome(groupId, 40_000, listOf(an.id), today))
         leave("Chi")
-        insertExpense("share-out", "SHARE_OUT", amount = -balances().getValue("Chi"), payer = chi.id, shareOf = an)
+        admin.shareOutBalance(groupId, chi.id, listOf(an.id))
         val other = groups.createGroup(NewGroup("Lớp", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
         val myself = groups.observeMembers(other).first().single()
         groups.addContribution(NewContribution(other, myself.id, 70_000, today, ""))
@@ -269,12 +378,6 @@ class OfflineFirstGroupAdminRepositoryTest {
         assertTrue(ordinary.all { it.isEditable })
         ordinary.forEach { ledger.delete(it.id) }
         assertEquals(linked, ledger.observeBetween(today.minusDays(1), today).first())
-    }
-
-    private suspend fun insertExpense(id: String, kind: String, amount: Long, payer: String?, shareOf: Member) {
-        val day = today.toEpochDay()
-        db.groupExpenseDao().insertExpense(GroupExpenseEntity(id, groupId, kind, amount, payer, day, "", 1, 1, kind))
-        db.groupExpenseDao().insertShares(listOf(ExpenseShareEntity(id, shareOf.id, 0, amount)))
     }
 
     private fun count(sql: String): Int = db.query(sql, null).use {

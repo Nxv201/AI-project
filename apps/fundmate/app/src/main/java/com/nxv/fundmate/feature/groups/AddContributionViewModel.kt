@@ -8,8 +8,10 @@ import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.data.WalletRepository
 import com.nxv.fundmate.core.designsystem.FormLimits
 import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.GroupExpenseKind
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
+import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.PersonalEntry
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.feature.groups.MyWallets.Companion.KEY_WALLET
@@ -32,19 +34,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AddContributionUiState(
-    /** Everyone taking part, and the member this form is about, also when they left. */
+    /** Money that is nobody's, such as a donation or a fine, instead of money members pay in. */
+    val isIncome: Boolean = false,
+    /** Everyone taking part, and the people this form is about, also when they left. */
     val members: List<Member> = emptyList(),
-    /** Who pays in, each of them the same amount. Nobody is picked at first; exactly one person while editing. */
+    /**
+     * Who pays in, each of them the same amount: nobody at first, exactly one person while editing. Or who an income is
+     * shared among: everyone taking part at first.
+     */
     val selectedIds: Set<String> = emptySet(),
-    /** Members who already paid in during the month of [date]; nobody while editing. */
+    /** Members who already paid in during the month of [date]; nobody while editing or for an income. */
     val paidIds: Set<String> = emptySet(),
     val amountText: String = "",
     val date: LocalDate,
     val maxDate: LocalDate,
     val note: String = "",
-    /** True when the form changes a saved contribution instead of adding new ones. */
+    /** True when the form changes a saved entry instead of adding new ones. */
     val isEditing: Boolean = false,
-    /** True while the contribution being edited is read from the database. */
+    /** True while the entry being edited is read from the database. */
     val isLoading: Boolean = false,
     /** True when the contribution being edited has an entry in my personal ledger. */
     val hasPersonalEntry: Boolean = false,
@@ -63,8 +70,10 @@ data class AddContributionUiState(
     /** Picked although they already paid in that month: worth a warning, not an error. */
     val payingAgain: List<Member> get() = selectedMembers.filter { it.id in paidIds }
 
-    /** What each of [selectedMembers] pays. */
+    /** What each of [selectedMembers] pays, or the whole of an income. */
     val amount: Long get() = amountText.toLongOrNull() ?: 0L
+
+    /** What [selectedMembers] pay together. */
     val total: Long get() = amount * selectedMembers.size
 
     /** Saving, already saved, or still loading: the form ignores Save. */
@@ -72,7 +81,7 @@ data class AddContributionUiState(
     val canSave: Boolean get() = selectedMembers.isNotEmpty() && amount > 0 && !isBusy
 
     /** I am one of the payers, so the form asks which wallet of mine it comes from. */
-    val asksForWallet: Boolean get() = selectedMembers.any { it.isMe }
+    val asksForWallet: Boolean get() = !isIncome && selectedMembers.any { it.isMe }
     val writesPersonalEntry: Boolean get() = asksForWallet && personal != PersonalEntry.None
 
     /** Saving takes the entry out of my personal ledger: it is now someone else's money, or I want no entry. */
@@ -81,8 +90,9 @@ data class AddContributionUiState(
 }
 
 /**
- * Form for money paid into a fund. With [KEY_CONTRIBUTION_ID] in the [SavedStateHandle] it loads that contribution
- * once, then works on a draft like the add form. With [KEY_FOR_MEMBER] it starts with that member and what they owe.
+ * Form for money that comes into a fund: what members pay in, or an income that is nobody's. With
+ * [KEY_CONTRIBUTION_ID] or [KEY_INCOME_ID] in the [SavedStateHandle] it loads that entry once, then works on a draft
+ * like the add form. With [KEY_FOR_MEMBER] it starts with that member and what they owe.
  */
 @HiltViewModel
 class AddContributionViewModel @Inject constructor(
@@ -93,20 +103,38 @@ class AddContributionViewModel @Inject constructor(
 ) : ViewModel() {
     private val groupId: String = checkNotNull(savedStateHandle[KEY_GROUP_ID]) { "groupId missing" }
     private val editingId: String? = savedStateHandle[KEY_CONTRIBUTION_ID]
+    private val incomeId: String? = savedStateHandle[KEY_INCOME_ID]
+    private val isEditing = editingId != null || incomeId != null
     private val forMemberId: String? = savedStateHandle[KEY_FOR_MEMBER]
     private val today = timeProvider.today()
-    private val progress = MutableStateFlow(FormProgress(isLoading = editingId != null))
+    private val progress = MutableStateFlow(FormProgress(isLoading = isEditing))
 
     /** The contribution being edited, as it is saved. */
     private val original = MutableStateFlow<Contribution?>(null)
-    private val selectedIds = savedStateHandle.getStateFlow(KEY_MEMBERS, arrayListOf<String>())
+
+    /** Who is in the entry being edited, as it is saved. */
+    private val originalIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The two kinds of money have their own pick, so that trying the other kind loses nothing. */
+    private val people: Flow<People> = combine(
+        repository.observeMembers(groupId),
+        savedStateHandle.getStateFlow(KEY_IS_INCOME, incomeId != null),
+        savedStateHandle.getStateFlow(KEY_MEMBERS, arrayListOf<String>()),
+        savedStateHandle.getStateFlow<ArrayList<String>?>(KEY_SHARERS, null),
+        originalIds
+    ) { members, isIncome, payers, sharers, saved ->
+        // Somebody who left can still pay what they owe, but has no part in what comes in from now on.
+        val listed = members.pickable(if (isIncome) saved else saved + setOfNotNull(forMemberId))
+        val picked = if (isIncome) sharers ?: listed.map { it.id } else payers
+        People(isIncome, listed, picked.toSet())
+    }
     private val epochDay = savedStateHandle.getStateFlow(KEY_DATE, today.toEpochDay())
 
     /**
      * Read once per month chosen and not followed, or saving would warn about the people just saved. Not read while
      * editing: that never pays in twice.
      */
-    private val paidInMonth: Flow<PaidInMonth?> = if (editingId != null) {
+    private val paidInMonth: Flow<PaidInMonth?> = if (isEditing) {
         flowOf(null)
     } else {
         epochDay.map { YearMonth.from(LocalDate.ofEpochDay(it)) }
@@ -126,23 +154,23 @@ class AddContributionViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<AddContributionUiState> = combine(
-        repository.observeMembers(groupId),
-        selectedIds,
+        people,
         combine(savedStateHandle.getStateFlow(KEY_AMOUNT, ""), savedStateHandle.getStateFlow(KEY_NOTE, ""), ::Pair),
         combine(epochDay, paidInMonth, ::Pair),
         combine(progress, original, personal, ::Triple)
-    ) { members, selected, (amount, note), (day, paid), (p, contribution, personal) ->
+    ) { (isIncome, members, selectedIds), (amount, note), (day, paid), (p, contribution, personal) ->
         val date = LocalDate.ofEpochDay(day)
         AddContributionUiState(
-            members = members.pickable(setOfNotNull(contribution?.memberId, forMemberId)),
-            selectedIds = selected.toSet(),
+            isIncome = isIncome,
+            members = members,
+            selectedIds = selectedIds,
             // Right after the date moves to another month, this is still about the previous one.
-            paidIds = paid?.takeIf { it.month == YearMonth.from(date) }?.memberIds.orEmpty(),
+            paidIds = paid?.takeIf { !isIncome && it.month == YearMonth.from(date) }?.memberIds.orEmpty(),
             amountText = amount,
             date = date,
             maxDate = today,
             note = note,
-            isEditing = editingId != null,
+            isEditing = isEditing,
             isLoading = p.isLoading,
             hasPersonalEntry = contribution?.personal != null,
             wallets = personal.first,
@@ -155,10 +183,11 @@ class AddContributionViewModel @Inject constructor(
         viewModelScope,
         SharingStarted.Eagerly,
         AddContributionUiState(
+            isIncome = incomeId != null,
             date = today,
             maxDate = today,
-            isEditing = editingId != null,
-            isLoading = editingId != null
+            isEditing = isEditing,
+            isLoading = isEditing
         )
     )
 
@@ -169,6 +198,8 @@ class AddContributionViewModel @Inject constructor(
         }
         if (editingId != null) {
             viewModelScope.launch { load(editingId) }
+        } else if (incomeId != null) {
+            viewModelScope.launch { loadIncome(incomeId) }
         } else if (forMemberId != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true) {
             savedStateHandle[KEY_MEMBERS] = arrayListOf(forMemberId)
             // 0 leaves the amount empty.
@@ -177,28 +208,35 @@ class AddContributionViewModel @Inject constructor(
         }
     }
 
+    /** Only for something new: what is saved stays the kind it is. */
+    fun onIncomeChange(isIncome: Boolean) {
+        if (!isEditing) savedStateHandle[KEY_IS_INCOME] = isIncome
+    }
+
     /** Several people can pay in at once, but a saved contribution is one person's: picking another replaces them. */
     fun onMemberToggle(memberId: String) {
-        if (editingId != null) {
-            savedStateHandle[KEY_MEMBERS] = arrayListOf(memberId)
-            return
+        val picked = uiState.value.selectedIds
+        when {
+            editingId != null -> pick(listOf(memberId))
+            memberId in picked -> pick(picked - memberId)
+            else -> pick(picked + memberId)
         }
-        val picked = selectedIds.value.toMutableSet()
-        if (!picked.add(memberId)) picked.remove(memberId)
-        savedStateHandle[KEY_MEMBERS] = ArrayList(picked)
     }
 
     /** Picks everyone, or nobody when everyone is picked already. */
     fun onToggleAll() {
         val state = uiState.value
-        val picked = if (state.allSelected) emptyList() else state.members.map { it.id }
-        savedStateHandle[KEY_MEMBERS] = ArrayList(picked)
+        pick(if (state.allSelected) emptyList() else state.members.map { it.id })
     }
 
     /** Leaves out the people who already paid in that month. */
     fun onSkipPaid() {
-        val paid = uiState.value.paidIds
-        savedStateHandle[KEY_MEMBERS] = ArrayList(selectedIds.value.filterNot { it in paid })
+        val state = uiState.value
+        pick(state.selectedIds - state.paidIds)
+    }
+
+    private fun pick(memberIds: Collection<String>) {
+        savedStateHandle[if (uiState.value.isIncome) KEY_SHARERS else KEY_MEMBERS] = ArrayList(memberIds)
     }
 
     fun onAmountChange(text: String) {
@@ -230,14 +268,12 @@ class AddContributionViewModel @Inject constructor(
 
     private fun save(state: AddContributionUiState) {
         progress.update { it.copy(isSaving = true) }
-        val inputs = state.selectedMembers.map {
-            NewContribution(groupId, it.id, state.amount, state.date, state.note, state.personal)
-        }
         viewModelScope.launch {
-            if (editingId == null) {
-                repository.addContributions(inputs)
-            } else {
-                repository.updateContribution(editingId, inputs.single())
+            when {
+                incomeId != null -> repository.updateExpense(incomeId, state.toIncome(groupId))
+                state.isIncome -> repository.addExpense(state.toIncome(groupId))
+                editingId != null -> repository.updateContribution(editingId, state.toContributions(groupId).single())
+                else -> repository.addContributions(state.toContributions(groupId))
             }
             progress.update { it.copy(isSaving = false, saved = true) }
         }
@@ -260,13 +296,37 @@ class AddContributionViewModel @Inject constructor(
             savedStateHandle[KEY_LOADED] = true
         }
         original.value = contribution
+        originalIds.value = setOfNotNull(contribution?.memberId)
         progress.update { it.copy(isLoading = false, saved = contribution == null) }
     }
+
+    /** The same for an income. */
+    private suspend fun loadIncome(id: String) {
+        val income = repository.getExpense(id)
+        val sharers = income?.shares.orEmpty().map { it.memberId }
+        if (income != null && savedStateHandle.get<Boolean>(KEY_LOADED) != true) {
+            savedStateHandle[KEY_SHARERS] = ArrayList(sharers)
+            // Saved as an expense below 0.
+            savedStateHandle[KEY_AMOUNT] = (-income.amount).toString()
+            savedStateHandle[KEY_DATE] = income.date.toEpochDay()
+            savedStateHandle[KEY_NOTE] = income.note
+            savedStateHandle[KEY_LOADED] = true
+        }
+        originalIds.value = sharers.toSet()
+        progress.update { it.copy(isLoading = false, saved = income == null) }
+    }
+
+    /** Which kind of money it is, who can be picked for it, and who is. */
+    private data class People(val isIncome: Boolean, val members: List<Member>, val selectedIds: Set<String>)
 
     private data class PaidInMonth(val month: YearMonth, val memberIds: Set<String>)
 
     private companion object {
+        const val KEY_IS_INCOME = "isIncome"
         const val KEY_MEMBERS = "memberIds"
+
+        /** Who an income is shared among; null means "everyone" (the default). */
+        const val KEY_SHARERS = "sharerIds"
         const val KEY_AMOUNT = "amount"
         const val KEY_DATE = "date"
         const val KEY_NOTE = "note"
@@ -275,8 +335,23 @@ class AddContributionViewModel @Inject constructor(
         const val KEY_CONTRIBUTION_ID = "contributionId"
         const val KEY_FOR_MEMBER = "forMemberId"
         const val KEY_OWED = "owed"
+        const val KEY_INCOME_ID = "incomeId"
     }
 }
+
+private fun AddContributionUiState.toContributions(groupId: String) =
+    selectedMembers.map { NewContribution(groupId, it.id, amount, date, note, personal) }
+
+private fun AddContributionUiState.toIncome(groupId: String) = NewGroupExpense(
+    groupId = groupId,
+    title = NewGroupExpense.INCOME_TITLE,
+    amount = amount,
+    paidByMemberId = null,
+    participantIds = selectedMembers.map { it.id },
+    date = date,
+    note = note,
+    kind = GroupExpenseKind.INCOME
+)
 
 /** True in the draft of a form that edits something saved, once the form has been filled in with it. */
 internal const val KEY_LOADED = "loaded"

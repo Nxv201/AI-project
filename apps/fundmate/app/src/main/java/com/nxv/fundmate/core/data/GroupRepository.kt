@@ -41,7 +41,10 @@ interface GroupRepository {
      */
     suspend fun addContributions(inputs: List<NewContribution>): List<String>
 
-    /** Splits the amount equally among the participants. */
+    /**
+     * Splits the amount equally among the participants: what they carry of an expense, or what each gets of money that
+     * came in and is nobody's ([NewGroupExpense.kind]).
+     */
     suspend fun addExpense(input: NewGroupExpense): String
 
     /**
@@ -51,7 +54,7 @@ interface GroupRepository {
      */
     suspend fun updateContribution(id: String, input: NewContribution)
 
-    /** Changes an expense in place, within its group, and splits it again from scratch. */
+    /** Changes an expense in place, within its group and its kind, and splits it again from scratch. */
     suspend fun updateExpense(id: String, input: NewGroupExpense)
 
     /** Also removes the linked personal entries, if any. */

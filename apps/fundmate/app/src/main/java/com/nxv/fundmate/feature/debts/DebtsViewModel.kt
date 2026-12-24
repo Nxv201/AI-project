@@ -4,9 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nxv.fundmate.core.data.DebtRepository
-import com.nxv.fundmate.core.data.GroupRepository
+import com.nxv.fundmate.core.data.GroupAdminRepository
 import com.nxv.fundmate.core.data.TimeProvider
-import com.nxv.fundmate.core.domain.MyGroupBalances
 import com.nxv.fundmate.core.model.Debt
 import com.nxv.fundmate.core.model.DebtTotals
 import com.nxv.fundmate.core.model.MyGroupBalance
@@ -38,7 +37,7 @@ data class DebtsUiState(
 class DebtsViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: DebtRepository,
-    groupRepository: GroupRepository,
+    groupRepository: GroupAdminRepository,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -51,7 +50,7 @@ class DebtsViewModel @Inject constructor(
 
     val uiState: StateFlow<DebtsUiState> = combine(
         repository.observeDebts(),
-        MyGroupBalances.observe(groupRepository),
+        groupRepository.observeMyBalances(),
         dialog
     ) { debts, groups, draft ->
         val withBalance = groups.filter { it.balance != 0L }
