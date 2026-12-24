@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
+import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
+import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.GroupEdit
 import com.nxv.fundmate.core.model.Member
@@ -13,7 +15,10 @@ import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.core.model.PayoutInfo
+import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.addContribution
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -208,6 +213,73 @@ class OfflineFirstGroupAdminRepositoryTest {
             fail("Expected IllegalArgumentException")
         } catch (_: IllegalArgumentException) {
         }
+    }
+
+    @Test fun payoutInfo_isAsIfThePayoutBeingEditedWasNotThere() = runTest {
+        val (me, an) = members()
+        groups.addExpense(NewGroupExpense(groupId, "Cầu", 30_000, me.id, listOf(an.id), today, ""))
+        assertEquals(PayoutInfo(130_000, 500_000, 30_000), admin.payoutInfo(groupId, me.id, null))
+        assertEquals(PayoutInfo(70_000, 500_000, 0), admin.payoutInfo(groupId, an.id, null))
+
+        val payout = groups.addContribution(NewContribution(groupId, me.id, -100_000, today, ""))
+
+        assertEquals(PayoutInfo(130_000, 500_000, 30_000), admin.payoutInfo(groupId, me.id, payout))
+        assertEquals(PayoutInfo(30_000, 400_000, 0), admin.payoutInfo(groupId, me.id, null))
+    }
+
+    @Test fun ac143_deletingAGroup_leavesTheOthers_andMyPersonalEntries() = runTest {
+        val time = FakeTimeProvider(today, now = 5_000)
+        val ledger =
+            OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
+        val (me, an) = members()
+        val chi = member("Chi")
+        groups.addContribution(NewContribution(groupId, me.id, 50_000, today, ""))
+        groups.addContribution(NewContribution(groupId, me.id, -20_000, today, ""))
+        groups.addExpense(
+            NewGroupExpense(groupId, "Cầu", 90_000, an.id, listOf(an.id, chi.id), today, "", listOf("Dũng"))
+        )
+        // Entries that other versions of the app write: money that is nobody's, and what Chi leaves to the others.
+        insertExpense("income", "INCOME", amount = -40_000, payer = null, shareOf = an)
+        leave("Chi")
+        insertExpense("share-out", "SHARE_OUT", amount = -balances().getValue("Chi"), payer = chi.id, shareOf = an)
+        val other = groups.createGroup(NewGroup("Lớp", listOf(NewMember("Tôi", MemberRole.TREASURER, isMe = true))))
+        val myself = groups.observeMembers(other).first().single()
+        groups.addContribution(NewContribution(other, myself.id, 70_000, today, ""))
+        groups.addExpense(NewGroupExpense(other, "Hoa", 10_000, null, listOf(myself.id), today, "", listOf("Em")))
+        val entries = ledger.observeBetween(today.minusDays(1), today).first()
+        val cash = db.walletDao().sumOf(Wallet.DEFAULT_ID)
+        assertEquals(4, entries.size)
+
+        admin.deleteGroup(groupId)
+
+        assertEquals(listOf("Lớp" to 65_000L), groups.observeGroups().first().map { it.group.name to it.fund })
+        val rows = listOf("members", "contributions", "group_expenses", "expense_shares", "guest_payments")
+            .map { count("SELECT COUNT(*) FROM $it") }
+        assertEquals(listOf(1, 1, 1, 1, 1), rows)
+        val after = ledger.observeBetween(today.minusDays(1), today).first()
+        val (linked, ordinary) = after.partition { it.isLinkedToGroup }
+        assertEquals(1, linked.size)
+        assertEquals(
+            entries.toSet(),
+            linked.toSet() + ordinary.map { now ->
+                now.copy(sourceContributionId = entries.single { it.id == now.id }.sourceContributionId)
+            }
+        )
+        assertEquals(cash, db.walletDao().sumOf(Wallet.DEFAULT_ID))
+        assertTrue(ordinary.all { it.isEditable })
+        ordinary.forEach { ledger.delete(it.id) }
+        assertEquals(linked, ledger.observeBetween(today.minusDays(1), today).first())
+    }
+
+    private suspend fun insertExpense(id: String, kind: String, amount: Long, payer: String?, shareOf: Member) {
+        val day = today.toEpochDay()
+        db.groupExpenseDao().insertExpense(GroupExpenseEntity(id, groupId, kind, amount, payer, day, "", 1, 1, kind))
+        db.groupExpenseDao().insertShares(listOf(ExpenseShareEntity(id, shareOf.id, 0, amount)))
+    }
+
+    private fun count(sql: String): Int = db.query(sql, null).use {
+        it.moveToFirst()
+        it.getInt(0)
     }
 
     @Test fun whoLeftBefore_isNotTouchedByALaterEdit() = runTest {

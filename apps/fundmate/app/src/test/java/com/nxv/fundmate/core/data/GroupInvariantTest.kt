@@ -15,6 +15,8 @@ import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.testing.FakeTimeProvider
 import java.time.LocalDate
 import kotlin.random.Random
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,6 +73,35 @@ class GroupInvariantTest {
         repeat(STEPS) { step -> assertRules("step $step: ${changeSomething()}") }
     }
 
+    /**
+     * What I paid out of pocket is all that my ledger does not know about. That holds as long as I let it write down
+     * everything, and change nothing that a later payout already counted with.
+     */
+    @Test fun ac112_myWallets_areOffByWhatIPaidOutOfPocket() = runTest(timeout = 3.minutes) {
+        val me = members.first()
+        fun expense() = newExpense().copy(paidByMemberId = me.id)
+        repeat(STEPS) { step ->
+            val moves = db.memberDao().advanceMoves(me.id)
+            val changeable = moves.drop(maxOf(0, moves.indexOfLast { it.delta <= 0 })).randomOrNull(random)
+            val what = random.nextInt(6)
+            when {
+                what == 0 -> groups.addContributions(listOf(newContribution(me)))
+                what <= 2 -> groups.addContributions(listOf(newPayout(me)))
+                what == 3 || changeable == null -> groups.addExpense(expense())
+                changeable.delta > 0 && what == 4 -> groups.deleteExpense(changeable.id)
+                changeable.delta > 0 -> groups.updateExpense(changeable.id, expense())
+                what == 4 -> groups.deleteContributions(listOf(changeable.id))
+                else -> groups.updateContribution(changeable.id, newPayout(me))
+            }
+
+            val paidIn = groups.observeContributions(groupId).first().sumOf { it.amount }
+            val advanced = groups.observeExpenses(groupId).first().sumOf { it.amount }
+            val real = -paidIn - advanced
+            val open = admin.payoutInfo(groupId, me.id, null).openAdvance
+            assertEquals("step $step", open, db.walletDao().sumOf(Wallet.DEFAULT_ID) - real)
+        }
+    }
+
     /** Adds, changes or deletes something at random. Returns what it did, for the message of a failure. */
     private suspend fun changeSomething(): String = when (random.nextInt(5)) {
         0 -> changeMembers()
@@ -104,21 +136,28 @@ class GroupInvariantTest {
     private fun newName() = "Tên ${newNames++}"
 
     private suspend fun changeContributions(): String {
-        val saved = groups.observeContributions(groupId).first().randomOrNull(random)?.id
-        val inputs = somePeople().map { newContribution(it) }
+        val saved = groups.observeContributions(groupId).first().randomOrNull(random)
         return when {
             saved == null || random.nextInt(3) == 0 -> {
+                val people = somePeople()
+                val payout = random.nextInt(3) == 0
+                val inputs = if (payout) listOf(newPayout(people.first())) else people.map { newContribution(it) }
                 groups.addContributions(inputs)
                 "add $inputs"
             }
 
             random.nextBoolean() -> {
-                groups.updateContribution(saved, inputs.first())
-                "change $saved to ${inputs.first()}"
+                val input = if (saved.isPayout) {
+                    newPayout(members.single { it.id == saved.memberId })
+                } else {
+                    newContribution(members.random(random))
+                }
+                groups.updateContribution(saved.id, input)
+                "change $saved to $input"
             }
 
             else -> {
-                groups.deleteContributions(listOf(saved))
+                groups.deleteContributions(listOf(saved.id))
                 "delete contribution $saved"
             }
         }
@@ -161,15 +200,25 @@ class GroupInvariantTest {
             assertEquals(after, expense.amount, expense.shares.sumOf { it.amount } + expense.guestTotal)
         }
 
-        // My personal ledger has exactly what I paid in.
-        val mine = contributions.filter { it.memberId == members.first().id }.map { Triple(it.id, it.amount, it.date) }
-        val booked = ledger.observeBetween(today.minusDays(DAYS), today).first()
-            .map { Triple(it.sourceContributionId, it.amount, it.date) }
-        assertEquals(after, mine.size, booked.size)
-        assertEquals(after, mine.toSet(), booked.toSet())
+        // My personal ledger has exactly what I paid in, and nothing else but money I got back.
+        val (back, paidIn) = contributions.filter { it.memberId == members.first().id }.partition { it.isPayout }
+        val (income, expense) = ledger.observeBetween(today.minusDays(DAYS), today).first()
+            .partition { it.type == TransactionType.INCOME }
+        assertEquals(after, paidIn.size, expense.size)
+        assertEquals(
+            after,
+            paidIn.map { Triple(it.id, it.amount, it.date) }.toSet(),
+            expense.map { Triple(it.sourceContributionId, it.amount, it.date) }.toSet()
+        )
+        income.forEach { entry ->
+            val payout = back.single { it.id == entry.sourceContributionId }
+            assertTrue(after, entry.amount in 1..-payout.amount && entry.date == payout.date)
+        }
     }
 
     private fun newContribution(member: Member) = NewContribution(groupId, member.id, amount(), day(), "")
+
+    private fun newPayout(member: Member) = newContribution(member).let { it.copy(amount = -it.amount) }
 
     private fun newExpense() = NewGroupExpense(
         groupId = groupId,

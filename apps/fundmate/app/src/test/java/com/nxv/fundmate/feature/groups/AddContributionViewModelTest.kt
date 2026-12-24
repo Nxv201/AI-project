@@ -121,6 +121,11 @@ class AddContributionViewModelTest {
         val handle = club()
         paidIn(handle, setOf("An", "Bình"), LocalDate.of(2026, 12, 3))
         paidIn(handle, setOf("Chi"), LocalDate.of(2025, 12, 31))
+        val chi = repository.contributions.value.last()
+        // AC141: getting money back is not paying in.
+        repository.addContribution(
+            NewContribution(chi.groupId, chi.memberId, -50_000, LocalDate.of(2026, 12, 3), "")
+        )
         val vm = viewModel(handle)
         vm.onDateChange(LocalDate.of(2026, 12, 5))
         vm.onAmountChange("200.000")

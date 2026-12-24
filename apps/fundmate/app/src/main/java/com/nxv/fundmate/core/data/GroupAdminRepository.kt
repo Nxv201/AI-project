@@ -7,9 +7,10 @@ import com.nxv.fundmate.core.model.EditedMember
 import com.nxv.fundmate.core.model.GroupEdit
 import com.nxv.fundmate.core.model.MemberBalance
 import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.PayoutInfo
 import javax.inject.Inject
 
-/** Changes to a group itself: its name and who is in it. Money goes through [GroupRepository]. */
+/** A group itself: its name, who is in it, and what they have in the fund. Money moves through [GroupRepository]. */
 interface GroupAdminRepository {
     /** Everyone the group ever had, also those who left, in member order. */
     suspend fun memberBalances(groupId: String): List<MemberBalance>
@@ -20,6 +21,15 @@ interface GroupAdminRepository {
      * entries. Needs "me", exactly one treasurer, and names nobody else in the group has or had.
      */
     suspend fun updateGroup(input: GroupEdit)
+
+    /** With [editingId], everything is as if that payout had not been recorded yet. */
+    suspend fun payoutInfo(groupId: String, memberId: String, editingId: String?): PayoutInfo
+
+    /**
+     * Deletes the group with everyone and every entry in it. What it wrote in my personal ledger stays, as ordinary
+     * entries, so no wallet changes.
+     */
+    suspend fun deleteGroup(groupId: String)
 }
 
 class OfflineFirstGroupAdminRepository @Inject constructor(
@@ -69,6 +79,27 @@ class OfflineFirstGroupAdminRepository @Inject constructor(
             memberDao.update((kept + left).filter { it !in unchanged }.map { it.copy(updatedAt = now) })
             groupDao.insertMembers(added)
         }
+    }
+
+    override suspend fun payoutInfo(groupId: String, memberId: String, editingId: String?): PayoutInfo {
+        val balances = memberDao.balances(groupId)
+        val row = requireNotNull(balances.find { it.member.id == memberId }) { "Member is not in this group" }
+        val editing = editingId?.let { database.contributionDao().getById(it) }?.contribution?.amount ?: 0L
+        return PayoutInfo(
+            balance = row.balance - editing,
+            // The balances of everyone, also of who left, always add up to the fund.
+            fund = balances.sumOf { it.balance } - editing,
+            openAdvance = if (row.member.isMe) memberDao.advanceMoves(memberId).openAdvance(editingId) else 0L
+        )
+    }
+
+    override suspend fun deleteGroup(groupId: String) = database.withTransaction {
+        // In this order: nothing may still point to what is deleted, and no CASCADE may reach my personal ledger.
+        database.transactionDao().unlinkGroup(groupId, timeProvider.nowMillis())
+        database.groupExpenseDao().deleteByGroup(groupId)
+        database.contributionDao().deleteByGroup(groupId)
+        memberDao.deleteByGroup(groupId)
+        groupDao.deleteGroup(groupId)
     }
 }
 

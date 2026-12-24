@@ -22,6 +22,7 @@ import com.nxv.fundmate.feature.groups.GroupDetailActions
 import com.nxv.fundmate.feature.groups.GroupDetailRoute as GroupDetailScreenRoute
 import com.nxv.fundmate.feature.groups.GroupFormRoute
 import com.nxv.fundmate.feature.groups.GroupListRoute
+import com.nxv.fundmate.feature.groups.PayoutRoute as PayoutScreenRoute
 import com.nxv.fundmate.feature.ledger.AddTransactionRoute as AddTransactionScreenRoute
 import com.nxv.fundmate.feature.ledger.LedgerRoute as LedgerScreenRoute
 import com.nxv.fundmate.feature.savings.SavingsRoute as SavingsScreenRoute
@@ -153,6 +154,7 @@ private fun NavGraphBuilder.groupScreens(navController: NavHostController) {
                         AddContributionRoute(member.groupId, forMemberId = member.id, owed = owed)
                     )
                 },
+                onPayOut = { navController.navigate(PayoutRoute(it.groupId, forMemberId = it.id)) },
                 onRename = { navController.navigate(EditGroupRoute(it.groupId, renameId = it.id)) },
                 onLeave = { navController.navigate(EditGroupRoute(it.groupId, leaveId = it.id)) },
                 onBringBack = { navController.navigate(EditGroupRoute(it.groupId, bringBackId = it.id)) }
@@ -168,12 +170,18 @@ private fun NavGraphBuilder.groupScreens(navController: NavHostController) {
     composable<AddContributionRoute> {
         AddContributionScreenRoute(onBack = navController::popBackStack)
     }
+    composable<PayoutRoute> {
+        PayoutScreenRoute(onBack = navController::popBackStack)
+    }
     composable<AddExpenseRoute> {
         AddExpenseScreenRoute(onBack = navController::popBackStack)
     }
 }
 
 private fun NavHostController.openEditForm(item: GroupHistoryItem) = when (item) {
-    is GroupHistoryItem.ContributionItem -> navigate(AddContributionRoute(item.contribution.groupId, item.id))
+    is GroupHistoryItem.ContributionItem -> with(item.contribution) {
+        navigate(if (isPayout) PayoutRoute(groupId, contributionId = id) else AddContributionRoute(groupId, id))
+    }
+
     is GroupHistoryItem.ExpenseItem -> navigate(AddExpenseRoute(item.expense.groupId, item.id))
 }

@@ -96,7 +96,9 @@ class OfflineFirstGroupRepository @Inject constructor(
         val groupId = requireNotNull(inputs.map { it.groupId }.distinct().singleOrNull()) {
             "Contributions must be for one group"
         }
-        require(inputs.all { it.amount > 0 }) { "Amount must be positive" }
+        require(inputs.all { it.amount > 0 } || (inputs.size == 1 && inputs.single().amount < 0)) {
+            "Amounts must be positive, except for one payout on its own"
+        }
         // Read once: contributions saved together share it.
         val now = timeProvider.nowMillis()
         val contributions = inputs.map { input ->
@@ -126,7 +128,7 @@ class OfflineFirstGroupRepository @Inject constructor(
     }
 
     override suspend fun updateContribution(id: String, input: NewContribution) {
-        require(input.amount > 0) { "Amount must be positive" }
+        require(input.amount != 0L) { "Amount is 0" }
         val now = timeProvider.nowMillis()
         database.withTransaction {
             val existing = requireNotNull(contributionDao.getById(id)) { "Unknown contribution" }.contribution
@@ -134,6 +136,9 @@ class OfflineFirstGroupRepository @Inject constructor(
             val group = requireNotNull(groupDao.getGroup(existing.groupId)) { "Unknown group" }
             val member = groupDao.getMembers(existing.groupId).find { it.id == input.memberId }
             requireNotNull(member) { "Member is not in this group" }
+            val isPayout = input.amount < 0
+            require(isPayout == (existing.amount < 0)) { "Money paid in and money given back are not swapped" }
+            require(!isPayout || member.id == existing.memberId) { "The money was given back to somebody else" }
             val updated = existing.copy(
                 memberId = member.id,
                 amount = input.amount,

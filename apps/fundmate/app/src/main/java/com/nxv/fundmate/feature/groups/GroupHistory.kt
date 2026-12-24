@@ -96,11 +96,11 @@ private fun HistoryRow(
 @Composable
 private fun historyText(item: GroupHistoryItem, membersById: Map<String, Member>): Triple<String, String, Long> =
     when (item) {
-        is GroupHistoryItem.ContributionItem -> Triple(
-            stringResource(R.string.group_contribution_row, memberLabel(membersById[item.contribution.memberId])),
-            item.contribution.note,
-            item.contribution.amount
-        )
+        is GroupHistoryItem.ContributionItem -> {
+            val entry = item.contribution
+            val label = if (entry.isPayout) R.string.group_payout_row else R.string.group_contribution_row
+            Triple(stringResource(label, memberLabel(membersById[entry.memberId])), entry.note, entry.amount)
+        }
 
         is GroupHistoryItem.ExpenseItem -> {
             val expense = item.expense

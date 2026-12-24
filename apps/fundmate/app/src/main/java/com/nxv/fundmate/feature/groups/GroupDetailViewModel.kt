@@ -3,6 +3,7 @@ package com.nxv.fundmate.feature.groups
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nxv.fundmate.core.data.GroupAdminRepository
 import com.nxv.fundmate.core.data.GroupRepository
 import com.nxv.fundmate.core.data.TimeProvider
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
@@ -13,16 +14,22 @@ import com.nxv.fundmate.core.model.Member
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface GroupDetailUiState {
     data object Loading : GroupDetailUiState
 
     data object NotFound : GroupDetailUiState
+
+    /** The group was deleted on this screen, which has nothing left to show. */
+    data object Deleted : GroupDetailUiState
 
     data class Success(
         val group: Group,
@@ -57,17 +64,24 @@ sealed interface GroupDetailUiState {
 class GroupDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: GroupRepository,
+    private val admin: GroupAdminRepository,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
     val groupId: String = checkNotNull(savedStateHandle[KEY_GROUP_ID]) { "groupId missing" }
+
+    /** Shown instead of the group from the moment it is being deleted; null until then. */
+    private val deletion = MutableStateFlow<GroupDetailUiState?>(null)
 
     val uiState: StateFlow<GroupDetailUiState> = combine(
         repository.observeGroup(groupId),
         repository.observeMembers(groupId),
         repository.observeContributions(groupId),
-        repository.observeExpenses(groupId)
-    ) { group, members, contributions, expenses ->
-        if (group == null) {
+        repository.observeExpenses(groupId),
+        deletion
+    ) { group, members, contributions, expenses, deleting ->
+        if (deleting != null) {
+            deleting
+        } else if (group == null) {
             GroupDetailUiState.NotFound
         } else {
             GroupDetailUiState.Success(
@@ -89,6 +103,16 @@ class GroupDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (contributions.isNotEmpty()) repository.deleteContributions(contributions.map { it.id })
             expenses.forEach { repository.deleteExpense(it.id) }
+        }
+    }
+
+    fun onDeleteGroup() {
+        // Before the group goes, or the screen would say for a moment that it cannot be found.
+        if (!deletion.compareAndSet(null, GroupDetailUiState.Loading)) return
+        viewModelScope.launch {
+            // Confirmed already: leaving the screen must not call it off.
+            withContext(NonCancellable) { admin.deleteGroup(groupId) }
+            deletion.value = GroupDetailUiState.Deleted
         }
     }
 }

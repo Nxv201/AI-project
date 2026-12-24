@@ -48,6 +48,7 @@ class MemberSheetTest {
         )
         val actions = GroupDetailActions(
             onContributeFor = { who, owed -> done += "contribute ${who.id} $owed" },
+            onPayOut = { done += "pay out ${it.id}" },
             onRename = { done += "rename ${it.id}" },
             onLeave = { done += "leave ${it.id}" },
             onBringBack = { done += "bring back ${it.id}" }
@@ -76,7 +77,7 @@ class MemberSheetTest {
 
     @Test fun ac126_ac128_whoTakesPart_canPayWhatTheyOwe_beRenamed_orLeave() {
         show(contributed = 190_000)
-        assertNothingCalled("Thu nợ", "Cho tham gia lại")
+        assertNothingCalled("Thu nợ", "Trả lại tiền", "Cho tham gia lại")
 
         listOf("Đóng quỹ", "Đổi tên", "Cho nghỉ").forEach { composeRule.onNodeWithText(it).performClick() }
 
@@ -86,17 +87,20 @@ class MemberSheetTest {
     @Test fun ac126_ac127_whoLeft_canPayWhatTheyOwe_orComeBack() {
         show(contributed = 190_000, leftOn = LocalDate.of(2026, 10, 12))
         composeRule.onNodeWithText("Đã nghỉ từ 12/10/2026").assertIsDisplayed()
-        assertNothingCalled("Đóng quỹ", "Đổi tên", "Cho nghỉ")
+        assertNothingCalled("Đóng quỹ", "Trả lại tiền", "Đổi tên", "Cho nghỉ")
 
         listOf("Thu nợ 50.000đ", "Cho tham gia lại").forEach { composeRule.onNodeWithText(it).performClick() }
 
         assertEquals(listOf("close", "contribute m1 50000", "close", "bring back m1"), done)
     }
 
-    @Test fun ac127_whoLeftWithMoneyInTheFund_hasNothingToPay() {
+    @Test fun ac127_whoLeftWithMoneyInTheFund_canOnlyGetItBack() {
         show(contributed = 400_000, leftOn = day)
-
         assertNothingCalled("Đóng quỹ", "Thu nợ")
+
+        composeRule.onNodeWithText("Trả lại tiền").performClick()
+
+        assertEquals(listOf("close", "pay out m1"), done)
     }
 
     @Test fun ac128_iCannotLeave_andPayInWithoutAnAmountWhenIOweNothing() {

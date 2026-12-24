@@ -205,6 +205,9 @@
     <string name="create_group_treasurer">Chọn %1$s làm thủ quỹ</string>
     <string name="create_group_duplicate">Tên bị trùng</string>
     <string name="group_edit">Sửa nhóm</string>
+    <string name="group_remove">Xoá nhóm</string>
+    <string name="group_remove_title">Xoá %1$s?</string>
+    <string name="group_remove_text">Xoá hết thành viên và mọi khoản của nhóm. Không lấy lại được. Các khoản trong sổ cá nhân của bạn vẫn giữ.</string>
     <string name="group_edit_former_name">Trùng tên người đã nghỉ. Cho tham gia lại ở dưới, hoặc đặt tên khác.</string>
     <string name="group_edit_new_members">Người mới bắt đầu từ 0đ. Muốn tính họ vào khoản cũ thì mở khoản đó ra sửa.</string>
     <string name="group_edit_treasurer_me">Thủ quỹ sẽ là %1$s.</string>
@@ -227,11 +230,13 @@
     <string name="group_balance_owes">đang nợ</string>
     <string name="group_balance_even">không dư không nợ</string>
     <string name="group_contribution_row">%1$s đóng quỹ</string>
+    <string name="group_payout_row">Trả lại %1$s</string>
     <string name="group_paid_by_fund">Trả từ quỹ</string>
     <string name="group_paid_by_member">%1$s trả</string>
     <string name="group_delete">Xoá</string>
     <string name="group_delete_title">Xoá khoản này?</string>
     <string name="group_delete_contribution_me">Khoản chi \"Quỹ nhóm\" trong sổ cá nhân cũng sẽ bị xoá.</string>
+    <string name="group_delete_payout_me">Khoản thu trong sổ cá nhân cũng sẽ bị xoá.</string>
     <string name="group_delete_text">Số dư sẽ được tính lại. Không hoàn tác được.</string>
     <plurals name="group_delete_together">
         <item quantity="other">Khoản này được ghi cùng lần với %1$d khoản khác.</item>
@@ -273,6 +278,16 @@
         <item quantity="other">Tổng %1$s cho %2$d người</item>
     </plurals>
 
+    <string name="payout_title">Trả lại tiền</string>
+    <string name="payout_edit_title">Sửa khoản trả lại</string>
+    <string name="payout_amount">Số tiền trả lại (đ)</string>
+    <string name="payout_without_this">Chưa tính khoản này: %1$s</string>
+    <string name="payout_over_balance">Nhiều hơn số dư. Sau khi trả, %1$s sẽ nợ %2$s.</string>
+    <string name="payout_over_fund">Quỹ chỉ còn %1$s.</string>
+    <string name="payout_wallet">Tiền về ví nào của bạn?</string>
+    <string name="payout_own_money">Trong %1$s này có %2$s bạn từng ứng, sổ cá nhân chưa trừ nên không ghi lại. Ghi thu %3$s vào %4$s.</string>
+    <string name="payout_all_own_money">%1$s này là tiền bạn từng ứng, sổ cá nhân chưa trừ nên không ghi lại.</string>
+
     <string name="expense_title">Ghi chi nhóm</string>
     <string name="expense_edit_title">Sửa khoản chi</string>
     <string name="expense_name">Chi cho việc gì (vd: Thuê sân)</string>
@@ -300,6 +315,7 @@
     <string name="report_member">- %1$s: %2$s</string>
     <string name="report_member_noted">- %1$s: %2$s (%3$s)</string>
     <string name="report_contribution_line">- %1$s %2$s đóng quỹ: %3$s</string>
+    <string name="report_payout_line">- %1$s Trả lại %2$s: %3$s</string>
     <plurals name="report_contributions_line">
         <item quantity="other">- %1$s %2$d người đóng quỹ: %3$s/người</item>
     </plurals>

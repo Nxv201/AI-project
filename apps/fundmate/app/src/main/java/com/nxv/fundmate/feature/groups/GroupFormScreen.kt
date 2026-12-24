@@ -219,14 +219,14 @@ internal fun awayText(resources: Resources, person: MemberBalance): String {
         person.isDeletedOnceAway -> R.string.group_edit_deletes
         else -> R.string.group_edit_leaves
     }
-    val balance = person.balance
-    val balanceText = if (balance == 0L) {
-        null
-    } else {
-        val label = if (balance > 0) R.string.group_balance_credit else R.string.group_balance_owes
-        resources.getString(label) + " " + VndFormatter.format(abs(balance))
-    }
-    return person.member.name + " · " + listOfNotNull(resources.getString(status), balanceText).joinToString()
+    val balance = if (person.balance == 0L) null else balanceText(resources, person.balance)
+    return person.member.name + " · " + listOfNotNull(resources.getString(status), balance).joinToString()
+}
+
+/** "đang dư 200.000đ" */
+internal fun balanceText(resources: Resources, balance: Long): String {
+    val label = if (balance < 0) R.string.group_balance_owes else R.string.group_balance_credit
+    return resources.getString(label) + " " + VndFormatter.format(abs(balance))
 }
 
 @Preview(showBackground = true)

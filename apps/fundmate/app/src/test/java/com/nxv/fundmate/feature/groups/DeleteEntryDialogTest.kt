@@ -30,6 +30,8 @@ class DeleteEntryDialogTest {
         assertEquals("Khoản chi \"Quỹ nhóm\" trong sổ cá nhân cũng sẽ bị xoá.", question(inMyLedger))
         assertEquals("Số dư sẽ được tính lại. Không hoàn tác được.", question(paidIn("m0")))
         assertEquals("Số dư sẽ được tính lại. Không hoàn tác được.", question(paidIn("m1")))
+        val payout = inMyLedger.copy(inMyLedger.contribution.copy(amount = -250_000))
+        assertEquals("Khoản thu trong sổ cá nhân cũng sẽ bị xoá.", question(payout))
     }
 
     @Test fun ac102_savedTogether_countsTheOthers_andWarnsAboutMyLedger() {

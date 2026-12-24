@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
@@ -32,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,12 +84,17 @@ fun GroupDetailRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
+    val deleted = uiState == GroupDetailUiState.Deleted
+    LaunchedEffect(deleted) {
+        if (deleted) onBack()
+    }
     GroupDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onContribute = { onContribute(viewModel.groupId) },
         onAddExpense = { onAddExpense(viewModel.groupId) },
         onDelete = viewModel::onDelete,
+        onDeleteGroup = viewModel::onDeleteGroup,
         onShare = { state ->
             val report = FundReportFormatter.format(resources, state, viewModel.reportDate())
             val send = Intent(Intent.ACTION_SEND)
@@ -112,7 +117,8 @@ fun GroupDetailScreen(
     onDelete: (List<GroupHistoryItem>) -> Unit,
     modifier: Modifier = Modifier,
     onShare: (GroupDetailUiState.Success) -> Unit = {},
-    actions: GroupDetailActions = GroupDetailActions()
+    actions: GroupDetailActions = GroupDetailActions(),
+    onDeleteGroup: () -> Unit = {}
 ) {
     // Only the id is saved; the item is looked up again so a stale object is never deleted.
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -139,18 +145,21 @@ fun GroupDetailScreen(
                         RoundIconButton(onClick = { onShare(uiState) }) {
                             Icon(Icons.Filled.Share, stringResource(R.string.report_share))
                         }
-                        RoundIconButton(onClick = { actions.onEditGroup(uiState.group.id, false) }) {
-                            Icon(Icons.Outlined.Edit, stringResource(R.string.group_edit))
-                        }
+                        GroupDetailMenu(
+                            groupName = uiState.group.name,
+                            onEdit = { actions.onEditGroup(uiState.group.id, false) },
+                            onDelete = onDeleteGroup
+                        )
                     }
                 }
             )
         }
     ) { padding ->
         when (uiState) {
-            GroupDetailUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            GroupDetailUiState.Loading, GroupDetailUiState.Deleted ->
+                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                    CircularProgressIndicator()
+                }
 
             GroupDetailUiState.NotFound -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                 Text(stringResource(R.string.groups_not_found))
