@@ -3,31 +3,28 @@ package com.nxv.fundmate.core.data
 import androidx.room.withTransaction
 import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.dao.ContributionDao
+import com.nxv.fundmate.core.database.dao.ContributionWithEntry
 import com.nxv.fundmate.core.database.dao.GroupDao
 import com.nxv.fundmate.core.database.dao.GroupExpenseDao
-import com.nxv.fundmate.core.database.dao.TransactionDao
-import com.nxv.fundmate.core.database.dao.defaultWalletId
 import com.nxv.fundmate.core.database.entity.ContributionEntity
 import com.nxv.fundmate.core.database.entity.ExpenseShareEntity
 import com.nxv.fundmate.core.database.entity.GroupEntity
 import com.nxv.fundmate.core.database.entity.GroupExpenseEntity
 import com.nxv.fundmate.core.database.entity.GuestPaymentEntity
 import com.nxv.fundmate.core.database.entity.MemberEntity
-import com.nxv.fundmate.core.database.entity.TransactionEntity
 import com.nxv.fundmate.core.domain.SplitCalculator
-import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Contribution
 import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.Group
 import com.nxv.fundmate.core.model.GroupExpense
 import com.nxv.fundmate.core.model.GroupSummary
 import com.nxv.fundmate.core.model.GuestPayment
+import com.nxv.fundmate.core.model.LinkedEntry
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
-import com.nxv.fundmate.core.model.TransactionType
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
@@ -43,7 +40,6 @@ class OfflineFirstGroupRepository @Inject constructor(
     private val groupDao: GroupDao,
     private val contributionDao: ContributionDao,
     private val expenseDao: GroupExpenseDao,
-    private val transactionDao: TransactionDao,
     private val timeProvider: TimeProvider
 ) : GroupRepository {
 
@@ -70,10 +66,7 @@ class OfflineFirstGroupRepository @Inject constructor(
         val sharesByExpense = shares.groupBy { it.expenseId }
         val guestsByExpense = guests.groupBy { it.expenseId }
         expenses.map { expense ->
-            expense.toModel(
-                shares = sharesByExpense[expense.id].orEmpty().map { ExpenseShare(it.memberId, it.shareAmount) },
-                guests = guestsByExpense[expense.id].orEmpty().map { GuestPayment(it.name, it.amount) }
-            )
+            expense.toModel(sharesByExpense[expense.id].orEmpty(), guestsByExpense[expense.id].orEmpty())
         }
     }.flowOn(Dispatchers.Default) // Joins years of expenses with their shares: keep that off the main thread.
 
@@ -122,92 +115,145 @@ class OfflineFirstGroupRepository @Inject constructor(
             val members = groupDao.getMembers(groupId).associateBy { it.id }
             require(contributions.all { it.memberId in members }) { "Member is not in this group" }
             contributionDao.insertAll(contributions)
-            contributions.filter { members.getValue(it.memberId).isMe }.forEach { contribution ->
-                transactionDao.upsert(
-                    TransactionEntity(
-                        id = newId(),
-                        type = TransactionType.EXPENSE.name,
-                        amount = contribution.amount,
-                        category = Category.GROUP_FUND.id,
-                        note = "Đóng quỹ ${group.name}",
-                        epochDay = contribution.epochDay,
-                        sourceContributionId = contribution.id,
-                        walletId = database.walletDao().defaultWalletId(),
-                        createdAt = now,
-                        updatedAt = now
-                    )
-                )
+            contributions.forEach {
+                val member = members.getValue(it.memberId)
+                // A new contribution of someone else has no personal entry to look for.
+                if (member.isMe) database.syncPersonalEntry(it, member, group.name, now)
             }
         }
         return contributions.map { it.id }
     }
 
+    override suspend fun updateContribution(id: String, input: NewContribution) {
+        require(input.amount > 0) { "Amount must be positive" }
+        val now = timeProvider.nowMillis()
+        database.withTransaction {
+            val existing = requireNotNull(contributionDao.getById(id)) { "Unknown contribution" }.contribution
+            require(existing.groupId == input.groupId) { "Contribution is in another group" }
+            val group = requireNotNull(groupDao.getGroup(existing.groupId)) { "Unknown group" }
+            val member = groupDao.getMembers(existing.groupId).find { it.id == input.memberId }
+            requireNotNull(member) { "Member is not in this group" }
+            val updated = existing.copy(
+                memberId = member.id,
+                amount = input.amount,
+                epochDay = input.date.toEpochDay(),
+                note = input.note.trim(),
+                updatedAt = now
+            )
+            contributionDao.update(updated)
+            database.syncPersonalEntry(updated, member, group.name, now)
+        }
+    }
+
     override suspend fun addExpense(input: NewGroupExpense): String {
-        val title = input.title.trim()
-        require(title.isNotEmpty()) { "Title is empty" }
-        val guestNames = input.guestNames.map { it.trim() }
-        require(guestNames.none { it.isEmpty() }) { "Guest name is empty" }
-        require(guestNames.map { it.lowercase() }.toSet().size == guestNames.size) { "Duplicate guest names" }
-        require(guestNames.size <= NewGroupExpense.MAX_GUESTS) { "Too many guests" }
+        val expense = input.checked()
         val id = newId()
         val now = timeProvider.nowMillis()
         database.withTransaction {
-            val memberIds = groupDao.getMembers(input.groupId).map { it.id }.toSet()
-            require(input.participantIds.all { it in memberIds }) { "Participant is not in this group" }
-            require(input.paidByMemberId == null || input.paidByMemberId in memberIds) { "Payer is not in this group" }
-            require(input.participantIds.toSet().size == input.participantIds.size) { "Duplicate participants" }
-            // Members first (in the order given), then guests: the extra đồng goes to members first.
-            val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + guestNames.size)
+            expense.requireMembers(groupDao.getMembers(expense.groupId))
             expenseDao.insertExpense(
                 GroupExpenseEntity(
                     id = id,
-                    groupId = input.groupId,
-                    title = title,
-                    amount = input.amount,
-                    paidByMemberId = input.paidByMemberId,
-                    epochDay = input.date.toEpochDay(),
-                    note = input.note.trim(),
+                    groupId = expense.groupId,
+                    title = expense.title,
+                    amount = expense.amount,
+                    paidByMemberId = expense.paidByMemberId,
+                    epochDay = expense.date.toEpochDay(),
+                    note = expense.note,
                     createdAt = now,
                     updatedAt = now
                 )
             )
-            expenseDao.insertShares(
-                input.participantIds.mapIndexed { index, memberId ->
-                    ExpenseShareEntity(id, memberId, index, parts[index])
-                }
-            )
-            expenseDao.insertGuestPayments(
-                guestNames.mapIndexed { index, name ->
-                    GuestPaymentEntity(id, index, name, parts[input.participantIds.size + index])
-                }
-            )
+            expenseDao.insertParts(id, expense)
         }
         return id
     }
+
+    override suspend fun updateExpense(id: String, input: NewGroupExpense) {
+        val expense = input.checked()
+        val now = timeProvider.nowMillis()
+        database.withTransaction {
+            val existing = requireNotNull(expenseDao.getById(id)) { "Unknown expense" }
+            require(existing.groupId == expense.groupId) { "Expense is in another group" }
+            expense.requireMembers(groupDao.getMembers(expense.groupId))
+            expenseDao.update(
+                existing.copy(
+                    title = expense.title,
+                    amount = expense.amount,
+                    paidByMemberId = expense.paidByMemberId,
+                    epochDay = expense.date.toEpochDay(),
+                    note = expense.note,
+                    updatedAt = now
+                )
+            )
+            expenseDao.deleteShares(id)
+            expenseDao.deleteGuestPayments(id)
+            expenseDao.insertParts(id, expense)
+        }
+    }
+
+    override suspend fun getContribution(id: String): Contribution? = contributionDao.getById(id)?.toModel()
+
+    override suspend fun getExpense(id: String): GroupExpense? =
+        expenseDao.getById(id)?.toModel(expenseDao.getShares(id), expenseDao.getGuestPayments(id))
 
     override suspend fun deleteContributions(ids: List<String>) = contributionDao.deleteByIds(ids)
 
     override suspend fun deleteExpense(id: String) = expenseDao.deleteById(id)
 }
 
-private fun newId() = UUID.randomUUID().toString()
+/** The input with its texts trimmed, once it is known to make sense whatever the group is. */
+private fun NewGroupExpense.checked(): NewGroupExpense {
+    val checked = copy(title = title.trim(), note = note.trim(), guestNames = guestNames.map { it.trim() })
+    require(checked.title.isNotEmpty()) { "Title is empty" }
+    require(checked.guestNames.none { it.isEmpty() }) { "Guest name is empty" }
+    require(checked.guestNames.map { it.lowercase() }.toSet().size == guestNames.size) { "Duplicate guest names" }
+    require(guestNames.size <= NewGroupExpense.MAX_GUESTS) { "Too many guests" }
+    require(participantIds.toSet().size == participantIds.size) { "Duplicate participants" }
+    return checked
+}
+
+private fun NewGroupExpense.requireMembers(members: List<MemberEntity>) {
+    val memberIds = members.map { it.id }.toSet()
+    require(participantIds.all { it in memberIds }) { "Participant is not in this group" }
+    require(paidByMemberId == null || paidByMemberId in memberIds) { "Payer is not in this group" }
+}
+
+/** Splits the expense [id] equally and saves what each participant carries and what each guest pays. */
+private suspend fun GroupExpenseDao.insertParts(id: String, input: NewGroupExpense) {
+    // Members first (in the order given), then guests: the extra đồng goes to members first.
+    val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)
+    insertShares(
+        input.participantIds.mapIndexed { index, memberId -> ExpenseShareEntity(id, memberId, index, parts[index]) }
+    )
+    insertGuestPayments(
+        input.guestNames.mapIndexed { index, name ->
+            GuestPaymentEntity(id, index, name, parts[input.participantIds.size + index])
+        }
+    )
+}
+
+internal fun newId() = UUID.randomUUID().toString()
 
 private fun GroupEntity.toModel() = Group(id, name, createdAt)
 
 private fun MemberEntity.toModel() = Member(id, groupId, name, MemberRole.valueOf(role), isMe, position)
 
-private fun ContributionEntity.toModel() =
-    Contribution(id, groupId, memberId, amount, LocalDate.ofEpochDay(epochDay), note, createdAt)
+private fun ContributionWithEntry.toModel() = with(contribution) {
+    val personal = if (bookedAmount != null && walletId != null) LinkedEntry(bookedAmount, walletId) else null
+    Contribution(id, groupId, memberId, amount, LocalDate.ofEpochDay(epochDay), note, createdAt, personal)
+}
 
-private fun GroupExpenseEntity.toModel(shares: List<ExpenseShare>, guests: List<GuestPayment>) = GroupExpense(
-    id = id,
-    groupId = groupId,
-    title = title,
-    amount = amount,
-    paidByMemberId = paidByMemberId,
-    date = LocalDate.ofEpochDay(epochDay),
-    note = note,
-    createdAt = createdAt,
-    shares = shares,
-    guests = guests
-)
+private fun GroupExpenseEntity.toModel(shares: List<ExpenseShareEntity>, guests: List<GuestPaymentEntity>) =
+    GroupExpense(
+        id = id,
+        groupId = groupId,
+        title = title,
+        amount = amount,
+        paidByMemberId = paidByMemberId,
+        date = LocalDate.ofEpochDay(epochDay),
+        note = note,
+        createdAt = createdAt,
+        shares = shares.map { ExpenseShare(it.memberId, it.shareAmount) },
+        guests = guests.map { GuestPayment(it.name, it.amount) }
+    )

@@ -62,6 +62,10 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: String): TransactionEntity?
 
+    /** The entry a group contribution made; there is at most one. */
+    @Query("SELECT * FROM transactions WHERE sourceContributionId = :contributionId")
+    suspend fun getBySource(contributionId: String): TransactionEntity?
+
     @Upsert
     suspend fun upsert(entity: TransactionEntity)
 

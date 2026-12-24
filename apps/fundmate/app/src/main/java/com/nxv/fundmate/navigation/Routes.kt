@@ -48,8 +48,10 @@ data object CreateGroupRoute
 @Serializable
 data class GroupDetailRoute(val groupId: String)
 
+// AddContributionViewModel also reads `contributionId`: when set, the form edits that contribution.
 @Serializable
-data class AddContributionRoute(val groupId: String)
+data class AddContributionRoute(val groupId: String, val contributionId: String? = null)
 
+// AddExpenseViewModel also reads `expenseId`: when set, the form edits that expense.
 @Serializable
-data class AddExpenseRoute(val groupId: String)
+data class AddExpenseRoute(val groupId: String, val expenseId: String? = null)

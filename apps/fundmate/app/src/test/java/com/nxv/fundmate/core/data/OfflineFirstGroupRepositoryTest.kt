@@ -7,13 +7,21 @@ import com.nxv.fundmate.core.database.FundMateDatabase
 import com.nxv.fundmate.core.database.SEED_DEFAULT_WALLET
 import com.nxv.fundmate.core.domain.GroupBalanceCalculator
 import com.nxv.fundmate.core.model.Category
+import com.nxv.fundmate.core.model.ExpenseShare
+import com.nxv.fundmate.core.model.GroupBalance
 import com.nxv.fundmate.core.model.GuestPayment
+import com.nxv.fundmate.core.model.LinkedEntry
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
+import com.nxv.fundmate.core.model.NewTransaction
+import com.nxv.fundmate.core.model.NewWallet
+import com.nxv.fundmate.core.model.TransactionType
+import com.nxv.fundmate.core.model.Wallet
+import com.nxv.fundmate.core.model.WalletType
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.addContribution
 import com.nxv.fundmate.testing.deleteContribution
@@ -23,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,6 +43,7 @@ class OfflineFirstGroupRepositoryTest {
     private lateinit var db: FundMateDatabase
     private lateinit var groups: OfflineFirstGroupRepository
     private lateinit var ledger: OfflineFirstLedgerRepository
+    private lateinit var wallets: OfflineFirstWalletRepository
     private val today = LocalDate.of(2026, 12, 17)
     private val month = YearMonth.of(2026, 12)
 
@@ -43,16 +53,10 @@ class OfflineFirstGroupRepositoryTest {
             .allowMainThreadQueries()
             .build()
         val time = FakeTimeProvider(today)
-        groups = OfflineFirstGroupRepository(
-            db,
-            db.groupDao(),
-            db.contributionDao(),
-            db.groupExpenseDao(),
-            db.transactionDao(),
-            time
-        )
+        groups = OfflineFirstGroupRepository(db, db.groupDao(), db.contributionDao(), db.groupExpenseDao(), time)
         ledger =
             OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
+        wallets = OfflineFirstWalletRepository(db, db.walletDao(), time)
     }
 
     @After fun tearDown() = db.close()
@@ -160,12 +164,15 @@ class OfflineFirstGroupRepositoryTest {
 
     private suspend fun fund() = groups.observeGroups().first().single().fund
 
+    /** What the page of the group shows. */
+    private suspend fun detail(id: String, members: List<Member>): GroupBalance = GroupBalanceCalculator.calculate(
+        members,
+        groups.observeContributions(id).first(),
+        groups.observeExpenses(id).first()
+    )
+
     private suspend fun balances(id: String, members: List<Member>): List<Long> {
-        val balance = GroupBalanceCalculator.calculate(
-            members,
-            groups.observeContributions(id).first(),
-            groups.observeExpenses(id).first()
-        )
+        val balance = detail(id, members)
         return members.map { balance.perMember.getValue(it.id) }
     }
 
@@ -234,6 +241,136 @@ class OfflineFirstGroupRepositoryTest {
         assertEquals(1_000_000L, fund())
         assertEquals(listOf(350_000L, 100_000L, 350_000L, 200_000L), balances(id, members))
         assertEquals(2, ledger.observeMonth(month).first().size)
+    }
+
+    @Test fun ac105_editingAContribution_movesOnlyThatMember() = runTest {
+        val (id, members) = clubWithEntries()
+        val an = members[1]
+        val before = groups.observeContributions(id).first().single { it.memberId == an.id }
+
+        groups.updateContribution(before.id, NewContribution(id, an.id, 250_000, before.date, " Đợt 1 "))
+
+        assertEquals(550_000L, fund())
+        assertEquals(listOf(100_000L, 150_000L, 100_000L, 200_000L), balances(id, members))
+        assertEquals(4, groups.observeContributions(id).first().size)
+        assertEquals(1, groups.observeExpenses(id).first().size)
+        assertEquals(before.copy(amount = 250_000, note = "Đợt 1"), groups.getContribution(before.id))
+        assertEquals(200_000L, ledger.observeMonth(month).first().single().amount)
+    }
+
+    @Test fun ac106_editingAnExpense_splitsItAgainFromScratch() = runTest {
+        val (id, members) = clubWithEntries()
+        val before = groups.observeExpenses(id).first().single()
+        val everyone = members.map { it.id }
+
+        groups.updateExpense(
+            before.id,
+            NewGroupExpense(id, "Thuê sân", 360_000, null, everyone, today, "", listOf("Dũng"))
+        )
+
+        val split = checkNotNull(groups.getExpense(before.id))
+        assertEquals(listOf(split), groups.observeExpenses(id).first())
+        assertEquals(everyone.map { ExpenseShare(it, 72_000) }, split.shares)
+        assertEquals(listOf(GuestPayment("Dũng", 72_000)), split.guests)
+        assertEquals(before.createdAt, split.createdAt)
+        assertEquals(512_000L, fund())
+        assertEquals(512_000L, detail(id, members).fund)
+        assertEquals(List(4) { 128_000L }, balances(id, members))
+
+        val (an, chi) = listOf(everyone[1], everyone[3])
+        groups.updateExpense(before.id, NewGroupExpense(id, "Thuê sân", 300_000, an, listOf(chi), today, ""))
+
+        val moved = groups.observeExpenses(id).first().single()
+        assertEquals(listOf(ExpenseShare(chi, 300_000)), moved.shares)
+        assertTrue(moved.guests.isEmpty())
+        assertEquals(800_000L, fund())
+        assertEquals(listOf(200_000L, 500_000L, 200_000L, -100_000L), balances(id, members))
+    }
+
+    @Test fun ac107_editingOnlyTheTitle_keepsEveryShareToTheDong() = runTest {
+        val id = badmintonClub()
+        val members = groups.observeMembers(id).first()
+        val input = NewGroupExpense(id, "Sân", 100_000, null, members.take(3).map { it.id }, today, "")
+        val expense = groups.addExpense(input)
+        val before = checkNotNull(groups.getExpense(expense))
+        assertEquals(listOf(33_334L, 33_333L, 33_333L), before.shares.map { it.amount })
+
+        groups.updateExpense(expense, input.copy(title = "Sân số 2"))
+
+        assertEquals(before.copy(title = "Sân số 2"), groups.getExpense(expense))
+    }
+
+    @Test fun ac108_editingMyContribution_changesItsPersonalEntryInPlace() = runTest {
+        val id = badmintonClub()
+        val me = groups.observeMembers(id).first().first()
+        val contribution = groups.addContribution(NewContribution(id, me.id, 200_000, today, ""))
+        val before = ledger.observeMonth(month).first().single()
+        // Another wallet is now the one new entries go into.
+        val bank = wallets.add(NewWallet("MB", WalletType.BANK, 0))
+        val lunch = ledger.add(NewTransaction(TransactionType.EXPENSE, 45_000, Category.FOOD, "", today, bank))
+        assertEquals(bank, wallets.defaultWalletId())
+        // The entry stays where it is, even once its wallet is put away.
+        wallets.setArchived(Wallet.DEFAULT_ID, true)
+
+        val yesterday = today.minusDays(1)
+        groups.updateContribution(contribution, NewContribution(id, me.id, 150_000, yesterday, "Đợt 1"))
+
+        val after = ledger.observeMonth(month).first().single { it.id != lunch }
+        assertEquals(before.copy(amount = 150_000, date = yesterday), after)
+        assertEquals(Wallet.DEFAULT_ID, after.walletId)
+        assertEquals(LinkedEntry(150_000, Wallet.DEFAULT_ID), groups.getContribution(contribution)?.personal)
+    }
+
+    @Test fun ac109_handingMyContributionToAn_andBack() = runTest {
+        val id = badmintonClub()
+        val (me, an) = groups.observeMembers(id).first()
+        val mine = NewContribution(id, me.id, 150_000, today, "")
+        val contribution = groups.addContribution(mine)
+
+        groups.updateContribution(contribution, mine.copy(memberId = an.id))
+        assertTrue(ledger.observeMonth(month).first().isEmpty())
+        assertNull(groups.getContribution(contribution)?.personal)
+        assertEquals(150_000L, fund())
+
+        groups.updateContribution(contribution, mine)
+        val personal = ledger.observeMonth(month).first().single()
+        assertEquals(150_000L, personal.amount)
+        assertEquals("Đóng quỹ CLB cầu lông", personal.note)
+        assertEquals(contribution, personal.sourceContributionId)
+        assertEquals(LinkedEntry(150_000, Wallet.DEFAULT_ID), groups.getContribution(contribution)?.personal)
+        assertEquals(150_000L, fund())
+    }
+
+    @Test fun editing_whatMakesNoSense_changesNothing() = runTest {
+        val (id, members) = clubWithEntries()
+        val stranger = groups.observeMembers(badmintonClub()).first().last()
+        val contribution = groups.observeContributions(id).first().first()
+        val expense = groups.observeExpenses(id).first().single()
+        val everyone = members.map { it.id }
+
+        val results = listOf(
+            runCatching {
+                groups.updateContribution(contribution.id, NewContribution(id, stranger.id, 1, today, ""))
+            },
+            runCatching {
+                val input = NewContribution(stranger.groupId, stranger.id, 1, today, "")
+                groups.updateContribution(contribution.id, input)
+            },
+            runCatching { groups.updateContribution("gone", NewContribution(id, everyone[0], 1, today, "")) },
+            runCatching {
+                groups.updateExpense(
+                    expense.id,
+                    NewGroupExpense(id, "Sân", 1, null, everyone + stranger.id, today, "")
+                )
+            },
+            // Refused by the split, after the old shares were already taken out: they must come back.
+            runCatching { groups.updateExpense(expense.id, NewGroupExpense(id, "Sân", 0, null, everyone, today, "")) }
+        )
+
+        assertTrue(results.all { it.exceptionOrNull() is IllegalArgumentException })
+        assertEquals(contribution, groups.getContribution(contribution.id))
+        assertEquals(expense, groups.getExpense(expense.id))
+        assertEquals(1, ledger.observeMonth(month).first().size)
     }
 
     @Test fun guests_ac1_ac3_ac4_splitPayIntoFund_andAreDeletedWithExpense() = runTest {

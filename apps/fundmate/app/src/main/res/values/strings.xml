@@ -237,6 +237,7 @@
     <string name="contribution_title">Đóng quỹ</string>
     <string name="contribution_member">Ai đóng?</string>
     <string name="contribution_personal_hint">Khoản của bạn cũng được ghi vào sổ cá nhân (danh mục Quỹ nhóm).</string>
+    <string name="contribution_personal_removed">Khoản trong sổ cá nhân của bạn sẽ bị xoá.</string>
     <string name="contribution_paid_in_month">Đã đóng trong tháng %1$s: %2$s</string>
     <string name="contribution_pays_again">%1$s đã có khoản đóng trong tháng %2$s.</string>
     <string name="contribution_skip_paid">Bỏ chọn</string>
@@ -246,6 +247,7 @@
     </plurals>
 
     <string name="expense_title">Ghi chi nhóm</string>
+    <string name="expense_edit_title">Sửa khoản chi</string>
     <string name="expense_name">Chi cho việc gì (vd: Thuê sân)</string>
     <string name="expense_payer">Ai trả?</string>
     <string name="expense_fund">Quỹ</string>

@@ -26,7 +26,7 @@ Một app có hai "không gian" dùng chung một sổ:
 | Lưu trữ | **Local-first** (Room trên máy), chưa đồng bộ | Người dùng chọn ngày 2026-12-17. Repository tách lớp để thêm đồng bộ sau |
 | Tiền tệ | VND, lưu số nguyên (đồng), không có số lẻ | Đổi được sau bằng cột `currency` |
 | Vai trò | Thủ quỹ, Thành viên | MVP chỉ hiển thị; vì local-first nên người dùng máy này là người ghi |
-| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: chỉ xoá khoản; sửa khoản, đổi thành viên và xoá nhóm làm dần trong bản 1.8.0 | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
+| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: sửa và xoá khoản; đổi thành viên và xoá nhóm làm dần trong bản 1.8.0 | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ mới ghi) | Chốt mặc định ở lát cắt 2 |
 | Phân phối | Cài bằng APK, không lên Google Play; không đăng nhập, không máy chủ; không khoá PIN | Theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
@@ -198,7 +198,7 @@ Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ q
 | Phần | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Ghi nhiều người đóng quỹ một lần, xoá được cả lần | Xong |
-| 2 | Sửa khoản đóng và khoản chi đã ghi | Chưa làm |
+| 2 | Sửa khoản đóng và khoản chi đã ghi | Xong |
 | 3 | Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ | Chưa làm |
 | 4 | Xem số dư từng người từ đâu ra, chọn ví khi "tôi" đóng quỹ | Chưa làm |
 | 5 | Trả lại tiền cho thành viên, xoá nhóm | Chưa làm |
@@ -217,6 +217,14 @@ cho cả nhóm thì không phải xoá từng dòng.
 Báo cáo gửi nhóm có thêm dòng "Đã đóng trong tháng 12:" với đủ tên người đã đóng, không nêu ai chưa đóng. Những người đóng cùng ngày,
 cùng số tiền, cùng ghi chú gộp thành một dòng, ví dụ "12 người đóng quỹ: +200.000đ/người", để 10 dòng gần đây còn chỗ cho khoản chi.
 Một người đóng hai lần giống hệt nhau thì vẫn là hai dòng.
+
+Chạm vào một dòng trong lịch sử nhóm để sửa khoản đó. Khoản đóng đổi được người, số tiền, ngày, ghi chú; form sửa chỉ chọn một người và
+không nhắc ai đã đóng trong tháng. Khoản chi đổi được mọi ô, phần chia tính lại từ đầu; không đổi số tiền và người thì phần từng
+người giữ đúng từng đồng. App bị hệ thống tắt giữa chừng thì mở lại vẫn thấy bản đang sửa; khoản đã bị xoá thì form tự đóng.
+
+Sửa khoản đóng của "tôi" là sửa luôn khoản của nó trong sổ cá nhân: cùng khoản đó, cùng ví, chỉ đổi số tiền và ngày. Đổi người đóng
+từ "tôi" sang người khác thì khoản trong sổ cá nhân bị xoá, form báo trước; đổi ngược lại thì sổ cá nhân có thêm khoản mới. Hộp hỏi
+xoá chỉ nhắc tới sổ cá nhân khi khoản đó có khoản trong sổ thật.
 
 ## Nguồn tiền (ví), giống Money Lover
 

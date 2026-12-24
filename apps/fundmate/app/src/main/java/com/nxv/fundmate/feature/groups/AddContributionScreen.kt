@@ -64,12 +64,24 @@ fun AddContributionScreen(
     onSkipPaid: () -> Unit = {}
 ) {
     val payers = uiState.selectedMembers.size
-    FormScaffold(title = stringResource(R.string.contribution_title), onBack = onBack, modifier = modifier) {
-        PickerHeader(stringResource(R.string.contribution_member), uiState.allSelected, onToggleAll)
+    val title = stringResource(if (uiState.isEditing) R.string.edit_title else R.string.contribution_title)
+    FormScaffold(title = title, onBack = onBack, modifier = modifier) {
+        if (uiState.isEditing) {
+            Text(stringResource(R.string.contribution_member), style = MaterialTheme.typography.labelLarge)
+        } else {
+            PickerHeader(stringResource(R.string.contribution_member), uiState.allSelected, onToggleAll)
+        }
         MemberChips(uiState.members, uiState.selectedIds, onMemberToggle)
         PaidNotice(uiState, onSkipPaid)
         if (uiState.writesPersonalEntry) {
             Text(stringResource(R.string.contribution_personal_hint), style = MaterialTheme.typography.bodySmall)
+        }
+        if (uiState.removesPersonalEntry) {
+            Text(
+                stringResource(R.string.contribution_personal_removed),
+                style = MaterialTheme.typography.bodySmall,
+                color = FundMateTheme.colors.warningText
+            )
         }
         AmountField(
             digits = uiState.amountText,

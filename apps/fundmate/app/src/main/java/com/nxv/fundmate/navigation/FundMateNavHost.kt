@@ -4,11 +4,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.feature.budget.BudgetDetailRoute as BudgetDetailScreenRoute
 import com.nxv.fundmate.feature.budget.BudgetRoute
@@ -17,6 +19,7 @@ import com.nxv.fundmate.feature.debts.DebtsRoute as DebtsScreenRoute
 import com.nxv.fundmate.feature.groups.AddContributionRoute as AddContributionScreenRoute
 import com.nxv.fundmate.feature.groups.AddExpenseRoute as AddExpenseScreenRoute
 import com.nxv.fundmate.feature.groups.CreateGroupRoute as CreateGroupScreenRoute
+import com.nxv.fundmate.feature.groups.GroupDetailActions
 import com.nxv.fundmate.feature.groups.GroupDetailRoute as GroupDetailScreenRoute
 import com.nxv.fundmate.feature.groups.GroupListRoute
 import com.nxv.fundmate.feature.ledger.AddTransactionRoute as AddTransactionScreenRoute
@@ -69,36 +72,7 @@ fun FundMateNavHost(navController: NavHostController, onLedgerLoaded: () -> Unit
             SavingsScreenRoute()
         }
 
-        composable<GroupsRoute> {
-            GroupListRoute(
-                onGroupClick = { navController.navigate(GroupDetailRoute(it)) },
-                onCreateClick = { navController.navigate(CreateGroupRoute) }
-            )
-        }
-        composable<CreateGroupRoute> {
-            CreateGroupScreenRoute(
-                onBack = navController::popBackStack,
-                onCreated = { groupId ->
-                    // Replace the form with the new group's page, so Back returns to the list.
-                    navController.navigate(GroupDetailRoute(groupId)) {
-                        popUpTo<GroupsRoute>()
-                    }
-                }
-            )
-        }
-        composable<GroupDetailRoute> {
-            GroupDetailScreenRoute(
-                onBack = navController::popBackStack,
-                onContribute = { navController.navigate(AddContributionRoute(it)) },
-                onAddExpense = { navController.navigate(AddExpenseRoute(it)) }
-            )
-        }
-        composable<AddContributionRoute> {
-            AddContributionScreenRoute(onBack = navController::popBackStack)
-        }
-        composable<AddExpenseRoute> {
-            AddExpenseScreenRoute(onBack = navController::popBackStack)
-        }
+        groupScreens(navController)
     }
 }
 
@@ -145,4 +119,45 @@ private fun NavGraphBuilder.transactionForms(navController: NavHostController) {
             onSaved = navController::popBackStack
         )
     }
+}
+
+/** The groups, one group, and the forms that write to it. */
+private fun NavGraphBuilder.groupScreens(navController: NavHostController) {
+    composable<GroupsRoute> {
+        GroupListRoute(
+            onGroupClick = { navController.navigate(GroupDetailRoute(it)) },
+            onCreateClick = { navController.navigate(CreateGroupRoute) }
+        )
+    }
+    composable<CreateGroupRoute> {
+        CreateGroupScreenRoute(
+            onBack = navController::popBackStack,
+            onCreated = { groupId ->
+                // Replace the form with the new group's page, so Back returns to the list.
+                navController.navigate(GroupDetailRoute(groupId)) {
+                    popUpTo<GroupsRoute>()
+                }
+            }
+        )
+    }
+    composable<GroupDetailRoute> {
+        val actions = remember(navController) { GroupDetailActions(onEdit = navController::openEditForm) }
+        GroupDetailScreenRoute(
+            onBack = navController::popBackStack,
+            onContribute = { navController.navigate(AddContributionRoute(it)) },
+            onAddExpense = { navController.navigate(AddExpenseRoute(it)) },
+            actions = actions
+        )
+    }
+    composable<AddContributionRoute> {
+        AddContributionScreenRoute(onBack = navController::popBackStack)
+    }
+    composable<AddExpenseRoute> {
+        AddExpenseScreenRoute(onBack = navController::popBackStack)
+    }
+}
+
+private fun NavHostController.openEditForm(item: GroupHistoryItem) = when (item) {
+    is GroupHistoryItem.ContributionItem -> navigate(AddContributionRoute(item.contribution.groupId, item.id))
+    is GroupHistoryItem.ExpenseItem -> navigate(AddExpenseRoute(item.expense.groupId, item.id))
 }

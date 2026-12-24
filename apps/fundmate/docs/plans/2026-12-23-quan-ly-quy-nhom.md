@@ -240,7 +240,7 @@ Cả sáu PR là 1.8.0, mỗi PR tăng `versionCode` một số; gắn thẻ `v1
 
 - [x] PR 1. Ghi nhiều người đóng một lần, nhắc ghi trùng trong tháng, xoá cả lần ghi, báo cáo gộp dòng đóng quỹ; tab Nợ thôi đọc
   dữ liệu nhóm khi rời tab. versionCode 20.
-- [ ] PR 2. Sửa khoản đóng và khoản chi đã ghi. versionCode 21.
+- [x] PR 2. Sửa khoản đóng và khoản chi đã ghi. versionCode 21.
 - [ ] PR 3. Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ; Room 18, sao lưu 14. versionCode 22.
 - [ ] PR 4. Bảng thành viên (số dư từ đâu ra), chọn ví khi "tôi" đóng quỹ, lịch sử dựng từng dòng. versionCode 23.
 - [ ] PR 5. Trả lại tiền, xoá nhóm. versionCode 24.

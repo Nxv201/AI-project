@@ -13,7 +13,9 @@ import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
 import com.nxv.fundmate.testing.addContribution
+import com.nxv.fundmate.testing.deleteContribution
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -152,5 +154,90 @@ class AddContributionViewModelTest {
 
         assertEquals(listOf("An", "Chi"), restored.picked())
         assertEquals(100_000L, restored.uiState.value.total)
+    }
+
+    /** The state of the form that edits what [name] paid in on 3/12, and the id of that contribution. */
+    private suspend fun editing(name: String): Pair<SavedStateHandle, String> {
+        val handle = club()
+        paidIn(handle, setOf(name), LocalDate.of(2026, 12, 3))
+        val id = repository.contributions.value.single().id
+        handle["contributionId"] = id
+        return handle to id
+    }
+
+    @Test fun editing_startsWithWhatWasSaved_andChangesItInPlace() = runTest {
+        val (handle, id) = editing("An")
+        val vm = viewModel(handle)
+        val before = vm.uiState.value
+        assertTrue(before.isEditing)
+        assertEquals(listOf("An"), vm.picked())
+        assertEquals("200000", before.amountText)
+        assertEquals(LocalDate.of(2026, 12, 3), before.date)
+        assertNull("this is that payment, not a second one", vm.notice())
+
+        vm.toggle("An")
+        assertEquals("one person at a time, and always one", listOf("An"), vm.picked())
+        vm.toggle("Bình")
+        vm.onAmountChange("250.000")
+        vm.onDateChange(LocalDate.of(2026, 12, 2))
+        vm.onNoteChange("Đợt 1")
+        val binh = vm.uiState.value.selectedMembers.single()
+        assertFalse(vm.uiState.value.removesPersonalEntry)
+        vm.onSave()
+
+        val saved = repository.contributions.value.single()
+        assertEquals(id, saved.id)
+        assertEquals(binh.id, saved.memberId)
+        assertEquals(250_000L, saved.amount)
+        assertEquals(LocalDate.of(2026, 12, 2), saved.date)
+        assertEquals("Đợt 1", saved.note)
+        assertTrue(vm.uiState.value.saved)
+    }
+
+    @Test fun editing_saveBeforeTheContributionIsLoaded_changesNothing() = runTest {
+        val (handle, _) = editing("An")
+        val before = repository.contributions.value
+        val loading = CompletableDeferred<Unit>()
+        repository.beforeRead = { loading.await() }
+        val vm = viewModel(handle)
+
+        vm.toggle("Bình")
+        vm.onAmountChange("1000")
+        vm.onSave()
+        assertEquals(before, repository.contributions.value)
+
+        loading.complete(Unit)
+        assertEquals(listOf("An"), vm.picked())
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test fun ac109_handingMyContributionToSomeoneElse_warnsFirst() = runTest {
+        val vm = viewModel(editing("Tôi").first)
+        assertTrue(vm.uiState.value.writesPersonalEntry)
+        assertFalse(vm.uiState.value.removesPersonalEntry)
+
+        vm.toggle("An")
+        assertTrue(vm.uiState.value.removesPersonalEntry)
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.toggle("Tôi")
+        assertFalse(vm.uiState.value.removesPersonalEntry)
+    }
+
+    @Test fun ac110_editSurvivesProcessDeath_andClosesWhenTheContributionIsGone() = runTest {
+        val (handle, id) = editing("Tôi")
+        viewModel(handle).apply {
+            toggle("Bình")
+            onAmountChange("300000")
+        }
+
+        val restored = viewModel(handle)
+        assertEquals(listOf("Bình"), restored.picked())
+        assertEquals(300_000L, restored.uiState.value.amount)
+        assertTrue(restored.uiState.value.removesPersonalEntry)
+        assertFalse(restored.uiState.value.saved)
+
+        repository.deleteContribution(id)
+        assertTrue(viewModel(handle).uiState.value.saved)
     }
 }

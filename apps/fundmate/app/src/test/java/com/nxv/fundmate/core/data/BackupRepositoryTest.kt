@@ -52,14 +52,7 @@ class BackupRepositoryTest {
         val ledger =
             OfflineFirstLedgerRepository(db.transactionDao(), db.categoryDao(), db.budgetDao(), db.walletDao(), time)
         val wallets = OfflineFirstWalletRepository(db, db.walletDao(), time)
-        val groups = OfflineFirstGroupRepository(
-            db,
-            db.groupDao(),
-            db.contributionDao(),
-            db.groupExpenseDao(),
-            db.transactionDao(),
-            time
-        )
+        val groups = OfflineFirstGroupRepository(db, db.groupDao(), db.contributionDao(), db.groupExpenseDao(), time)
         val backup = BackupRepository(db, db.backupDao(), time)
         val debts = OfflineFirstDebtRepository(db, db.debtDao(), time)
         val savings = OfflineFirstSavingsRepository(db, db.savingsDao(), time)

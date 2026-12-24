@@ -25,6 +25,10 @@ interface GroupRepository {
 
     fun observeExpenses(groupId: String): Flow<List<GroupExpense>>
 
+    suspend fun getContribution(id: String): Contribution?
+
+    suspend fun getExpense(id: String): GroupExpense?
+
     /** Needs exactly one "me" and exactly one treasurer. Returns the new group id. */
     suspend fun createGroup(input: NewGroup): String
 
@@ -37,6 +41,15 @@ interface GroupRepository {
 
     /** Splits the amount equally among the participants. */
     suspend fun addExpense(input: NewGroupExpense): String
+
+    /**
+     * Changes a contribution in place, within its group. My personal ledger follows: the linked entry is changed too,
+     * added when the money is now mine, and removed when it is now someone else's.
+     */
+    suspend fun updateContribution(id: String, input: NewContribution)
+
+    /** Changes an expense in place, within its group, and splits it again from scratch. */
+    suspend fun updateExpense(id: String, input: NewGroupExpense)
 
     /** Also removes the linked personal expenses, if any. */
     suspend fun deleteContributions(ids: List<String>)

@@ -10,8 +10,13 @@ data class Contribution(
     val amount: Long,
     val date: LocalDate,
     val note: String,
-    val createdAt: Long
+    val createdAt: Long,
+    /** The entry it made in my personal ledger; null when it made none. */
+    val personal: LinkedEntry? = null
 )
+
+/** What an entry of my personal ledger that came from a group holds: the amount, and the wallet it is in. */
+data class LinkedEntry(val amount: Long, val walletId: String)
 
 data class NewContribution(
     val groupId: String,
