@@ -53,7 +53,7 @@ com.nxv.fundmate/
   core/designsystem/  FundMateTheme, MoneyText, AmountField, định dạng VND
   feature/ledger/     LedgerScreen + LedgerViewModel, AddTransactionScreen + ViewModel
   feature/scan/       ScanScreen + ScanViewModel, ScanCamera (CameraX), CameraPermission
-  feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel)
+  feature/groups/     GroupList, GroupDetail, Members, AddContribution, AddExpense (Screen + ViewModel), MemberPicker (chọn nhiều người), DeleteEntryDialog
 ```
 
 Quy tắc phụ thuộc (kiểm tra khi review): `feature.*` không gọi DAO trực tiếp; `feature.ledger` và `feature.groups` không import lẫn nhau; `core.model`, `core.domain` và `core.payment` không import `android.*`, Room hay Hilt.
@@ -81,7 +81,7 @@ graph TD
 - **UI (Compose)**: Screen stateless nhận `UiState` + lambda; một composable `XxxRoute` lấy ViewModel qua `hiltViewModel()` và `collectAsStateWithLifecycle()`. Không có logic tiền ở UI.
 - **ViewModel**: gộp các Flow từ repository bằng `combine` thành `UiState` (`stateIn(viewModelScope, WhileSubscribed(5_000), Loading)`). Dữ liệu form nháp lưu trong `SavedStateHandle` để sống sót khi process bị kill; tham số route đọc qua `savedStateHandle.toRoute<T>()`.
 - **Domain (`core.domain`)**: hàm thuần, không I/O. `SplitCalculator.split(amount, participantIds)` áp dụng quy tắc phần dư (người đầu danh sách gánh thêm 1 đồng). `GroupBalanceCalculator.calculate(contributions, expenses, shares)` trả về `GroupBalance(fund, perMember)`. Chưa tạo lớp use case: chỉ thêm khi cùng một logic lặp ở hai ViewModel.
-- **Data (`core.data`)**: repository là nguồn sự thật duy nhất; expose `Flow<List<Model>>` và hàm `suspend` để ghi. Ánh xạ Entity sang Model ở đây. Mọi thao tác ghi nhiều bảng dùng `database.withTransaction { }`.
+- **Data (`core.data`)**: repository là nguồn sự thật duy nhất; expose `Flow<List<Model>>` và hàm `suspend` để ghi. Ánh xạ Entity sang Model ở đây. Mọi thao tác ghi nhiều bảng dùng `database.withTransaction { }`. Việc ghép nặng (khoản chi với phần chia của cả nhóm) chạy ở `Dispatchers.Default` bằng `flowOn`, đặt trong repository để test ViewModel vẫn chạy tức thì.
 - **Database (`core.database`)**: Room entity, DAO (đọc trả `Flow`, ghi `suspend`), schema xuất ra `app/schemas/` và được commit.
 
 ## 4. Room entities (bảng chính)
@@ -99,7 +99,9 @@ Khoá chính là `id: String` (UUID) để sau này đồng bộ nhiều máy kh
 
 `Category` là enum trong code (ví dụ `FOOD`, `TRANSPORT`, `SALARY`, `GROUP_FUND` hiển thị "Quỹ nhóm"); lưu bằng key String, không lưu ordinal. Enum lưu qua `TypeConverter` dạng tên.
 
-**Liên kết sổ cá nhân**: `GroupRepository.addContribution()` trong cùng một `withTransaction`: chèn `ContributionEntity`; nếu member có `isMe = true` thì chèn thêm `TransactionEntity(EXPENSE, GROUP_FUND, note = "Đóng quỹ <tên nhóm>", sourceContributionId = contribution.id)`. Xoá contribution thì khoản chi cá nhân bị xoá theo (CASCADE). Ở sổ cá nhân, khoản có `sourceContributionId` chỉ được xoá từ phía nhóm.
+**Liên kết sổ cá nhân**: `GroupRepository.addContributions()` trong cùng một `withTransaction`: chèn mọi `ContributionEntity` của lần lưu; với member có `isMe = true` thì chèn thêm `TransactionEntity(EXPENSE, GROUP_FUND, note = "Đóng quỹ <tên nhóm>", sourceContributionId = contribution.id)`. Xoá contribution thì khoản chi cá nhân bị xoá theo (CASCADE). Ở sổ cá nhân, khoản có `sourceContributionId` chỉ được xoá từ phía nhóm.
+
+**Ghi cùng lần**: một lần gọi `addContributions()` chỉ lấy giờ một lần, nên mọi khoản của nó có cùng `createdAt`. Hộp hỏi xoá dựa vào đó để tìm các khoản ghi cùng lần (`savedTogether`), không cần thêm cột hay bảng.
 
 ## 5. Luồng dữ liệu: "ghi một khoản chi nhóm"
 
@@ -132,7 +134,7 @@ Android Lint (`warningsAsErrors`), detekt 1.23.8 (classpath riêng ép về Kotl
 ## 7b. Chiến lược test
 
 - JVM unit test: `SplitCalculator`, `GroupBalanceCalculator` (ví dụ trong spec, phần dư, người ứng tiền), ViewModel dùng `FakeLedgerRepository`/`FakeGroupRepository` + `kotlinx-coroutines-test` + Turbine.
-- Room test với in-memory database (instrumented hoặc Robolectric): DAO, `addContribution` của "tôi" tạo đúng khoản chi cá nhân, CASCADE khi xoá.
+- Room test với in-memory database (instrumented hoặc Robolectric): DAO, `addContributions` của "tôi" tạo đúng khoản chi cá nhân, CASCADE khi xoá.
 - `TimeProvider` được inject để test cố định "hôm nay" và "tháng này". Migration test bằng `MigrationTestHelper` từ schema đã xuất (từ version 2).
 
 ## 8. Bước triển khai đầu tiên (cho android-planner)

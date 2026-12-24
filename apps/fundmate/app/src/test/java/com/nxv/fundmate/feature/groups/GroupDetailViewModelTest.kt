@@ -11,6 +11,7 @@ import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.testing.FakeGroupRepository
 import com.nxv.fundmate.testing.FakeTimeProvider
 import com.nxv.fundmate.testing.MainDispatcherRule
+import com.nxv.fundmate.testing.addContribution
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -59,10 +60,41 @@ class GroupDetailViewModelTest {
             val before = awaitItem() as GroupDetailUiState.Success
             assertEquals(67_500L, before.balance.perMember[members[1].id])
 
-            vm.onDelete(before.history.single() as GroupHistoryItem.ExpenseItem)
+            vm.onDelete(before.history)
             val after = awaitItem() as GroupDetailUiState.Success
             assertTrue(after.history.isEmpty())
             assertTrue(after.balance.perMember.values.all { it == 0L })
+        }
+    }
+
+    @Test fun ac102_oneOfAFewSavedTogether_canBeDeletedAloneOrWithTheOthers() = runTest {
+        val groupId = club()
+        val members = repository.observeMembers(groupId).first()
+        members.forEach { repository.addContribution(NewContribution(groupId, it.id, 200_000, day, "")) }
+        repository.addExpense(NewGroupExpense(groupId, "Sân", 300_000, null, members.take(3).map { it.id }, day, ""))
+        repository.addContributions(members.take(3).map { NewContribution(groupId, it.id, 250_000, day, "") })
+        val vm = GroupDetailViewModel(SavedStateHandle(mapOf("groupId" to groupId)), repository, timeProvider)
+
+        vm.uiState.test {
+            val before = awaitItem() as GroupDetailUiState.Success
+            assertEquals(1_250_000L, before.balance.fund)
+            val ofAn = before.history.filterIsInstance<GroupHistoryItem.ContributionItem>()
+                .filter { it.contribution.memberId == members[1].id }
+            val (wrong, right) = ofAn.partition { it.contribution.amount == 250_000L }
+
+            // The first four were saved one at a time, and so was the expense.
+            assertEquals(right, savedTogether(right.single(), before.history))
+            val expense = before.history.single { it is GroupHistoryItem.ExpenseItem }
+            assertEquals(listOf(expense), savedTogether(expense, before.history))
+
+            val together = savedTogether(wrong.single(), before.history)
+            assertEquals(3, together.size)
+            vm.onDelete(wrong)
+            assertEquals(1_000_000L, (awaitItem() as GroupDetailUiState.Success).balance.fund)
+            vm.onDelete(together - wrong.toSet())
+            val after = awaitItem() as GroupDetailUiState.Success
+            assertEquals(500_000L, after.balance.fund)
+            assertEquals(before.history - together.toSet(), after.history)
         }
     }
 

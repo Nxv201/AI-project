@@ -63,12 +63,12 @@ class GroupDetailViewModel @Inject constructor(
     /** Date printed on a shared fund report. */
     fun reportDate(): LocalDate = timeProvider.today()
 
-    fun onDelete(item: GroupHistoryItem) {
+    /** Contributions go in one call, so the balances are computed again once however many there are. */
+    fun onDelete(items: List<GroupHistoryItem>) {
+        val (contributions, expenses) = items.partition { it is GroupHistoryItem.ContributionItem }
         viewModelScope.launch {
-            when (item) {
-                is GroupHistoryItem.ContributionItem -> repository.deleteContribution(item.id)
-                is GroupHistoryItem.ExpenseItem -> repository.deleteExpense(item.id)
-            }
+            if (contributions.isNotEmpty()) repository.deleteContributions(contributions.map { it.id })
+            expenses.forEach { repository.deleteExpense(it.id) }
         }
     }
 }

@@ -3,15 +3,18 @@ package com.nxv.fundmate.feature.groups
 import android.content.res.Resources
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.model.Contribution
+import com.nxv.fundmate.core.model.GroupExpense
 import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 /**
  * Plain-text fund report a treasurer can paste into a chat app (Zalo, Messenger...):
- * fund, each member's balance, and the newest [MAX_ITEMS] history items.
+ * fund, each member's balance, who paid in this month, and the newest [MAX_ITEMS] lines of history.
  * Names have no "(tôi)" suffix because the readers are other members.
  */
 object FundReportFormatter {
@@ -33,12 +36,13 @@ object FundReportFormatter {
         state.members.forEach { lines += memberLine(resources, it, state.balance.perMember[it.id] ?: 0L) }
         lines += ""
 
-        val recent = state.history.take(MAX_ITEMS)
-        if (recent.isEmpty()) {
+        paidLine(resources, state, today)?.let { lines += listOf(it, "") }
+
+        if (state.history.isEmpty()) {
             lines += resources.getString(R.string.group_history_empty)
         } else {
-            lines += resources.getQuantityString(R.plurals.report_recent, recent.size, recent.size)
-            recent.forEach { lines += historyLine(resources, it, ::name) }
+            lines += resources.getString(R.string.report_recent)
+            linesOf(state.history).take(MAX_ITEMS).forEach { lines += historyLine(resources, it, ::name) }
         }
         lines += ""
         lines += resources.getString(R.string.report_footer)
@@ -64,44 +68,86 @@ object FundReportFormatter {
         }
     }
 
-    private fun historyLine(resources: Resources, item: GroupHistoryItem, name: (String) -> String): String {
-        val date = item.date.format(shortDate)
-        return when (item) {
-            is GroupHistoryItem.ContributionItem -> resources.getString(
-                R.string.report_contribution_line,
-                date,
-                name(item.contribution.memberId),
-                "+" + VndFormatter.format(item.contribution.amount)
-            )
+    /** Everyone who paid in during the month of [today], in member order; null when nobody did. */
+    private fun paidLine(resources: Resources, state: GroupDetailUiState.Success, today: LocalDate): String? {
+        val month = YearMonth.from(today)
+        val paidIds = state.history.filterIsInstance<GroupHistoryItem.ContributionItem>()
+            .filter { YearMonth.from(it.date) == month }
+            .map { it.contribution.memberId }
+            .toSet()
+        val names = state.members.filter { it.id in paidIds }.joinToString { it.name }
+        if (names.isEmpty()) return null
+        return resources.getString(R.string.contribution_paid_in_month, month.monthValue.toString(), names)
+    }
 
-            is GroupHistoryItem.ExpenseItem -> {
-                val expense = item.expense
-                val payer = expense.paidByMemberId?.let {
-                    resources.getString(R.string.group_paid_by_member, name(it))
-                } ?: resources.getString(R.string.group_paid_by_fund)
-                val people = resources.getQuantityString(
-                    R.plurals.group_participants_count,
-                    expense.shares.size,
-                    expense.shares.size
-                )
-                val guests = if (expense.guests.isEmpty()) {
-                    null
-                } else {
-                    resources.getQuantityString(
-                        R.plurals.group_guests_paid,
-                        expense.guests.size,
-                        expense.guests.size,
-                        VndFormatter.format(expense.guestTotal)
-                    )
+    /**
+     * What goes on each line, newest first. Contributions of the same day, amount and note share one, but never two of
+     * the same member: they would be counted as two people.
+     */
+    private fun linesOf(history: List<GroupHistoryItem>): List<List<GroupHistoryItem>> {
+        val timesPaid = mutableMapOf<List<Any>, Int>()
+        return history.groupBy { item ->
+            when (item) {
+                is GroupHistoryItem.ExpenseItem -> listOf<Any>(item.id)
+
+                is GroupHistoryItem.ContributionItem -> {
+                    val same = with(item.contribution) { listOf<Any>(date, amount, note) }
+                    val byMember = same + item.contribution.memberId
+                    val times = (timesPaid[byMember] ?: 0) + 1
+                    timesPaid[byMember] = times
+                    same + times
                 }
-                resources.getString(
-                    R.string.report_expense_line,
-                    date,
-                    expense.title,
-                    VndFormatter.format(-expense.amount),
-                    listOfNotNull(payer, people, guests).joinToString(" · ")
-                )
             }
+        }.values.toList()
+    }
+
+    private fun historyLine(resources: Resources, line: List<GroupHistoryItem>, name: (String) -> String): String =
+        when (val item = line.first()) {
+            is GroupHistoryItem.ContributionItem -> contributionLine(resources, item.contribution, line.size, name)
+            is GroupHistoryItem.ExpenseItem -> expenseLine(resources, item.expense, name)
         }
+
+    /** [people] is how many paid the same as [contribution] on that day, itself included. */
+    private fun contributionLine(
+        resources: Resources,
+        contribution: Contribution,
+        people: Int,
+        name: (String) -> String
+    ): String {
+        val date = contribution.date.format(shortDate)
+        val amount = "+" + VndFormatter.format(contribution.amount)
+        return if (people == 1) {
+            resources.getString(R.string.report_contribution_line, date, name(contribution.memberId), amount)
+        } else {
+            resources.getQuantityString(R.plurals.report_contributions_line, people, date, people, amount)
+        }
+    }
+
+    private fun expenseLine(resources: Resources, expense: GroupExpense, name: (String) -> String): String {
+        val payer = expense.paidByMemberId?.let {
+            resources.getString(R.string.group_paid_by_member, name(it))
+        } ?: resources.getString(R.string.group_paid_by_fund)
+        val people = resources.getQuantityString(
+            R.plurals.group_participants_count,
+            expense.shares.size,
+            expense.shares.size
+        )
+        val guests = if (expense.guests.isEmpty()) {
+            null
+        } else {
+            resources.getQuantityString(
+                R.plurals.group_guests_paid,
+                expense.guests.size,
+                expense.guests.size,
+                VndFormatter.format(expense.guestTotal)
+            )
+        }
+        return resources.getString(
+            R.string.report_expense_line,
+            expense.date.format(shortDate),
+            expense.title,
+            VndFormatter.format(-expense.amount),
+            listOfNotNull(payer, people, guests).joinToString(" · ")
+        )
     }
 }

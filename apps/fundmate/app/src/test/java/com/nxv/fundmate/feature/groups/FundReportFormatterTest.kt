@@ -27,7 +27,11 @@ class FundReportFormatterTest {
         Member("m$i", "g", name, if (i == 0) MemberRole.TREASURER else MemberRole.MEMBER, i == 0, i)
     }
 
-    private fun state(contributions: List<Contribution>, expenses: List<GroupExpense>) = GroupDetailUiState.Success(
+    private fun state(
+        contributions: List<Contribution>,
+        expenses: List<GroupExpense>,
+        members: List<Member> = this.members
+    ) = GroupDetailUiState.Success(
         group = Group("g", "CLB cầu lông", 0),
         members = members,
         balance = GroupBalanceCalculator.calculate(members, contributions, expenses),
@@ -60,7 +64,7 @@ class FundReportFormatterTest {
         assertTrue(report, "- Tôi (thủ quỹ): 100.000đ (đang dư)" in lines)
         assertTrue(report, "- Chi: 200.000đ (đang dư)" in lines)
         assertTrue(report, "- 17/12 Thuê sân: \u2212300.000đ (Trả từ quỹ · 3 người)" in lines)
-        assertTrue(report, "- 16/12 An đóng quỹ: +200.000đ" in lines)
+        assertTrue(report, "- 16/12 4 người đóng quỹ: +200.000đ/người" in lines)
         assertEquals("Gửi từ FundMate", lines.last())
         assertFalse("no (tôi) suffix for other readers", report.contains("(tôi)"))
     }
@@ -78,7 +82,7 @@ class FundReportFormatterTest {
         val expenses = (1..12).map { expense("e$it", 1_000, listOf("m0"), createdAt = 10L + it) }
         val report = FundReportFormatter.format(resources, state(emptyList(), expenses), day)
 
-        assertTrue(report, report.contains("10 khoản gần nhất:"))
+        assertTrue(report, report.contains("Các khoản gần đây:"))
         assertEquals(10, report.lines().count { it.startsWith("- 17/12 Thuê sân") })
     }
 
@@ -90,6 +94,48 @@ class FundReportFormatterTest {
         val report = FundReportFormatter.format(resources, state(contributions, expenses), day)
 
         assertTrue(report, report.contains("+2 khách, khách trả 200.000đ vào quỹ"))
+    }
+
+    @Test fun ac101_peoplePayingTheSameShareALine_andEveryPayerIsNamed() {
+        val people = (0..11).map { Member("p$it", "g", "Người $it", MemberRole.MEMBER, it == 0, it) }
+        val paid = people.map { Contribution("c-${it.id}", "g", it.id, 200_000, LocalDate.of(2026, 12, 3), "", 1) }
+        val expenses = (1..5).map { expense("e$it", 1_000, listOf("p0"), createdAt = 10L + it) }
+        val state = state(paid, expenses, people)
+
+        val report = FundReportFormatter.format(resources, state, day)
+        val lines = report.lines()
+
+        assertEquals(report, 1, lines.count { "đóng quỹ" in it })
+        assertTrue(report, "- 03/12 12 người đóng quỹ: +200.000đ/người" in lines)
+        assertEquals(report, 5, lines.count { it.startsWith("- 17/12 Thuê sân") })
+        assertTrue(report, "Đã đóng trong tháng 12: " + people.joinToString { it.name } in lines)
+
+        val nextMonth = FundReportFormatter.format(resources, state, LocalDate.of(2027, 1, 5))
+        assertFalse(nextMonth, nextMonth.contains("Đã đóng trong tháng"))
+    }
+
+    @Test fun ac101_onlyTheSameDayAmountAndNoteShareALine_andOnePersonIsNeverCountedTwice() {
+        val an = Contribution("c1", "g", "m1", 200_000, day, "", 1)
+        val paid = listOf(
+            an,
+            an.copy(id = "c2", memberId = "m2"),
+            an.copy(id = "c3", createdAt = 2),
+            an.copy(id = "c4", memberId = "m3", note = "Tháng 11", createdAt = 3),
+            an.copy(id = "c5", memberId = "m3", amount = 50_000, createdAt = 4)
+        )
+        val report = FundReportFormatter.format(resources, state(paid, emptyList()), day)
+
+        assertEquals(
+            report,
+            listOf(
+                "- 17/12 Chi đóng quỹ: +50.000đ",
+                "- 17/12 Chi đóng quỹ: +200.000đ",
+                "- 17/12 2 người đóng quỹ: +200.000đ/người",
+                "- 17/12 An đóng quỹ: +200.000đ"
+            ),
+            report.lines().filter { "đóng quỹ" in it }
+        )
+        assertTrue(report, "Đã đóng trong tháng 12: An, Bình, Chi" in report.lines())
     }
 
     @Test fun emptyHistory_saysSo() {

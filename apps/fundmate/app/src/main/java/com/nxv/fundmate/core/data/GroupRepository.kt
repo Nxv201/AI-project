@@ -8,6 +8,7 @@ import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
 interface GroupRepository {
@@ -19,21 +20,26 @@ interface GroupRepository {
     /** Members in [Member.position] order. */
     fun observeMembers(groupId: String): Flow<List<Member>>
 
-    fun observeContributions(groupId: String): Flow<List<Contribution>>
+    /** Newest first. With a [month], only the contributions dated in it are read. */
+    fun observeContributions(groupId: String, month: YearMonth? = null): Flow<List<Contribution>>
 
     fun observeExpenses(groupId: String): Flow<List<GroupExpense>>
 
     /** Needs exactly one "me" and exactly one treasurer. Returns the new group id. */
     suspend fun createGroup(input: NewGroup): String
 
-    /** When the member is "me", also writes a personal expense linked to the contribution. */
-    suspend fun addContribution(input: NewContribution): String
+    /**
+     * Saves every contribution or none of them, all for one group and all with the same createdAt, which is how the
+     * ones saved together are found again. When the member is "me", also writes a personal expense linked to the
+     * contribution. Returns the new ids in the order given.
+     */
+    suspend fun addContributions(inputs: List<NewContribution>): List<String>
 
     /** Splits the amount equally among the participants. */
     suspend fun addExpense(input: NewGroupExpense): String
 
-    /** Also removes the linked personal expense, if any. */
-    suspend fun deleteContribution(id: String)
+    /** Also removes the linked personal expenses, if any. */
+    suspend fun deleteContributions(ids: List<String>)
 
     suspend fun deleteExpense(id: String)
 }

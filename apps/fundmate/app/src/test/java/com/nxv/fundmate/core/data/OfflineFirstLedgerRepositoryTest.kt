@@ -18,6 +18,7 @@ import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.testing.EARLY_MONTH
 import com.nxv.fundmate.testing.FakeTimeProvider
+import com.nxv.fundmate.testing.addContribution
 import com.nxv.fundmate.testing.observeBudgets
 import com.nxv.fundmate.testing.setBudget
 import java.time.LocalDate

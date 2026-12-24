@@ -26,7 +26,7 @@ Một app có hai "không gian" dùng chung một sổ:
 | Lưu trữ | **Local-first** (Room trên máy), chưa đồng bộ | Người dùng chọn ngày 2026-12-17. Repository tách lớp để thêm đồng bộ sau |
 | Tiền tệ | VND, lưu số nguyên (đồng), không có số lẻ | Đổi được sau bằng cột `currency` |
 | Vai trò | Thủ quỹ, Thành viên | MVP chỉ hiển thị; vì local-first nên người dùng máy này là người ghi |
-| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: chỉ xoá; chưa xoá thành viên hoặc nhóm | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
+| Sửa/xoá | Sổ cá nhân: sửa và xoá (đợt 1). Nhóm: chỉ xoá khoản; sửa khoản, đổi thành viên và xoá nhóm làm dần trong bản 1.8.0 | Sửa giao dịch theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" ứng tiền trả hộ nhóm | Không ghi vào sổ cá nhân (chỉ đóng quỹ mới ghi) | Chốt mặc định ở lát cắt 2 |
 | Phân phối | Cài bằng APK, không lên Google Play; không đăng nhập, không máy chủ; không khoá PIN | Theo SPEC cá nhân ngày 16/12/2026 |
 | "Tôi" trong nhóm | Mỗi nhóm có đúng một thành viên `isMe = true` | Dùng để nối sang sổ cá nhân |
@@ -125,7 +125,7 @@ Thiết kế người dùng duyệt ngày 23/12/2026, làm dần trong nhiều P
 | 3 | Quét bằng camera | Xong |
 | 4 | Nhớ quán quen: danh mục, ghi chú, ví chọn sẵn như lần trước | Xong |
 | 5 | Thẻ "Đã chuyển chưa?", phát hành 1.7.0 | Xong |
-| 6 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Để bản 1.7.1 |
+| 6 | Ảnh QR có sẵn số tiền, cho app ngân hàng không tự điền | Để bản 1.8.1 |
 
 Nút QR nằm trên nút "+" ở Sổ cá nhân, mở màn "Quét mã QR". Đưa mã vào khung thì máy rung nhẹ và form mở ra ngay. Màn này còn có
 "Chọn ảnh" cho mã nằm trong máy, "Ghi tay" và đèn pin. Hình từ camera và ảnh được đọc ngay trên máy, không lưu lại và không gửi đi
@@ -189,6 +189,34 @@ Tiêu chí bị nhảy số thuộc các phần sau hoặc đã bỏ.
 - AC86: Given trả số tiền khác, When bấm "Chưa" rồi "Sửa số tiền" và lưu, Then khoản có số tiền mới và không bị hỏi lại.
 - AC97: Given trả bằng MB, When bấm "Lưu và mở MB", Then app MB được gọi thẳng với mã có số tiền; mã cửa hàng, VNPAY-QR hoặc mã chuyển
   tới thẻ thì MB mở ở màn hình đầu, dòng dưới nút nhắc quét lại mã và số tiền cần gõ.
+
+## Quản lý quỹ nhóm và đổi thành viên
+
+Người dùng yêu cầu ngày 23/12/2026: đủ chức năng cho một thủ quỹ và đổi được thành viên về sau. Làm dần trong sáu phần, cả sáu là bản
+1.8.0. Phạm vi, quy tắc và tiêu chí AC98-AC154 trong `docs/plans/2026-12-23-quan-ly-quy-nhom.md`.
+
+| Phần | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Ghi nhiều người đóng quỹ một lần, xoá được cả lần | Xong |
+| 2 | Sửa khoản đóng và khoản chi đã ghi | Chưa làm |
+| 3 | Thêm người, đổi tên, cho nghỉ, cho tham gia lại, đổi thủ quỹ | Chưa làm |
+| 4 | Xem số dư từng người từ đâu ra, chọn ví khi "tôi" đóng quỹ | Chưa làm |
+| 5 | Trả lại tiền cho thành viên, xoá nhóm | Chưa làm |
+| 6 | Thu khác, xử lý số dư của người đã nghỉ | Chưa làm |
+
+Form Đóng quỹ mở ra chưa chọn ai. Chọn một hay nhiều người, hoặc bấm "Chọn hết"; số tiền là **của mỗi người**, dòng "Tổng 800.000đ
+cho 4 người" cho biết cả lần. Lưu tất cả hoặc không lưu gì. Có "Tôi" trong số đó thì sổ cá nhân thêm đúng một khoản, bằng phần của
+"Tôi". Form khoản chi cũng có "Chọn hết" và "Bỏ chọn hết" cho phần "Chia đều cho".
+
+Form cho biết ai đã đóng trong tháng của ngày đang chọn. Chọn lại người đã đóng thì có dòng nhắc màu cảnh báo kèm nút "Bỏ chọn",
+vẫn lưu được vì có người đóng nhiều lần một tháng.
+
+Xoá một khoản đóng được ghi cùng lần với khoản khác thì hộp hỏi cho chọn "Xoá khoản này" hoặc "Xoá cả 12 khoản", để gõ sai số tiền
+cho cả nhóm thì không phải xoá từng dòng.
+
+Báo cáo gửi nhóm có thêm dòng "Đã đóng trong tháng 12:" với đủ tên người đã đóng, không nêu ai chưa đóng. Những người đóng cùng ngày,
+cùng số tiền, cùng ghi chú gộp thành một dòng, ví dụ "12 người đóng quỹ: +200.000đ/người", để 10 dòng gần đây còn chỗ cho khoản chi.
+Một người đóng hai lần giống hệt nhau thì vẫn là hai dòng.
 
 ## Nguồn tiền (ví), giống Money Lover
 

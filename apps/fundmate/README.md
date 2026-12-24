@@ -4,7 +4,7 @@ App Android quản lý tài chính cá nhân và quỹ nhóm (ví dụ quỹ CLB
 
 - Spec: [docs/SPEC.md](docs/SPEC.md) · Kiến trúc: [docs/architecture.md](docs/architecture.md) · Kế hoạch: [docs/plans/](docs/plans/)
 - Stack: Kotlin, Compose + Material 3, MVVM/UDF, Hilt, Room (local-first), Navigation type-safe.
-- Trạng thái: sổ cá nhân và quỹ nhóm (tạo nhóm, đóng quỹ, chi nhóm chia đều, số dư từng người, liên kết sổ cá nhân) đã có. Chưa có: đồng bộ nhiều máy, sửa khoản, báo cáo.
+- Trạng thái: sổ cá nhân và quỹ nhóm (tạo nhóm, đóng quỹ cho nhiều người một lần, chi nhóm chia đều, số dư từng người, liên kết sổ cá nhân) đã có. Chưa có: đồng bộ nhiều máy, sửa khoản của nhóm.
 
 ```bash
 cd apps/fundmate

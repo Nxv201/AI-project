@@ -13,6 +13,7 @@ import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -49,8 +50,10 @@ class FakeGroupRepository : GroupRepository {
     override fun observeMembers(groupId: String): Flow<List<Member>> =
         members.map { list -> list.filter { it.groupId == groupId }.sortedBy { it.position } }
 
-    override fun observeContributions(groupId: String): Flow<List<Contribution>> =
-        contributions.map { list -> list.filter { it.groupId == groupId } }
+    override fun observeContributions(groupId: String, month: YearMonth?): Flow<List<Contribution>> =
+        contributions.map { list ->
+            list.filter { it.groupId == groupId && (month == null || YearMonth.from(it.date) == month) }
+        }
 
     override fun observeExpenses(groupId: String): Flow<List<GroupExpense>> =
         expenses.map { list -> list.filter { it.groupId == groupId } }
@@ -65,12 +68,11 @@ class FakeGroupRepository : GroupRepository {
         return groupId
     }
 
-    override suspend fun addContribution(input: NewContribution): String {
-        val id = id()
-        contributions.update {
-            it + Contribution(id, input.groupId, input.memberId, input.amount, input.date, input.note, nextId.toLong())
-        }
-        return id
+    override suspend fun addContributions(inputs: List<NewContribution>): List<String> {
+        val now = nextId.toLong()
+        val added = inputs.map { Contribution(id(), it.groupId, it.memberId, it.amount, it.date, it.note, now) }
+        contributions.update { it + added }
+        return added.map { it.id }
     }
 
     override suspend fun addExpense(input: NewGroupExpense): String {
@@ -87,8 +89,8 @@ class FakeGroupRepository : GroupRepository {
         return id
     }
 
-    override suspend fun deleteContribution(id: String) = contributions.update { list ->
-        list.filterNot { it.id == id }
+    override suspend fun deleteContributions(ids: List<String>) = contributions.update { list ->
+        list.filterNot { it.id in ids }
     }
 
     override suspend fun deleteExpense(id: String) = expenses.update { list -> list.filterNot { it.id == id } }
