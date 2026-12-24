@@ -26,5 +26,18 @@ data class NewContribution(
     val memberId: String,
     val amount: Long,
     val date: LocalDate,
-    val note: String
+    val note: String,
+    /** Only looked at when the member is "me". */
+    val personal: PersonalEntry = PersonalEntry.Default
 )
+
+/** What my own contribution does in my personal ledger. */
+sealed interface PersonalEntry {
+    /** An entry in the wallet it is already in, else in the one new entries go into. */
+    data object Default : PersonalEntry
+
+    /** No entry; one that is there is removed. */
+    data object None : PersonalEntry
+
+    data class InWallet(val walletId: String) : PersonalEntry
+}

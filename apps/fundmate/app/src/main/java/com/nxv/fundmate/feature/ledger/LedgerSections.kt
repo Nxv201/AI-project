@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Delete
@@ -51,11 +50,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.BudgetBar
-import com.nxv.fundmate.core.designsystem.CardCorner
 import com.nxv.fundmate.core.designsystem.CategoryAvatar
 import com.nxv.fundmate.core.designsystem.DonutChart
 import com.nxv.fundmate.core.designsystem.DonutSlice
@@ -92,14 +89,6 @@ internal data class DayGroup(val date: LocalDate, val items: List<Transaction>) 
 /** Groups [items] by day, keeping the order they came in (newest day first, as the repository returns them). */
 internal fun groupByDay(items: List<Transaction>): List<DayGroup> =
     items.groupBy { it.date }.map { (date, day) -> DayGroup(date, day) }
-
-/** Rounds only the outer corners of the first and last row, so a run of rows reads as one card. */
-internal fun groupedRowShape(index: Int, count: Int, corner: Dp = CardCorner): Shape = RoundedCornerShape(
-    topStart = if (index == 0) corner else 0.dp,
-    topEnd = if (index == 0) corner else 0.dp,
-    bottomStart = if (index == count - 1) corner else 0.dp,
-    bottomEnd = if (index == count - 1) corner else 0.dp
-)
 
 private val dayFormatter = DateTimeFormatter.ofPattern("dd/MM")
 

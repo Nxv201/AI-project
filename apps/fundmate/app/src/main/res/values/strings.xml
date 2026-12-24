@@ -221,6 +221,8 @@
     <string name="group_role_treasurer">Thủ quỹ</string>
     <string name="group_member_left">Đã nghỉ</string>
     <string name="group_former_members">Đã nghỉ (%1$d)</string>
+    <string name="group_last_paid">Đóng gần nhất %1$s</string>
+    <string name="group_never_paid">Chưa đóng lần nào</string>
     <string name="group_balance_credit">đang dư</string>
     <string name="group_balance_owes">đang nợ</string>
     <string name="group_balance_even">không dư không nợ</string>
@@ -247,9 +249,21 @@
         <item quantity="other">%1$s và %2$d người khác</item>
     </plurals>
 
+    <string name="member_left_on">Đã nghỉ từ %1$s</string>
+    <string name="member_contributed">Đã đóng</string>
+    <string name="member_advanced">Đã ứng</string>
+    <string name="member_shares">Phần chia</string>
+    <string name="member_returned">Đã nhận lại</string>
+    <string name="member_income">Được chia từ thu khác</string>
+    <string name="member_settled">Khi có người nghỉ</string>
+    <string name="member_collect">Thu nợ %1$s</string>
+    <string name="member_rename">Đổi tên</string>
+    <string name="member_leave">Cho nghỉ</string>
+
     <string name="contribution_title">Đóng quỹ</string>
     <string name="contribution_member">Ai đóng?</string>
-    <string name="contribution_personal_hint">Khoản của bạn cũng được ghi vào sổ cá nhân (danh mục Quỹ nhóm).</string>
+    <string name="contribution_wallet">Trừ từ ví nào của bạn?</string>
+    <string name="personal_no_entry">Không ghi sổ cá nhân</string>
     <string name="contribution_personal_removed">Khoản trong sổ cá nhân của bạn sẽ bị xoá.</string>
     <string name="contribution_paid_in_month">Đã đóng trong tháng %1$s: %2$s</string>
     <string name="contribution_pays_again">%1$s đã có khoản đóng trong tháng %2$s.</string>

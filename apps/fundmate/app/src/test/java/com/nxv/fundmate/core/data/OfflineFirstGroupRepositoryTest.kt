@@ -19,6 +19,7 @@ import com.nxv.fundmate.core.model.NewGroupExpense
 import com.nxv.fundmate.core.model.NewMember
 import com.nxv.fundmate.core.model.NewTransaction
 import com.nxv.fundmate.core.model.NewWallet
+import com.nxv.fundmate.core.model.PersonalEntry
 import com.nxv.fundmate.core.model.TransactionType
 import com.nxv.fundmate.core.model.Wallet
 import com.nxv.fundmate.core.model.WalletType
@@ -339,6 +340,48 @@ class OfflineFirstGroupRepositoryTest {
         assertEquals(contribution, personal.sourceContributionId)
         assertEquals(LinkedEntry(150_000, Wallet.DEFAULT_ID), groups.getContribution(contribution)?.personal)
         assertEquals(150_000L, fund())
+    }
+
+    @Test fun ac129_iChooseTheWallet_orNoPersonalEntry() = runTest {
+        val (id, members) = clubWithEntries()
+        val bank = wallets.add(NewWallet("MB", WalletType.BANK, 0))
+        val mine = NewContribution(id, members.first().id, 100_000, today, "")
+
+        val contribution = groups.addContribution(mine.copy(personal = PersonalEntry.InWallet(bank)))
+        assertEquals(LinkedEntry(100_000, bank), groups.getContribution(contribution)?.personal)
+
+        groups.addContribution(mine.copy(personal = PersonalEntry.None))
+        assertEquals(700_000L, fund())
+        assertEquals(2, ledger.observeMonth(month).first().size)
+
+        groups.updateContribution(contribution, mine.copy(personal = PersonalEntry.None))
+        assertNull(groups.getContribution(contribution)?.personal)
+        assertEquals(700_000L, fund())
+        assertEquals(1, ledger.observeMonth(month).first().size)
+    }
+
+    @Test fun ac130_myContribution_canStayInAnArchivedWallet_butNotMoveIntoOne() = runTest {
+        val id = badmintonClub()
+        val me = groups.observeMembers(id).first().first()
+        val (bank, other) = listOf("MB", "Momo").map { wallets.add(NewWallet(it, WalletType.BANK, 0)) }
+        val mine = NewContribution(id, me.id, 200_000, today, "", PersonalEntry.InWallet(bank))
+        val contribution = groups.addContribution(mine)
+        val before = ledger.observeMonth(month).first().single()
+        listOf(bank, other).forEach { wallets.setArchived(it, true) }
+
+        groups.updateContribution(contribution, mine.copy(amount = 150_000))
+        assertEquals(before.copy(amount = 150_000), ledger.observeMonth(month).first().single())
+
+        val intoArchived = mine.copy(personal = PersonalEntry.InWallet(other))
+        val results = listOf(
+            runCatching { groups.updateContribution(contribution, intoArchived) },
+            runCatching { groups.addContribution(intoArchived) }
+        )
+        assertTrue(results.all { it.exceptionOrNull() is IllegalArgumentException })
+        assertEquals(150_000L, fund())
+
+        groups.updateContribution(contribution, mine.copy(personal = PersonalEntry.InWallet(Wallet.DEFAULT_ID)))
+        assertEquals(before.copy(walletId = Wallet.DEFAULT_ID), ledger.observeMonth(month).first().single())
     }
 
     @Test fun editing_whatMakesNoSense_changesNothing() = runTest {

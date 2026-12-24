@@ -25,6 +25,7 @@ import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.VndFormatter
 import com.nxv.fundmate.core.designsystem.rememberHapticConfirm
 import com.nxv.fundmate.core.model.Member
+import com.nxv.fundmate.core.model.PersonalEntry
 import java.time.LocalDate
 
 @Composable
@@ -46,7 +47,8 @@ fun AddContributionRoute(onBack: () -> Unit, viewModel: AddContributionViewModel
         onNoteChange = viewModel::onNoteChange,
         onSave = viewModel::onSave,
         onToggleAll = viewModel::onToggleAll,
-        onSkipPaid = viewModel::onSkipPaid
+        onSkipPaid = viewModel::onSkipPaid,
+        onPersonalChange = viewModel::onPersonalChange
     )
 }
 
@@ -61,7 +63,8 @@ fun AddContributionScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleAll: () -> Unit = {},
-    onSkipPaid: () -> Unit = {}
+    onSkipPaid: () -> Unit = {},
+    onPersonalChange: (PersonalEntry) -> Unit = {}
 ) {
     val payers = uiState.selectedMembers.size
     val title = stringResource(if (uiState.isEditing) R.string.edit_title else R.string.contribution_title)
@@ -73,8 +76,9 @@ fun AddContributionScreen(
         }
         MemberChips(uiState.members, uiState.selectedIds, onMemberToggle)
         PaidNotice(uiState, onSkipPaid)
-        if (uiState.writesPersonalEntry) {
-            Text(stringResource(R.string.contribution_personal_hint), style = MaterialTheme.typography.bodySmall)
+        if (uiState.asksForWallet) {
+            val question = stringResource(R.string.contribution_wallet)
+            PersonalWalletPicker(question, uiState.wallets, uiState.personal, onPersonalChange)
         }
         if (uiState.removesPersonalEntry) {
             Text(

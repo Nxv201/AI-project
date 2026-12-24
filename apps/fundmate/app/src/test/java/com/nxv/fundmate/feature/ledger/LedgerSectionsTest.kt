@@ -2,6 +2,7 @@ package com.nxv.fundmate.feature.ledger
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import com.nxv.fundmate.core.designsystem.groupedRowShape
 import com.nxv.fundmate.core.model.Category
 import com.nxv.fundmate.core.model.Transaction
 import com.nxv.fundmate.core.model.TransactionType

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.nxv.fundmate.R
 import com.nxv.fundmate.core.designsystem.FundMateTheme
 import com.nxv.fundmate.core.designsystem.VndFormatter
+import com.nxv.fundmate.core.designsystem.groupedRowShape
 import com.nxv.fundmate.core.model.Transaction
 import java.time.DayOfWeek
 import java.time.LocalDate

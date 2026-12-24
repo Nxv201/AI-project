@@ -19,7 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -144,10 +148,13 @@ private fun MemberRowField(
     onFocusMoved: (() -> Unit)?
 ) {
     val focusRequester = remember { FocusRequester() }
+    // Only where the cursor is and what the keyboard is composing; the name itself is the row's.
+    var field by remember { mutableStateOf(TextFieldValue(row.name)) }
     if (onFocusMoved != null) {
         LaunchedEffect(Unit) {
             // Not before the row has its place, or the form would not scroll to it.
             withFrameNanos {}
+            field = TextFieldValue(row.name, TextRange(row.name.length))
             focusRequester.requestFocus()
             onFocusMoved()
         }
@@ -160,8 +167,11 @@ private fun MemberRowField(
             modifier = Modifier.semantics { contentDescription = treasurerLabel }
         )
         OutlinedTextField(
-            value = row.name,
-            onValueChange = onNameChange,
+            value = field.copy(text = row.name),
+            onValueChange = {
+                field = it
+                if (it.text != row.name) onNameChange(it.text)
+            },
             label = { Text(stringResource(R.string.create_group_member_name, index + 1)) },
             singleLine = true,
             isError = error != null,

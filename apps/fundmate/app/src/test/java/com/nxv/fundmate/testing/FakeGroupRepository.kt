@@ -14,6 +14,7 @@ import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.NewContribution
 import com.nxv.fundmate.core.model.NewGroup
 import com.nxv.fundmate.core.model.NewGroupExpense
+import com.nxv.fundmate.core.model.PersonalEntry
 import com.nxv.fundmate.core.model.Wallet
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -119,10 +120,10 @@ class FakeGroupRepository : GroupRepository {
         return expenses.value.find { it.id == id }
     }
 
-    /** Only my own contributions also land in the personal ledger. */
+    /** Only my own contributions also land in the personal ledger, unless I want no entry. */
     private fun personalEntry(input: NewContribution): LinkedEntry? = members.value
-        .find { it.id == input.memberId && it.isMe }
-        ?.let { LinkedEntry(input.amount, Wallet.DEFAULT_ID) }
+        .find { it.id == input.memberId && it.isMe && input.personal != PersonalEntry.None }
+        ?.let { LinkedEntry(input.amount, (input.personal as? PersonalEntry.InWallet)?.walletId ?: Wallet.DEFAULT_ID) }
 
     private fun expense(id: String, input: NewGroupExpense, createdAt: Long): GroupExpense {
         val parts = SplitCalculator.amounts(input.amount, input.participantIds.size + input.guestNames.size)

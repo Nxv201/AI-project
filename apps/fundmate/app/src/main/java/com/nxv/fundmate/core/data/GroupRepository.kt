@@ -35,7 +35,7 @@ interface GroupRepository {
     /**
      * Saves every contribution or none of them, all for one group and all with the same createdAt, which is how the
      * ones saved together are found again. When the member is "me", also writes a personal expense linked to the
-     * contribution. Returns the new ids in the order given.
+     * contribution, as [NewContribution.personal] says. Returns the new ids in the order given.
      */
     suspend fun addContributions(inputs: List<NewContribution>): List<String>
 
@@ -44,7 +44,8 @@ interface GroupRepository {
 
     /**
      * Changes a contribution in place, within its group. My personal ledger follows: the linked entry is changed too,
-     * added when the money is now mine, and removed when it is now someone else's.
+     * added when the money is now mine, and removed when it is now someone else's. [NewContribution.personal] can move
+     * it to another wallet, or remove it.
      */
     suspend fun updateContribution(id: String, input: NewContribution)
 

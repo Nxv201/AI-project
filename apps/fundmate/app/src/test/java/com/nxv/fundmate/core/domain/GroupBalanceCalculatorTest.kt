@@ -3,9 +3,12 @@ package com.nxv.fundmate.core.domain
 import com.nxv.fundmate.core.model.Contribution
 import com.nxv.fundmate.core.model.ExpenseShare
 import com.nxv.fundmate.core.model.GroupExpense
+import com.nxv.fundmate.core.model.GroupExpenseKind
+import com.nxv.fundmate.core.model.GroupHistoryItem
 import com.nxv.fundmate.core.model.GuestPayment
 import com.nxv.fundmate.core.model.Member
 import com.nxv.fundmate.core.model.MemberRole
+import com.nxv.fundmate.core.model.MemberStatement
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -106,4 +109,29 @@ class GroupBalanceCalculatorTest {
         assertEquals(60_000L, balance.perMember["an"])
         assertEquals(balance.fund, balance.perMember.values.sum())
     }
+
+    @Test fun ac124_statement_saysWhereABalanceComesFrom() {
+        val contributions = listOf(400_000L, -50_000L).map { contribution("an", it) } + contribution("chi", 70_000)
+        val expenses = listOf(
+            expense(90_000, paidBy = "an", participants = listOf("an", "binh", "chi")),
+            expense(750_000, paidBy = null, participants = listOf("me", "an", "binh")),
+            // Money that was nobody's, then Chi's balance of 40.000 handed to the others.
+            expense(120_000, paidBy = null, participants = listOf("an", "binh"))
+                .let { it.copy(kind = GroupExpenseKind.INCOME, amount = -it.amount, shares = it.shares.negated()) },
+            expense(40_000, paidBy = "chi", participants = listOf("me", "an"))
+                .let { it.copy(kind = GroupExpenseKind.SHARE_OUT, amount = -it.amount, shares = it.shares.negated()) }
+        )
+        val history = GroupHistoryItem.merge(contributions, expenses)
+
+        val statements = members.associate { it.id to GroupBalanceCalculator.statement(it.id, history) }
+
+        assertEquals(MemberStatement(400_000, 50_000, 90_000, 280_000, 60_000, 20_000), statements["an"])
+        assertEquals(MemberStatement(contributed = 70_000, shares = 30_000, settled = -40_000), statements["chi"])
+        assertEquals(
+            GroupBalanceCalculator.calculate(members, contributions, expenses).perMember,
+            statements.mapValues { it.value.balance }
+        )
+    }
+
+    private fun List<ExpenseShare>.negated() = map { it.copy(amount = -it.amount) }
 }
